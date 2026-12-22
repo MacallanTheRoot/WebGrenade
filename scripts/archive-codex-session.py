@@ -2,8 +2,10 @@
 """Archive verified Codex JSONL from this checkout or its linked worktrees."""
 
 import argparse
+from contextlib import nullcontext
 import fcntl
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -12,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import uuid
+import zipfile
 
 
 REPO = Path(__file__).resolve().parent.parent
@@ -38,11 +41,19 @@ KNOWN_SECRET = re.compile(
 )
 URL_CREDENTIALS = re.compile(r'(://)[^\s/@]+:[^\s/@]+@')
 REDACTED = '[REDACTED]'
+WORK_ID = re.compile(r'(WG-[0-9]{3,12})(?:-(R[1-9][0-9]{0,8}))?')
+REVISION = re.compile(r'R[1-9][0-9]{0,8}')
+PRIVATE_FIELDS = {'encrypted_content', 'image_url', 'audio_url'}
+REVIEW_REPORTS = {
+    'REPORT.md', 'BASELINE.md', 'FOCUS-ARCHITECTURE.md', 'RESOURCE-AUDIT.md',
+    'FIREFOX-COMPATIBILITY.md', 'MCP-STATUS.md', 'SKILLS-STATUS.md', 'TEST-RESULTS.md',
+    'PACKAGE-VERIFICATION.md', 'ARCHIVE-VERIFICATION.md', 'CHANGES.patch', 'FOLLOW-UP.md',
+}
 
 
 def redact(value):
     if isinstance(value, dict):
-        return {key: REDACTED if SECRET_FIELD.fullmatch(key) else redact(item)
+        return {key: REDACTED if key in PRIVATE_FIELDS or SECRET_FIELD.fullmatch(key) else redact(item)
                 for key, item in value.items()}
     if isinstance(value, list):
         return [redact(item) for item in value]
@@ -50,7 +61,8 @@ def redact(value):
         value = KNOWN_SECRET.sub(REDACTED, value)
         value = SECRET_LINE.sub(r'\1 [REDACTED]', value)
         value = SECRET_ASSIGNMENT.sub(r'\1[REDACTED]', value)
-        return URL_CREDENTIALS.sub(r'\1[REDACTED]@', value)
+        value = URL_CREDENTIALS.sub(r'\1[REDACTED]@', value)
+        return re.sub(r'(?i)(--(?:password|token|api-key|secret)\s+)\S+', r'\1[REDACTED]', value)
     return value
 
 
@@ -83,6 +95,10 @@ def atomic_write(path, content):
         Path(pending).unlink(missing_ok=True)
 
 
+def archive_checksums(files):
+    return ''.join(f'{hashlib.sha256(data).hexdigest()}  {name}\n' for name, data in sorted(files.items())).encode()
+
+
 def write_checksums(directory):
     rows = []
     for path in sorted(directory.iterdir()):
@@ -95,47 +111,163 @@ def write_checksums(directory):
     atomic_write(directory / 'SHA256SUMS', ''.join(rows).encode())
 
 
+def codex_home():
+    return Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex')
+
+
 def find_transcript(session_id):
-    codex_home = Path(os.environ.get('CODEX_HOME') or Path.home() / '.codex')
+    home = codex_home()
     matches = [path for subdir in ('sessions', 'archived_sessions')
-               for path in (codex_home / subdir).rglob(f'rollout-*-{session_id}.jsonl')]
+               for path in (home / subdir).rglob(f'rollout-*-{session_id}.jsonl')]
     if len(matches) > 1:
         raise ValueError('multiple transcript paths match this UUID; specify --transcript')
     return matches[0] if matches else None
 
 
-def archive(session_id, cwd, transcript, evidence, root=None):
+def evidence_path(identifier):
+    if identifier == 'UNASSIGNED':
+        return Path(identifier)
+    match = WORK_ID.fullmatch(identifier)
+    if match is None:
+        raise ValueError('invalid evidence identifier')
+    return Path(*(part for part in match.groups() if part))
+
+
+def resolve_identifier(identifier, revision):
+    if revision is None:
+        return identifier
+    if not identifier or not WORK_ID.fullmatch(identifier) or not REVISION.fullmatch(revision):
+        raise ValueError('invalid revision identifier')
+    if '-' + revision == identifier[-len(revision)-1:]:
+        return identifier
+    if WORK_ID.fullmatch(identifier)[2]:
+        raise ValueError('conflicting evidence revisions')
+    return f'{identifier}-{revision}'
+
+
+def archive_assignment(root, name):
+    candidates = list(root.glob(f'*/{name}')) + list(root.glob(f'*/*/{name}'))
+    if len(candidates) > 1:
+        raise ValueError('session UUID already exists in multiple evidence directories')
+    if not candidates:
+        return None
+    relative = candidates[0].parent.relative_to(root)
+    if evidence_path('-'.join(relative.parts)) != relative:
+        raise ValueError('found a noncanonical evidence assignment for this UUID')
+    return relative
+
+
+def atomic_symlink(path, target):
+    if path.exists() and not path.is_symlink():
+        raise ValueError('latest reference would overwrite a regular file')
+    if path.is_symlink() and os.readlink(path) == str(target):
+        return
+    with tempfile.TemporaryDirectory(dir=path.parent) as pending:
+        temporary = Path(pending) / 'link'
+        temporary.symlink_to(target)
+        os.replace(temporary, path)
+
+
+def latest_references(root, directory, original, share, session_id):
+    # Both root links traverse one pointer, which switches the pair atomically.
+    references = root / '.latest'
+    private_directory(references)
+    pair = references / session_id
+    private_directory(pair)
+    for alias, output in [('latest.jsonl', original), ('latest-share.jsonl', share)]:
+        atomic_symlink(directory / alias, output.name)
+        atomic_symlink(pair / alias, os.path.relpath(output, pair))
+        atomic_symlink(root / alias, Path('.latest/current') / alias)
+    atomic_symlink(references / 'current', session_id)
+
+
+def writer_guard(session_id):
+    # Codex CLI uses flock on this file while a thread writer is active.
+    lock = codex_home() / 'thread-writer-locks' / f'{session_id}.lock'
+    if not lock.is_file():
+        raise ValueError('Codex writer lock is missing; cannot verify shutdown')
+    handle = os.fdopen(os.open(lock, os.O_RDONLY | os.O_NOFOLLOW), 'rb')
+    try:
+        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        handle.close()
+        raise ValueError('Codex is still writing this session; run finalization after exit') from None
+    return handle
+
+
+def review_bundle(directory, share, session_id, snapshot, records, closed, complete_lines):
+    status = {
+        'session_id': session_id,
+        'status': 'closed-source-verified' if closed else 'live-snapshot',
+        'records': len(records),
+        'source_ended_with_newline': complete_lines,
+        'raw_snapshot_bytes': len(snapshot),
+        'raw_snapshot_sha256': hashlib.sha256(snapshot).hexdigest(),
+        'final_assistant_records': sum(
+            row.get('type') == 'response_item'
+            and row.get('payload', {}).get('type') == 'message'
+            and row['payload'].get('role') == 'assistant'
+            and row['payload'].get('phase') == 'final_answer'
+            for row in records
+        ),
+    }
+    atomic_write(directory / 'test-archive-snapshot.json', (json.dumps(status, indent=2) + '\n').encode())
+
+    bundle_name = f'{directory.parent.name}-{directory.name}-REVIEW.zip' if REVISION.fullmatch(directory.name) else f'{directory.name}-REVIEW.zip'
+    allowed = [path for path in directory.iterdir() if path.is_file() and not path.is_symlink() and (
+        path.name in REVIEW_REPORTS or re.fullmatch(r'test-[a-z0-9-]+\.(?:log|json|py|cjs|txt)', path.name)
+    )]
+    # Checksums inside the sharing bundle cover only included artifacts.
+    files = {path.name: path.read_bytes() for path in [*allowed, share]}
+    files['SHA256SUMS'] = archive_checksums(files)
+    data = io.BytesIO()
+    with zipfile.ZipFile(data, 'w', zipfile.ZIP_DEFLATED) as bundle:
+        for name, content in sorted(files.items()):
+            bundle.writestr(name, content)
+    with zipfile.ZipFile(data) as bundle:
+        if bundle.testzip() or sorted(bundle.namelist()) != sorted(files):
+            raise ValueError('review bundle failed integrity verification')
+    atomic_write(directory / bundle_name, data.getvalue())
+
+
+def archive(session_id, cwd, transcript, evidence, root=None, *, review=False, closed=False):
     session_id = str(uuid.UUID(session_id))
+    relative = evidence_path(evidence) if evidence else None
     common = common_git_dir(REPO)
     if common_git_dir(cwd) != common:
         raise ValueError('working directory belongs to a different repository')
     source = Path(transcript).resolve() if transcript else find_transcript(session_id)
     if source is None:
         return None
-    if evidence and not re.fullmatch(r'WG-[0-9]{3,}|UNASSIGNED', evidence):
-        raise ValueError('invalid evidence identifier')
     root = root or common.parent.with_name(common.parent.name + '-rollout')
     private_directory(root)
     name = f'session-{session_id}.jsonl'
     lock = os.open(root / '.archive.lock', os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
-    with os.fdopen(lock, 'rb') as handle:
+    with os.fdopen(lock, 'rb') as handle, writer_guard(session_id) if closed else nullcontext():
         fcntl.flock(handle, fcntl.LOCK_EX)
-        snapshot = source.read_bytes()
-        snapshot = snapshot[:snapshot.rfind(b'\n') + 1]
+        data = source.read_bytes()
+        complete_lines = data.endswith(b'\n')
+        if closed and not complete_lines:
+            raise ValueError('closed transcript has a truncated last record')
+        snapshot = data[:data.rfind(b'\n') + 1]
         records = [json.loads(line) for line in snapshot.splitlines()]
-        first = records[0] if records else {}
+        if not records or not all(isinstance(row, dict) for row in records):
+            raise ValueError('transcript must contain JSONL objects')
+        first = records[0]
         metadata = first.get('payload', {})
-        if first.get('type') != 'session_meta' or metadata.get('id') != session_id:
+        if (first.get('type') != 'session_meta' or not isinstance(metadata, dict)
+                or metadata.get('id') != session_id):
             raise ValueError('transcript metadata does not match the session UUID')
         if not metadata.get('cwd') or common_git_dir(metadata['cwd']) != common:
             raise ValueError('transcript originated in a different repository')
-        existing = [path.parent for path in root.glob(f'*/{name}') if path.is_file()]
-        if len(existing) > 1:
-            raise ValueError('session UUID already exists in multiple evidence directories')
-        directory = existing[0] if existing else root / (evidence or 'UNASSIGNED')
-        if evidence and directory.name != evidence:
+
+        assigned = archive_assignment(root, name)
+        if assigned and relative and relative != assigned:
             raise ValueError('session UUID is already assigned to another evidence directory')
-        private_directory(directory)
+        directory = root
+        for part in (assigned or relative or Path('UNASSIGNED')).parts:
+            directory /= part
+            private_directory(directory)
         original = directory / name
         share = directory / f'session-{session_id}-share.jsonl'
         if source in (original, share) or original.is_symlink() or share.is_symlink():
@@ -145,10 +277,11 @@ def archive(session_id, cwd, transcript, evidence, root=None):
         shared = ''.join(json.dumps(redact(row), ensure_ascii=True) + '\n' for row in records)
         atomic_write(original, snapshot)
         atomic_write(share, shared.encode())
-        with tempfile.TemporaryDirectory(dir=directory) as temp:
-            latest = Path(temp) / 'latest.jsonl'
-            latest.symlink_to(name)
-            os.replace(latest, directory / 'latest.jsonl')
+        if closed and source.read_bytes() != original.read_bytes():
+            raise ValueError('source changed while verifying the closed transcript')
+        latest_references(root, directory, original, share, session_id)
+        if review or closed:
+            review_bundle(directory, share, session_id, snapshot, records, closed, complete_lines)
         write_checksums(directory)
         return original
 
@@ -158,9 +291,14 @@ def main():
     parser.add_argument('--hook', action='store_true')
     parser.add_argument('--session-id', default=os.environ.get('CODEX_SESSION_ID'))
     parser.add_argument('--transcript')
-    parser.add_argument('--evidence', default=os.environ.get('WG_SESSION_ID'))
+    parser.add_argument('--evidence', help='WG identifier, including an optional -R revision suffix')
+    parser.add_argument('--revision', help='revision suffix such as R1')
+    parser.add_argument('--review', action='store_true', help='build a review ZIP from the current snapshot')
+    parser.add_argument('--finalize', action='store_true', help='verify the closed source and refresh the review ZIP')
     args = parser.parse_args()
     try:
+        evidence = resolve_identifier(args.evidence or os.environ.get('WG_SESSION_ID'),
+                                      args.revision or (None if args.evidence else os.environ.get('WG_REVISION')))
         if args.hook:
             payload = json.load(sys.stdin)
             if payload.get('hook_event_name') != 'Stop' or payload.get('stop_hook_active'):
@@ -171,11 +309,12 @@ def main():
                 return 0
             if common_git_dir(payload['cwd']) != common_git_dir(REPO):
                 return 0
-            archive(payload['session_id'], payload['cwd'], payload.get('transcript_path'), args.evidence)
+            archive(payload['session_id'], payload['cwd'], payload.get('transcript_path'), evidence)
             return 0
         if not args.session_id:
             parser.error('--session-id is required outside the source session')
-        output = archive(args.session_id, Path.cwd(), args.transcript, args.evidence)
+        output = archive(args.session_id, Path.cwd(), args.transcript, evidence,
+                         review=args.review, closed=args.finalize)
         if output is None:
             raise ValueError('no transcript matches the supplied UUID')
         print(output)

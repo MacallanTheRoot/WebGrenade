@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Exercise archival with synthetic JSONL and disposable evidence directories."""
+
+import fcntl
+import hashlib
+import importlib.util
+import json
+import multiprocessing
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+import uuid
+import zipfile
+
+
+spec = importlib.util.spec_from_file_location('archive_session', Path(__file__).with_name('archive-codex-session.py'))
+archiver = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(archiver)
+
+
+def records(payload):
+    return (json.dumps(payload) + '\n').encode()
+
+
+class ArchiveTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name)
+        self.root = self.work / 'rollout'
+
+    def fixture(self, cwd=archiver.REPO):
+        uid = str(uuid.uuid4())
+        source = self.work / f'rollout-test-{uid}.jsonl'
+        source.write_bytes(records({'type': 'session_meta', 'payload': {'id': uid, 'cwd': str(cwd)}}))
+        return uid, source
+
+    def archive(self, uid, source, identifier=None, **kwargs):
+        return archiver.archive(uid, archiver.REPO, source, identifier, self.root, **kwargs)
+
+    def assert_latest(self, archive):
+        self.assertEqual((self.root / 'latest.jsonl').resolve(strict=True), archive)
+        share = archive.with_name(archive.stem + '-share.jsonl')
+        self.assertEqual((self.root / 'latest-share.jsonl').resolve(strict=True), share)
+        self.assertEqual((archive.parent / 'latest.jsonl').resolve(strict=True), archive)
+        self.assertEqual((archive.parent / 'latest-share.jsonl').resolve(strict=True), share)
+        self.assertEqual(json.loads(archive.read_bytes().splitlines()[0])['payload']['id'],
+                         json.loads(share.read_bytes().splitlines()[0])['payload']['id'])
+        return share
+
+    def assert_checksums(self, directory):
+        for row in (directory / 'SHA256SUMS').read_text().splitlines():
+            checksum, name = row.split('  ', 1)
+            self.assertEqual(hashlib.sha256((directory / name).read_bytes()).hexdigest(), checksum)
+
+    def test_initial_repeat_resume_and_redaction(self):
+        uid, source = self.fixture()
+        code = records({'type': 'response_item', 'payload': {'password': 'fixture-only', 'text': 'example'}})
+        source.write_bytes(source.read_bytes() + code)
+        original = self.archive(uid, source, 'WG-001')
+        self.assertEqual(original.parent, self.root / 'WG-001')
+        self.assertEqual(original.read_bytes(), source.read_bytes())
+        share = self.assert_latest(original)
+        self.assertEqual(json.loads(share.read_bytes().splitlines()[1])['payload']['password'], '[REDACTED]')
+        self.assertEqual(self.archive(uid, source, 'WG-001'), original)
+        source.write_bytes(source.read_bytes() + records({'type': 'event_msg', 'payload': {}}))
+        self.assertEqual(self.archive(uid, source), original)
+        self.assertEqual(original.read_bytes(), source.read_bytes())
+        self.assertEqual(len(share.read_bytes().splitlines()), len(source.read_bytes().splitlines()))
+        self.assert_checksums(original.parent)
+
+    def test_assignments_and_revision_identifiers(self):
+        for identifier in ('WG-001', 'WG-001-R1', 'WG-001-R2', 'WG-002', 'WG-002-R1'):
+            uid, source = self.fixture()
+            original = self.archive(uid, source, identifier)
+            expected = Path(identifier[:6], identifier[7:]) if len(identifier) > 6 else Path(identifier)
+            self.assertEqual(original.parent.relative_to(self.root), expected)
+            self.assert_latest(original)
+            with self.assertRaisesRegex(ValueError, 'already assigned'):
+                self.archive(uid, source, 'WG-999')
+        self.assertEqual(archiver.resolve_identifier('WG-002-R1', 'R1'), 'WG-002-R1')
+        self.assertEqual(archiver.resolve_identifier('WG-002', 'R1'), 'WG-002-R1')
+        with self.assertRaisesRegex(ValueError, 'conflicting'):
+            archiver.resolve_identifier('WG-002-R1', 'R2')
+
+    def test_invalid_identifier_and_unrelated_repository(self):
+        uid, source = self.fixture()
+        for identifier in ('WG-001/../../tmp', 'WG-001/R1', '/tmp/example', 'WG-001-R00', 'WG-001-R2/x'):
+            with self.assertRaisesRegex(ValueError, 'invalid'):
+                self.archive(uid, source, identifier)
+        other = self.work / 'unrelated'
+        subprocess.run(['git', 'init', '--quiet', str(other)], check=True)
+        uid, foreign = self.fixture(other)
+        with self.assertRaisesRegex(ValueError, 'different repository'):
+            self.archive(uid, foreign, 'WG-001-R1')
+
+    def test_revision_directory_symlink_and_ambiguous_assignment(self):
+        uid, source = self.fixture()
+        original = self.archive(uid, source, 'WG-001')
+        (self.root / 'WG-001' / 'R1').symlink_to(self.work)
+        with self.assertRaisesRegex(ValueError, 'symlink'):
+            self.archive(*self.fixture(), 'WG-001-R1')
+        duplicate = self.root / 'WG-002'
+        duplicate.mkdir()
+        (duplicate / original.name).write_bytes(original.read_bytes())
+        with self.assertRaisesRegex(ValueError, 'multiple'):
+            self.archive(uid, source)
+
+    def test_truncated_record_and_closed_review(self):
+        uid, source = self.fixture()
+        lock_dir = self.work / 'thread-writer-locks'
+        lock_dir.mkdir()
+        lock = lock_dir / f'{uid}.lock'
+        lock.touch()
+        complete = source.read_bytes()
+        source.write_bytes(complete + b'{"type"')
+        archive = self.archive(uid, source, 'WG-001-R1', review=True)
+        self.assertEqual(archive.read_bytes(), complete)
+
+        with patch.dict(os.environ, {'CODEX_HOME': str(self.work)}):
+            with lock.open() as writer:
+                fcntl.flock(writer, fcntl.LOCK_EX)
+                with self.assertRaisesRegex(ValueError, 'still writing'):
+                    self.archive(uid, source, 'WG-001-R1', closed=True)
+            with self.assertRaisesRegex(ValueError, 'truncated'):
+                self.archive(uid, source, 'WG-001-R1', closed=True)
+            complete += records({'type': 'response_item', 'payload': {
+                'role': 'assistant', 'type': 'message', 'phase': 'final_answer'
+            }})
+            source.write_bytes(complete)
+            self.archive(uid, source, 'WG-001-R1', closed=True)
+
+        self.assertEqual(archive.read_bytes(), complete)
+        self.assert_checksums(archive.parent)
+        with zipfile.ZipFile(archive.parent / 'WG-001-R1-REVIEW.zip') as bundle:
+            self.assertIsNone(bundle.testzip())
+            self.assertNotIn(archive.name, bundle.namelist())
+            info = json.loads(bundle.read('test-archive-snapshot.json'))
+            self.assertEqual((info['status'], info['records'], info['final_assistant_records']),
+                             ('closed-source-verified', 2, 1))
+            for row in bundle.read('SHA256SUMS').decode().splitlines():
+                checksum, name = row.split('  ', 1)
+                self.assertEqual(hashlib.sha256(bundle.read(name)).hexdigest(), checksum)
+
+    def test_concurrent_archives(self):
+        uid, source = self.fixture()
+        uid_other, source_other = self.fixture()
+        context = multiprocessing.get_context('fork')
+        jobs = [context.Process(target=self.archive, args=arguments) for arguments in (
+            (uid, source, 'WG-002-R1'), (uid, source, 'WG-002-R1'), (uid_other, source_other, 'WG-002-R1')
+        )]
+        for job in jobs:
+            job.start()
+        for job in jobs:
+            job.join(10)
+            self.assertEqual(job.exitcode, 0)
+        original = (self.root / 'latest.jsonl').resolve(strict=True)
+        self.assert_latest(original)
+        self.assert_checksums(original.parent)
+        self.assertEqual(len(list(original.parent.glob('session-*.jsonl'))), 4)
+
+
+if __name__ == '__main__':
+    unittest.main(verbosity=2)
