@@ -92,7 +92,7 @@ The Chrome version is built strictly adhering to the Manifest V3 specification a
 
 WebGrenade generates QR codes locally and keeps settings, notes and module state in your browser profile.
 
-- **No Remote Tracking:** We do not track your browsing history or collect personal data.
+- **Browser data:** History Cleaner searches and deletes matching entries locally. WebGrenade sends no developer telemetry.
 - **External services:** Shortening, feed loading, lyrics, reverse image search and configured media providers share the information required for the selected action. See the [Privacy Policy](PRIVACY.md) for recipients and fields.
 - **Open Source:** Our code is transparent and available for review.
 
@@ -198,7 +198,7 @@ Chrome sürümü, Manifest V3 spesifikasyonlarına ve Google'ın "Tek Amaç" (Si
 
 WebGrenade QR kodlarını yerelde üretir. Ayarlar, notlar ve modül durumu tarayıcı profilinde saklanır.
 
-- **Uzaktan İzleme Yok:** Tarama geçmişinizi izlemiyoruz veya kişisel verilerinizi toplamıyoruz.
+- **Tarayıcı verileri:** Geçmiş Temizleyici eşleşen kayıtları yerelde arar ve siler. WebGrenade geliştiriciye telemetri göndermez.
 - **Harici hizmetler:** Bağlantı kısaltma, besleme yükleme, şarkı sözü, tersine görsel arama ve medya sağlayıcıları, seçilen işlem için gereken bilgileri paylaşır. Alıcılar ve gönderilen alanlar [Gizlilik Politikamızda](PRIVACY.md) açıklanır.
 - **Açık Kaynak:** Kodumuz şeffaftır ve herkesin incelemesine açıktır.
 

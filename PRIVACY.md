@@ -23,7 +23,7 @@ WebGrenade processes data in Chrome or Firefox and saves preferences in the brow
 
 ## 3. Data Storage
 
-The extension stores settings, notes, the latest copied Markdown link, shortened-link history, download history, selected colors, RSS subscriptions, Focus state and a lyrics cache locally in the browser profile. Saved links can include queries and fragments. RapidAPI settings include the key, host, endpoint path and method. The key is stored in extension-local storage. It can be read by someone with access to the profile. Use the relevant clear or remove controls to manage saved feature data. Uninstalling the extension removes its browser-managed extension storage.
+The extension stores settings, notes, the latest copied Markdown link, shortened-link history, download history, selected colors, RSS subscriptions, Focus state and a lyrics cache locally in the browser profile. Saved links can include queries and fragments. RapidAPI settings include the key, host, endpoint path and method. The key is stored in extension-local storage. It can be read by someone with access to the profile. Use the available clear or remove controls to manage saved feature data. The browser manages extension storage. Exported files remain in the location where you saved them.
 
 QR previews and PNG export are generated in the extension and can work offline. The input stays in the popup unless you copy, export or separately submit it through another feature. PNG export saves an image to your device. Clipboard actions write to the system clipboard, where other applications may have access under the operating system's rules. Popup styling uses locally available fonts.
 
