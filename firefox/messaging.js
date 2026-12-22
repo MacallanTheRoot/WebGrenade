@@ -4,7 +4,9 @@ globalThis.WGMessages = (() => {
   const root = api.runtime.getURL('');
   const extensionOrigin = root.slice(0, -1);
   const popupUrl = api.runtime.getURL('popup.html');
-  const backgroundUrls = [api.runtime.getURL('background.js'), api.runtime.getURL('_generated_background_page.html')];
+  const chromeWorker = root.startsWith('chrome-extension:');
+  // Firefox assigns this virtual document to the manifest's background.scripts.
+  const backgroundUrl = root + (chromeWorker ? 'background.js' : '_generated_background_page.html');
   const popup = ['popup'];
   const content = ['content'];
   const background = ['background'];
@@ -123,7 +125,7 @@ globalThis.WGMessages = (() => {
     const extensionContext = (sender.origin === undefined || sender.origin === extensionOrigin) &&
       (sender.frameId === undefined || sender.frameId === 0);
     if (url === popupUrl && extensionContext) return { kind: 'popup' };
-    if (extensionContext && !sender.tab && (backgroundUrls.includes(url) || (url === null && root.startsWith('chrome-extension:')))) {
+    if (extensionContext && !sender.tab && (url === backgroundUrl || (url === null && chromeWorker))) {
       return { kind: 'background' };
     }
     if (!tabId(sender.tab?.id) || !tabId(sender.frameId) || !url) return null;
