@@ -2,9 +2,11 @@
 globalThis.WGFeed = (() => {
   function inertHtml(text) {
     if (typeof text !== 'string' || !text.trim()) throw new WGExternal.ServiceError('INVALID_RESPONSE');
-    const template = document.createElement('template');
-    template.innerHTML = text;
-    return template.content;
+    // Parse with a document that has no browsing context. Never adopt the returned nodes.
+    const detached = document.implementation.createHTMLDocument();
+    const range = detached.createRange();
+    range.selectNodeContents(detached.body);
+    return range.createContextualFragment(text);
   }
 
   function discover(text, pageUrl) {
