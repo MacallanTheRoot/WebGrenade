@@ -147,6 +147,18 @@ class ArchiveTests(unittest.TestCase):
                 checksum, name = row.split('  ', 1)
                 self.assertEqual(hashlib.sha256(bundle.read(name)).hexdigest(), checksum)
 
+    def test_wg002_review_includes_the_security_reports(self):
+        uid, source = self.fixture()
+        archive = self.archive(uid, source, 'WG-002')
+        reports = ('MESSAGE-CONTRACTS.md', 'AUTHORIZATION-MATRIX.md', 'SECURITY-REVIEW.md', 'BROWSER-REGRESSION.md')
+        for name in (*reports, 'PRIVATE-DRAFT.md'):
+            (archive.parent / name).write_text('Synthetic report')
+        self.archive(uid, source, 'WG-002', review=True)
+        with zipfile.ZipFile(archive.parent / 'WG-002-REVIEW.zip') as bundle:
+            self.assertLessEqual(set(reports), set(bundle.namelist()))
+            self.assertNotIn('PRIVATE-DRAFT.md', bundle.namelist())
+            self.assertNotIn(archive.name, bundle.namelist())
+
     def test_concurrent_archives(self):
         uid, source = self.fixture()
         uid_other, source_other = self.fixture()
