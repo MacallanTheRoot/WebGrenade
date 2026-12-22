@@ -178,51 +178,6 @@ function updateFocusBlockRules(active) {
   });
 }
 
-async function ensureOffscreenDocument() {
-  if (!chrome.offscreen || !chrome.offscreen.createDocument) {
-    return { success: false, error: 'Offscreen API unavailable' };
-  }
-
-  try {
-    if (chrome.offscreen.hasDocument) {
-      const exists = await chrome.offscreen.hasDocument();
-      if (exists) return { success: true };
-    }
-
-    await chrome.offscreen.createDocument({
-      url: 'offscreen.html',
-      reasons: ['DOM_PARSER'],
-      justification: 'Maintain Pomodoro timer while service worker sleeps.'
-    });
-
-    return { success: true };
-  } catch (error) {
-    const msg = String(error?.message || 'Unknown offscreen error');
-    if (msg.includes('Only a single offscreen')) {
-      return { success: true };
-    }
-    return { success: false, error: msg };
-  }
-}
-
-async function sendFocusCommand(command, payload) {
-  const ready = await ensureOffscreenDocument();
-  if (!ready.success) {
-    return runFallbackFocusCommand(command, payload || {});
-  }
-
-  try {
-    const response = await chrome.runtime.sendMessage({
-      target: 'offscreen-focus',
-      command,
-      payload: payload || {}
-    });
-    return response || { success: false, error: 'No offscreen response' };
-  } catch (error) {
-    return { success: false, error: String(error?.message || error) };
-  }
-}
-
 function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -412,13 +367,19 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       };
       chrome.declarativeNetRequest.updateDynamicRules(
         { removeRuleIds: [UA_RULE_ID], addRules: [rule] },
-        () => sendResponse({ success: true })
+        () => {
+          const error = chrome.runtime.lastError;
+          sendResponse(error ? { success: false, error: error.message } : { success: true });
+        }
       );
     } else {
       // Remove the UA rule (restore default)
       chrome.declarativeNetRequest.updateDynamicRules(
         { removeRuleIds: [UA_RULE_ID], addRules: [] },
-        () => sendResponse({ success: true })
+        () => {
+          const error = chrome.runtime.lastError;
+          sendResponse(error ? { success: false, error: error.message } : { success: true });
+        }
       );
     }
     return true;
@@ -495,7 +456,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   if (request.action === 'focusTimerCommand') {
-    sendFocusCommand(request.command, request.payload || {})
+    Promise.resolve().then(() => runFallbackFocusCommand(request.command, request.payload))
       .then(async (result) => {
         if (!result?.success) {
           sendResponse(result || { success: false, error: 'Focus command failed' });
@@ -537,7 +498,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   }
 
   if (request.action === 'focusSyncBlocking') {
-    sendFocusCommand('getState', {})
+    Promise.resolve().then(() => runFallbackFocusCommand('getState'))
       .then(async (result) => {
         if (!result?.success || !result.state) {
           sendResponse(result || { success: false, error: 'No focus state available' });

@@ -1,0 +1,9 @@
+[mcp_servers.chrome-devtools]
+command = "npx"
+args = ["--yes", "chrome-devtools-mcp@1.17.0", "--headless", "--isolated", "--no-usage-statistics", "--no-performance-crux"]
+env = { CHROME_DEVTOOLS_MCP_NO_UPDATE_CHECKS = "1" }
+
+[mcp_servers.github]
+url = "https://api.githubcopilot.com/mcp/"
+bearer_token_env_var = "WG_GITHUB_MCP_TOKEN"
+http_headers = { "X-MCP-Readonly" = "true", "X-MCP-Toolsets" = "repos" }

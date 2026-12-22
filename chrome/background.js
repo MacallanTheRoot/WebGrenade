@@ -305,13 +305,19 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       };
       chrome.declarativeNetRequest.updateDynamicRules(
         { removeRuleIds: [UA_RULE_ID], addRules: [rule] },
-        () => sendResponse({ success: true })
+        () => {
+          const error = chrome.runtime.lastError;
+          sendResponse(error ? { success: false, error: error.message } : { success: true });
+        }
       );
     } else {
       // Remove the UA rule (restore default)
       chrome.declarativeNetRequest.updateDynamicRules(
         { removeRuleIds: [UA_RULE_ID], addRules: [] },
-        () => sendResponse({ success: true })
+        () => {
+          const error = chrome.runtime.lastError;
+          sendResponse(error ? { success: false, error: error.message } : { success: true });
+        }
       );
     }
     return true;

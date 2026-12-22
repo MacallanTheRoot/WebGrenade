@@ -1,5 +1,5 @@
 /**
- * WebGrenade v3.2.1 — Content Script
+ * WebGrenade — Content Script
  * Runs at document_start on all URLs.
  * Handles: Dark Mode, Volume Booster (+ Firefox AudioContext fix), Popup Blocker
  *          (CSP-safe via inject.js), User-Agent Override, Video Sniffer,

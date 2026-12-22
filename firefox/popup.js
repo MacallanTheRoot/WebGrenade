@@ -1,5 +1,5 @@
 /**
- * WebGrenade v3.0 - Vertical Dashboard
+ * WebGrenade - Vertical Dashboard
  * Advanced Module System with Persistent Storage + Pro Features
  * Ad Blocker · Dark Mode · Volume Booster · UA Switcher · History Cleaner
  * © 2026 MacallanTheRoot
@@ -72,6 +72,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeUtilities();
     initializeUtilitiesButtons();
     initializeSettings();
+    initializeUserAgentSettings();
+    initializeNotes();
     initializeProFeatures();  // v3.0 Pro Features
     initializeGeniusLyrics(); // Genius Lyrics module
     initializeFakeFiller();   // Fake Input Filler module
@@ -91,7 +93,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 async function loadCurrentTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   state.currentTab = tab;
-  state.currentUrl = tab.url;
+  state.currentUrl = tab?.url || '';
 
   // Update URL displays
   const urlInputs = document.querySelectorAll('#current-url');
@@ -198,13 +200,16 @@ function showModule(name) {
     cookies: loadCookies,
     rss: loadSavedFeeds,
     lyrics: detectMediaMetadataForLyrics,
-    utilities: updateBlockedCountBadge
+    utils: updateBlockedCountBadge
   };
   
   if (routes[name]) routes[name]();
 }
 
 async function getInitialModule() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('view') === 'full' && params.get('module') === 'settings') return 'settings';
+
   const fallback = 'media';
   const stored = await chrome.storage.local.get(LAST_ACTIVE_MODULE_KEY);
   const saved = stored[LAST_ACTIVE_MODULE_KEY];
@@ -929,7 +934,100 @@ async function clearColorHistory() {
 // ============================================================================
 
 function initializeSecurityHub() {
-  // Legacy implementation moved to module-securityhub-advanced.js.
+  const generateBtn = document.getElementById('generate-password-btn');
+  const copyBtn = document.getElementById('copy-password-btn');
+  const lengthSlider = document.getElementById('password-length');
+  const lengthValue = document.getElementById('password-length-value');
+
+  // Initialize with a password
+  generatePassword();
+
+  generateBtn?.addEventListener('click', generatePassword);
+  copyBtn?.addEventListener('click', () => {
+    const password = document.getElementById('generated-password').value;
+    if (password) {
+      copyToClipboard(password);
+      showToast('✅ Password copied!', 'success');
+    }
+  });
+
+  lengthSlider?.addEventListener('input', () => {
+    lengthValue.textContent = lengthSlider.value;
+    generatePassword();
+  });
+
+  // Re-generate on option change
+  document.querySelectorAll('#include-uppercase, #include-lowercase, #include-numbers, #include-symbols')
+    .forEach(checkbox => {
+      checkbox.addEventListener('change', generatePassword);
+    });
+}
+
+function generatePassword() {
+  const length = parseInt(document.getElementById('password-length').value);
+  const includeUppercase = document.getElementById('include-uppercase').checked;
+  const includeLowercase = document.getElementById('include-lowercase').checked;
+  const includeNumbers = document.getElementById('include-numbers').checked;
+  const includeSymbols = document.getElementById('include-symbols').checked;
+
+  let charset = '';
+  if (includeUppercase) charset += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  if (includeLowercase) charset += 'abcdefghijklmnopqrstuvwxyz';
+  if (includeNumbers) charset += '0123456789';
+  if (includeSymbols) charset += '!@#$%^&*()_+-=[]{}|;:,.<>?';
+
+  if (charset.length === 0) {
+    document.getElementById('generated-password').value = '';
+    updateStrengthMeter(0, 'none');
+    return;
+  }
+
+  let password = '';
+  const array = new Uint32Array(length);
+  crypto.getRandomValues(array);
+
+  for (let i = 0; i < length; i++) {
+    password += charset[array[i] % charset.length];
+  }
+
+  document.getElementById('generated-password').value = password;
+
+  // Calculate and display strength
+  const strength = calculatePasswordStrength(password, charset.length);
+  updateStrengthMeter(strength.score, strength.label);
+}
+
+function calculatePasswordStrength(password, charsetSize) {
+  // Calculate entropy: log2(charsetSize^length)
+  const entropy = password.length * Math.log2(charsetSize);
+
+  let score = 0;
+  let label = 'weak';
+
+  if (entropy < 40) {
+    score = 25;
+    label = 'weak';
+  } else if (entropy < 60) {
+    score = 50;
+    label = 'fair';
+  } else if (entropy < 80) {
+    score = 75;
+    label = 'good';
+  } else {
+    score = 100;
+    label = 'strong';
+  }
+
+  return { score, label, entropy };
+}
+
+function updateStrengthMeter(score, label) {
+  const strengthBar = document.getElementById('strength-bar');
+  const strengthText = document.getElementById('strength-text');
+
+  strengthBar.className = `strength-bar ${label}`;
+  strengthText.className = `strength-text ${label}`;
+  strengthText.textContent = label === 'none' ? '-' : label.toUpperCase();
 }
 
 // ============================================================================
@@ -2104,20 +2202,6 @@ function closeWhitelistModal() {
 
 // Blocked Counter System
 async function updateBlockedCountBadge() {
-  const { blockedCounts = {} } = await chrome.storage.local.get('blockedCounts');
-  const domain = getDomainFromUrl(state.currentUrl);
-
-  if (!domain) return;
-
-  const count = blockedCounts[domain] || 0;
-  const badge = document.getElementById('blocked-count-badge');
-
-  if (badge) {
-    badge.textContent = count;
-  }
-}
-
-async function updateBlockedCountBadge() {
   try {
     const domain = getDomainFromUrl(state.currentUrl);
     if (!domain) {
@@ -2881,99 +2965,6 @@ function createCopyIconSVG() {
   svg.appendChild(rect);
   svg.appendChild(path);
   return svg;
-}
-
-function createDeleteIconSVG() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('width', '14');
-  svg.setAttribute('height', '14');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '2');
-
-  const polyline = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-  polyline.setAttribute('points', '3 6 5 6 21 6');
-
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', 'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2');
-
-  svg.appendChild(polyline);
-  svg.appendChild(path);
-  return svg;
-}
-
-function createEditIconSVG() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('width', '14');
-  svg.setAttribute('height', '14');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '2');
-
-  const path1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path1.setAttribute('d', 'M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7');
-
-  const path2 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path2.setAttribute('d', 'M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z');
-
-  svg.appendChild(path1);
-  svg.appendChild(path2);
-  return svg;
-}
-
-function createCloseIconSVG() {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('width', '14');
-  svg.setAttribute('height', '14');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', 'currentColor');
-  svg.setAttribute('stroke-width', '2');
-
-  const line1 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-  line1.setAttribute('x1', '18');
-  line1.setAttribute('y1', '6');
-  line1.setAttribute('x2', '6');
-  line1.setAttribute('y2', '18');
-
-  const line2 = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-  line2.setAttribute('x1', '6');
-  line2.setAttribute('y1', '6');
-  line2.setAttribute('x2', '18');
-  line2.setAttribute('y2', '18');
-
-  svg.appendChild(line1);
-  svg.appendChild(line2);
-  return svg;
-}
-
-function escapeHtml(text) {
-  if (typeof text !== 'string') return String(text);
-  return text
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#039;');
-}
-
-function formatDate(timestamp) {
-  const date = new Date(timestamp);
-  const now = new Date();
-  const diff = now - date;
-
-  const minutes = Math.floor(diff / 60000);
-  const hours = Math.floor(diff / 3600000);
-  const days = Math.floor(diff / 86400000);
-
-  if (minutes < 1) return 'Just now';
-  if (minutes < 60) return `${minutes}m ago`;
-  if (hours < 24) return `${hours}h ago`;
-  if (days < 7) return `${days}d ago`;
-
-  return date.toLocaleDateString();
 }
 
 function createDeleteIconSVG() {

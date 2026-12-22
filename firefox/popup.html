@@ -5,7 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>WebGrenade - Dashboard</title>
-  <link rel="stylesheet" href="style.css?v=3.0">
+  <link rel="stylesheet" href="style.css">
 </head>
 
 <body>
@@ -313,23 +313,23 @@
                 (!@#$%)</span></label>
           </div>
           <div class="form-group" style="margin-top: 10px;">
-            <label>Minimum Character Rules</label>
+            <label>Minimum Character Rules (currently unavailable)</label>
             <div class="control-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="form-group" style="margin:0;">
                 <label for="rule-min-uppercase">Uppercase Min</label>
-                <input type="number" id="rule-min-uppercase" class="input-field" min="0" max="64" value="0">
+                <input type="number" id="rule-min-uppercase" class="input-field" min="0" max="64" value="0" disabled>
               </div>
               <div class="form-group" style="margin:0;">
                 <label for="rule-min-lowercase">Lowercase Min</label>
-                <input type="number" id="rule-min-lowercase" class="input-field" min="0" max="64" value="0">
+                <input type="number" id="rule-min-lowercase" class="input-field" min="0" max="64" value="0" disabled>
               </div>
               <div class="form-group" style="margin:0;">
                 <label for="rule-min-numbers">Number Min</label>
-                <input type="number" id="rule-min-numbers" class="input-field" min="0" max="64" value="0">
+                <input type="number" id="rule-min-numbers" class="input-field" min="0" max="64" value="0" disabled>
               </div>
               <div class="form-group" style="margin:0;">
                 <label for="rule-min-symbols">Symbol Min</label>
-                <input type="number" id="rule-min-symbols" class="input-field" min="0" max="64" value="0">
+                <input type="number" id="rule-min-symbols" class="input-field" min="0" max="64" value="0" disabled>
               </div>
             </div>
           </div>
@@ -337,11 +337,11 @@
         <button id="generate-password-btn" class="btn btn-primary btn-block">Generate Password</button>
         <div class="download-history" style="margin-top: 10px;">
           <div class="history-header">
-            <h3 class="section-title">Last 10 Passwords</h3>
-            <button id="security-nuke-btn" class="btn btn-danger btn-sm">Nuke Local Storage</button>
+            <h3 class="section-title">Password History (currently unavailable)</h3>
+            <button id="security-nuke-btn" disabled class="btn btn-danger btn-sm">Nuke Local Storage</button>
           </div>
           <div id="password-history-list" class="history-list">
-            <div class="empty-state">No generated passwords yet</div>
+            <div class="empty-state">Passwords generated here are not saved to history.</div>
           </div>
         </div>
       </div>
@@ -527,29 +527,29 @@
           <div class="util-card">
             <div class="util-header" style="align-items:flex-start;flex-direction:column;gap:6px;">
               <h3>🍅 Focus Mode &amp; Site Blocker</h3>
-              <div id="focus-timer-display" class="strength-text">25:00 • Focus</div>
+              <div id="focus-timer-display" class="strength-text">Focus Timer is currently unavailable.</div>
             </div>
             <div class="control-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
               <div class="form-group" style="margin:0;">
                 <label for="focus-minutes">Focus (min)</label>
-                <input type="number" id="focus-minutes" class="input-field" min="1" max="120" value="25">
+                <input type="number" id="focus-minutes" disabled class="input-field" min="1" max="120" value="25">
               </div>
               <div class="form-group" style="margin:0;">
                 <label for="break-minutes">Break (min)</label>
-                <input type="number" id="break-minutes" class="input-field" min="1" max="60" value="5">
+                <input type="number" id="break-minutes" disabled class="input-field" min="1" max="60" value="5">
               </div>
             </div>
             <div class="util-actions" style="margin-bottom:8px;">
-              <button id="focus-start-btn" class="btn btn-primary btn-sm">Start</button>
-              <button id="focus-pause-btn" class="btn btn-secondary btn-sm">Pause</button>
-              <button id="focus-reset-btn" class="btn btn-secondary btn-sm">Reset</button>
+              <button id="focus-start-btn" disabled class="btn btn-primary btn-sm">Start</button>
+              <button id="focus-pause-btn" disabled class="btn btn-secondary btn-sm">Pause</button>
+              <button id="focus-reset-btn" disabled class="btn btn-secondary btn-sm">Reset</button>
             </div>
             <div class="form-group" style="margin:0;">
               <label for="focus-blocked-sites">Blocked Sites (one host per line)</label>
-              <textarea id="focus-blocked-sites" class="input-field" rows="4" placeholder="facebook.com\nyoutube.com"></textarea>
+              <textarea id="focus-blocked-sites" disabled class="input-field" rows="4" placeholder="facebook.com\nyoutube.com"></textarea>
             </div>
             <div class="util-actions" style="margin-top:8px;">
-              <button id="focus-save-sites-btn" class="btn btn-secondary btn-sm">Save Block List</button>
+              <button id="focus-save-sites-btn" disabled class="btn btn-secondary btn-sm">Save Block List</button>
             </div>
           </div>
 
@@ -756,13 +756,7 @@
   </div>
 
   <script src="utils.js"></script>
-  <script type="module" src="module-ua-switcher.js"></script>
-  <script type="module" src="module-markdown-obsidian.js"></script>
-  <script type="module" src="module-quick-notes.js"></script>
-  <script type="module" src="module-securityhub-advanced.js"></script>
-  <script type="module" src="module-focus-siteblocker.js"></script>
-  <script src="module-media.js"></script>
-  <script src="module-cookie.js"></script>
+  <script src="popup-support.js"></script>
   <script src="popup.js"></script>
 </body>
 

@@ -54,17 +54,6 @@
       "all_frames": true
     }
   ],
-  "browser_specific_settings": {
-    "gecko": {
-      "id": "WebBomb@macallan.dev",
-      "strict_min_version": "109.0",
-      "data_collection_permissions": {
-        "required": [
-          "none"
-        ]
-      }
-    }
-  },
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
