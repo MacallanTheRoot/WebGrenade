@@ -17,6 +17,7 @@ const validBackground = [
   { action: 'fetchHTML', url },
   { action: 'searchGenius', query: 'Synthetic fixture' },
   { action: 'fetchGeniusLyricsPage', url: 'https://genius.com/synthetic-lyrics' },
+  { action: 'cancelExternalRequest', group: 'rss' },
   { action: 'focusTimerCommand', command: 'getState' },
   { action: 'captureTab', tabId: 1 }
 ];
@@ -82,12 +83,11 @@ function fixture(distribution = 'chrome') {
   if (gecko) api.tabs.captureTab = traced('tabs.captureTab', () => 'data:image/png;base64,AA==');
   const context = vm.createContext({
     chrome: api, browser: gecko ? api : undefined,
-    URL, AbortController, setTimeout, clearTimeout,
+    URL, AbortController, TextDecoder, setTimeout, clearTimeout,
     console: Object.fromEntries(['log', 'info', 'warn', 'error'].map(level => [level, (...args) => log.push(args)])),
-    fetch: traced('fetch', () => ({
-      ok: true, text: async () => 'synthetic response',
-      json: async () => ({ response: { sections: [{ hits: [{ type: 'song', result: { url: 'https://genius.com/synthetic' } }] }] } })
-    }))
+    fetch: traced('fetch', url => new Response(new URL(url).pathname === '/api/search/multi'
+      ? JSON.stringify({ response: { sections: [{ hits: [{ type: 'song', result: { url: 'https://genius.com/synthetic' } }] }] } })
+      : 'synthetic response'))
   });
   function load(name) {
     vm.runInContext(readFileSync(join(__dirname, '..', distribution, name), 'utf8'), context, { filename: name });
@@ -97,6 +97,8 @@ function fixture(distribution = 'chrome') {
   }
   context.importScripts = (...names) => names.forEach(name => name === 'focus-background.js' ? stubFocus() : load(name));
   if (gecko) {
+    load('url-policy.js');
+    load('external-services.js');
     load('messaging.js');
     stubFocus();
   }

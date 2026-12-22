@@ -14,15 +14,36 @@ const state = {
   currentTab: null,
   activeModule: 'media',
   videoData: null,
-  apiConfig: {
-    key: '',
-    host: '',
-    configured: false
-  }
+  apiConfig: null
 };
 
 const GENIUS_LYRICS_CACHE_KEY = 'geniusLyricsCache';
 const LAST_ACTIVE_MODULE_KEY = 'lastActiveModule';
+const shortenRequest = WGExternal.requestSlot();
+const mediaRequest = WGExternal.requestSlot();
+const thumbnailRequest = WGExternal.requestSlot();
+const rssRequest = WGExternal.requestSlot();
+const lyricsRequest = WGExternal.requestSlot();
+let thumbnailObjectUrl;
+let pendingDiscoveredFeed;
+
+function cancelBackgroundRequest(group) {
+  chrome.runtime.sendMessage({ action: 'cancelExternalRequest', group }).catch(() => {});
+}
+
+function cancelModuleRequests(module) {
+  if (module === 'link') shortenRequest.cancel();
+  if (module === 'media') {
+    mediaRequest.cancel();
+    clearThumbnail();
+  }
+  if (module === 'rss' || module === 'lyrics') {
+    (module === 'rss' ? rssRequest : lyricsRequest).cancel();
+    cancelBackgroundRequest(module);
+  }
+}
+
+window.addEventListener('pagehide', () => cancelModuleRequests(state.activeModule));
 
 function isFullViewMode() {
   return new URLSearchParams(window.location.search).get('view') === 'full';
@@ -102,12 +123,8 @@ async function loadCurrentTab() {
 }
 
 async function loadApiConfig() {
-  const config = await chrome.storage.local.get(['apiKey', 'apiHost']);
-  if (config.apiKey && config.apiHost) {
-    state.apiConfig.key = config.apiKey;
-    state.apiConfig.host = config.apiHost;
-    state.apiConfig.configured = true;
-  }
+  const stored = await chrome.storage.local.get(['apiKey', 'apiHost', 'endpoint', 'method']);
+  state.apiConfig = WGUrls.rapidConfig(stored);
 }
 
 function showToast(message, type = 'info') {
@@ -169,9 +186,10 @@ function initializeUtilitiesButtons() {
 }
 
 function showModule(name) {
-  const target = document.querySelector(`.module-content[data-module="${name}"]`);
+  const target = Array.from(document.querySelectorAll('.module-content')).find(panel => panel.dataset.module === name);
   if (!target) return;
 
+  if (state.activeModule !== name) cancelModuleRequests(state.activeModule);
   state.activeModule = name;
 
   // reset classes
@@ -196,10 +214,13 @@ function showModule(name) {
 
   // Module-specific initializers
   const routes = {
-    media: () => { checkForYouTubeVideo(); sniffPageVideos(); },
-    link: () => generateQRCode(state.currentUrl),
+    media: () => { updateMediaPanel(); sniffPageVideos(); },
+    link: updateLinkPreview,
     cookies: loadCookies,
-    rss: loadSavedFeeds,
+    rss: () => {
+      showRSSMessage('Select or refresh a saved feed, or add a feed URL.');
+      loadSavedFeeds();
+    },
     lyrics: detectMediaMetadataForLyrics,
     utils: updateBlockedCountBadge
   };
@@ -216,7 +237,7 @@ async function getInitialModule() {
   const saved = stored[LAST_ACTIVE_MODULE_KEY];
 
   if (!saved || typeof saved !== 'string') return fallback;
-  const exists = !!document.querySelector(`.module-content[data-module="${saved}"]`);
+  const exists = Array.from(document.querySelectorAll('.module-content')).some(panel => panel.dataset.module === saved);
   return exists ? saved : fallback;
 }
 
@@ -230,6 +251,8 @@ function initializeMediaCenter() {
   const qualitySelect = document.getElementById('quality-select');
 
   downloadBtn?.addEventListener('click', downloadVideo);
+  document.getElementById('load-media-btn')?.addEventListener('click', fetchVideoInfo);
+  document.getElementById('load-thumbnail-btn')?.addEventListener('click', loadMediaThumbnail);
 
   formatSelect?.addEventListener('change', () => {
     qualitySelect.disabled = formatSelect.value === 'mp3';
@@ -315,11 +338,14 @@ async function sniffPageVideos() {
   }
 
   const videos = response?.videos;
-  if (!videos || videos.length === 0) return;
+  if (!Array.isArray(videos) || state.activeModule !== 'media') return;
 
-  section.style.display = 'block';
-
-  videos.forEach(({ label, urls }) => {
+  videos.slice(0, 40).forEach(video => {
+    if (!Array.isArray(video?.urls)) return;
+    const urls = video.urls.slice(0, 12).map(value => WGUrls.download(value)?.href).filter(Boolean);
+    if (!urls.length) return;
+    const label = WGExternal.boundedText(video.label, 80) || 'Video';
+    section.style.display = 'block';
     const card = document.createElement('div');
     card.className = 'history-item';
     card.style.cssText = 'flex-direction:column;align-items:flex-start;gap:6px;padding:10px;';
@@ -340,13 +366,14 @@ async function sniffPageVideos() {
     openBtn.style.fontSize = '11px';
     openBtn.href = primaryUrl;
     openBtn.target = '_blank';
-    openBtn.rel = 'noopener';
+    openBtn.rel = 'noopener noreferrer';
     openBtn.textContent = '▶ Open';
 
     const dlBtn = document.createElement('a');
     dlBtn.className = 'btn btn-primary';
     dlBtn.style.fontSize = '11px';
     dlBtn.href = primaryUrl;
+    dlBtn.referrerPolicy = 'no-referrer';
     dlBtn.download = label.replace(/[^a-z0-9 _-]/gi, '_').trim() || 'video';
     dlBtn.textContent = '⬇ Download';
 
@@ -360,10 +387,10 @@ async function sniffPageVideos() {
         const extraLink = document.createElement('a');
         extraLink.href = u;
         extraLink.target = '_blank';
-        extraLink.rel = 'noopener';
+        extraLink.rel = 'noopener noreferrer';
         extraLink.className = 'btn-text';
         extraLink.style.fontSize = '10px';
-        extraLink.textContent = `Source ${i + 2}: ${new URL(u).pathname.split('/').pop() || u}`;
+        extraLink.textContent = `Source ${i + 2}: ${new URL(u).pathname.split('/').pop() || 'video'}`;
         card.appendChild(extraLink);
       });
     }
@@ -372,124 +399,118 @@ async function sniffPageVideos() {
   });
 }
 
-async function checkForYouTubeVideo() {
-  const url = state.currentUrl;
-
-  if (!isYouTubeUrl(url)) {
-    showStatus('media-status', '⚠️ Not a YouTube page', 'warning');
-    document.getElementById('video-info')?.style.setProperty('display', 'none');
-    document.getElementById('download-controls')?.style.setProperty('display', 'none');
-    return;
-  }
-
-  const videoId = extractVideoId(url);
-  if (!videoId) {
-    showStatus('media-status', '❌ Could not extract video ID', 'error');
-    return;
-  }
-
-  if (!state.apiConfig.configured) {
-    showStatus('media-status', '⚠️ API not configured. Go to Settings.', 'warning');
-    return;
-  }
-
-  hideStatus('media-status');
-  await fetchVideoInfo(videoId);
+function clearThumbnail() {
+  thumbnailRequest.cancel();
+  const image = document.getElementById('video-thumbnail');
+  image.removeAttribute('src');
+  image.hidden = true;
+  if (thumbnailObjectUrl) URL.revokeObjectURL(thumbnailObjectUrl);
+  thumbnailObjectUrl = undefined;
 }
 
-async function fetchVideoInfo(videoId) {
+function updateMediaPanel() {
+  const button = document.getElementById('load-media-btn');
+  const disclosure = document.getElementById('media-provider-disclosure');
+  const videoId = WGUrls.youtubeVideo(state.currentUrl);
+  state.videoData = null;
+  clearThumbnail();
+  document.getElementById('video-info').style.display = 'none';
+  document.getElementById('download-controls').style.display = 'none';
+  button.hidden = disclosure.hidden = !videoId || !state.apiConfig;
+  if (!videoId) {
+    showStatus('media-status', '⚠️ Not a supported YouTube video page', 'warning');
+  } else if (!state.apiConfig) {
+    showStatus('media-status', '⚠️ Configure a RapidAPI provider in Settings.', 'warning');
+  } else {
+    disclosure.textContent = `Send the video ID and your API key to ${state.apiConfig.apiHost}.`;
+    hideStatus('media-status');
+  }
+}
+
+async function fetchVideoInfo() {
+  const videoId = WGUrls.youtubeVideo(state.currentUrl);
+  if (!videoId || !state.apiConfig) return;
+  const signal = mediaRequest.start();
+  updateMediaPanel();
+  showStatus('media-status', '🔄 Loading video info...', 'info');
   try {
-    showStatus('media-status', '🔄 Loading video info...', 'info');
-
-    const endpoint = `https://${state.apiConfig.host}/v2/video/details?videoId=${videoId}`;
-
-    const response = await fetch(endpoint, {
-      method: 'GET',
-      headers: {
-        'X-RapidAPI-Key': state.apiConfig.key,
-        'X-RapidAPI-Host': state.apiConfig.host
-      }
-    });
-
-    if (!response.ok) {
-      throw new Error(`API error: ${response.status}`);
-    }
-
-    const data = await response.json();
+    const data = await WGExternal.media(state.apiConfig, videoId, signal);
+    if (signal.aborted) return;
     state.videoData = data;
-
     displayVideoInfo(data);
     hideStatus('media-status');
-
   } catch (error) {
-    console.error('Video fetch error:', error);
-    showStatus('media-status', `❌ Failed to load video: ${error.message}`, 'error');
+    if (!signal.aborted) showStatus('media-status', WGExternal.message(error), 'error');
   }
 }
 
 function displayVideoInfo(data) {
-  const videoInfo = document.getElementById('video-info');
-  const downloadControls = document.getElementById('download-controls');
-  const thumbnail = document.getElementById('video-thumbnail');
-  const title = document.getElementById('video-title');
-  const videoUrl = document.getElementById('video-url');
+  document.getElementById('video-title').textContent = data.title;
+  document.getElementById('video-url').textContent = state.currentUrl;
+  const preview = document.getElementById('load-thumbnail-btn');
+  const thumbnail = WGUrls.thumbnail(data.thumbnail);
+  preview.hidden = !thumbnail;
+  preview.textContent = thumbnail ? `Load thumbnail from ${thumbnail.host}` : '';
+  const format = document.getElementById('format-select');
+  format.options[0].disabled = data.formats.length === 0;
+  format.options[1].disabled = data.audioFormats.length === 0;
+  format.value = data.formats.length ? 'mp4' : 'mp3';
+  document.getElementById('quality-select').disabled = format.value === 'mp3';
+  document.getElementById('video-info').style.display = 'block';
+  document.getElementById('download-controls').style.display = 'block';
+}
 
-  if (data.thumbnail) {
-    thumbnail.src = data.thumbnail;
+async function loadMediaThumbnail() {
+  const target = WGUrls.thumbnail(state.videoData?.thumbnail);
+  if (!target) return;
+  clearThumbnail();
+  const signal = thumbnailRequest.start();
+  try {
+    const blob = await WGExternal.request(target.href, WGUrls.thumbnail, {
+      signal, timeout: 8000, maxBytes: 1024 * 1024, format: 'image'
+    });
+    if (signal.aborted) return;
+    thumbnailObjectUrl = URL.createObjectURL(blob);
+    const image = document.getElementById('video-thumbnail');
+    image.src = thumbnailObjectUrl;
+    image.hidden = false;
+  } catch (error) {
+    if (!signal.aborted) showToast(WGExternal.message(error), 'error');
   }
-
-  if (data.title) {
-    title.textContent = data.title;
-  }
-
-  if (videoUrl) {
-    videoUrl.textContent = state.currentUrl;
-  }
-
-  videoInfo.style.display = 'block';
-  downloadControls.style.display = 'block';
 }
 
 async function downloadVideo() {
   const format = document.getElementById('format-select').value;
   const quality = document.getElementById('quality-select').value;
-
-  if (!state.videoData) {
+  const data = state.videoData;
+  if (!data) {
     showToast('No video data available', 'error');
     return;
   }
 
-  // Find matching format/quality
-  let downloadUrl = null;
-
-  if (format === 'mp4' && state.videoData.formats) {
-    const videoFormats = state.videoData.formats.filter(f => f.mimeType?.includes('video/mp4'));
-    const matchingFormat = videoFormats.find(f => f.qualityLabel === quality) || videoFormats[0];
-    downloadUrl = matchingFormat?.url;
-  } else if (format === 'mp3' && state.videoData.audioFormats) {
-    const audioFormat = state.videoData.audioFormats[0];
-    downloadUrl = audioFormat?.url;
-  }
-
-  if (!downloadUrl) {
+  const entry = format === 'mp4'
+    ? data.formats.find(item => item.qualityLabel === quality) || data.formats[0]
+    : data.audioFormats[0];
+  const url = WGUrls.download(entry?.url);
+  if (!url) {
     showToast('Download URL not available', 'error');
     return;
   }
 
-  // Open download in new tab
-  await chrome.tabs.create({ url: downloadUrl, active: false });
-
-  // Save to history
-  await addToDownloadHistory({
-    title: state.videoData.title || 'Unknown',
-    url: state.currentUrl,
-    format: format,
-    quality: format === 'mp4' ? quality : 'Audio',
-    timestamp: Date.now()
-  });
-
-  showToast('✅ Download started!', 'success');
-  loadDownloadHistory();
+  try {
+    await chrome.tabs.create({ url: url.href, active: false });
+    await addToDownloadHistory({
+      title: data.title,
+      url: state.currentUrl,
+      format,
+      quality: format === 'mp4' ? quality : 'Audio',
+      timestamp: Date.now()
+    });
+    showToast('✅ Download started!', 'success');
+    loadDownloadHistory();
+  } catch {
+    showToast('Could not open the download.', 'error');
+  }
 }
 
 async function loadDownloadHistory() {
@@ -550,7 +571,12 @@ function initializeLinkStation() {
   const clearHistoryBtn = document.getElementById('clear-link-history-btn');
 
   shortenBtn?.addEventListener('click', shortenUrl);
-  copyBtn?.addEventListener('click', () => copyToClipboard(document.getElementById('shortened-url').value));
+  apiSelect?.addEventListener('change', resetShortenedUrl);
+  document.getElementById('current-url')?.addEventListener('input', resetShortenedUrl);
+  copyBtn?.addEventListener('click', () => {
+    const url = WGUrls.shortened(document.getElementById('shortened-url').value, apiSelect.value);
+    if (url) copyToClipboard(url.href);
+  });
   downloadQRBtn?.addEventListener('click', downloadQRCode);
   clearHistoryBtn?.addEventListener('click', clearLinkHistory);
 
@@ -561,8 +587,8 @@ function initializeLinkStation() {
     const deleteBtn = e.target.closest('.link-delete-btn');
 
     if (copyBtn) {
-      const url = copyBtn.dataset.url;
-      copyToClipboard(url);
+      const url = WGUrls.shortened(copyBtn.dataset.url);
+      if (url) copyToClipboard(url.href);
     } else if (deleteBtn) {
       const index = parseInt(deleteBtn.dataset.index);
       deleteLinkHistoryItem(index);
@@ -572,123 +598,75 @@ function initializeLinkStation() {
   loadLinkHistory();
 }
 
+function resetShortenedUrl() {
+  shortenRequest.cancel();
+  document.getElementById('shortened-url').value = '';
+  document.getElementById('shortened-section').style.display = 'none';
+  updateLinkPreview();
+}
+
+function updateLinkPreview() {
+  const provider = document.getElementById('shortener-api').value;
+  const origin = WGUrls.shortenerOrigins[provider];
+  const host = origin ? new URL(origin).hostname : '';
+  document.getElementById('shortener-disclosure').textContent =
+    host ? `Shorten sends the full URL, including query and fragment, to ${host}.` : '';
+  const short = WGUrls.shortened(document.getElementById('shortened-url').value, provider);
+  generateQRCode(short?.href || document.getElementById('current-url').value);
+}
+
 async function shortenUrl() {
-  const url = state.currentUrl;
-  const api = document.getElementById('shortener-api').value;
-
+  const input = document.getElementById('current-url').value.trim();
+  const url = WGUrls.shortSource(input);
+  const provider = document.getElementById('shortener-api').value;
   if (!url) {
-    showToast('No URL available', 'error');
+    showToast('Enter an HTTP or HTTPS URL up to 2,048 characters without credentials.', 'warning');
     return;
   }
 
+  const signal = shortenRequest.start();
   try {
-    let shortUrl = '';
-
-    if (api === 'isgd') {
-      const response = await fetch(`https://is.gd/create.php?format=json&url=${encodeURIComponent(url)}`);
-      const data = await response.json();
-      shortUrl = data.shorturl;
-    } else if (api === 'tinyurl') {
-      const response = await fetch(`https://tinyurl.com/api-create.php?url=${encodeURIComponent(url)}`);
-      shortUrl = await response.text();
-    }
-
-    if (shortUrl) {
-      document.getElementById('shortened-url').value = shortUrl;
-      document.getElementById('shortened-section').style.display = 'block';
-
-      // Generate QR for shortened URL
-      generateQRCode(shortUrl);
-      document.getElementById('download-qr-btn').style.display = 'block';
-
-      // Add to history
-      await addToLinkHistory({
-        original: url,
-        shortened: shortUrl,
-        timestamp: Date.now()
-      });
-
-      showToast('✅ URL shortened!', 'success');
-      loadLinkHistory();
-    }
+    const shortUrl = await WGExternal.shorten(provider, url.href, signal);
+    if (signal.aborted) return;
+    document.getElementById('shortened-url').value = shortUrl;
+    document.getElementById('shortened-section').style.display = 'block';
+    generateQRCode(shortUrl);
+    await addToLinkHistory({ original: url.href, shortened: shortUrl, timestamp: Date.now() });
+    if (signal.aborted) return;
+    showToast('✅ URL shortened!', 'success');
+    loadLinkHistory();
   } catch (error) {
-    console.error('Shorten error:', error);
-    showToast('❌ Failed to shorten URL', 'error');
+    if (!signal.aborted) showToast(WGExternal.message(error), 'error');
   }
 }
 
-function generateQRCode(url) {
+function generateQRCode(text) {
   const container = document.getElementById('qr-container');
-  if (!container) return;
-
+  const download = document.getElementById('download-qr-btn');
   container.textContent = '';
-
+  download.style.display = 'none';
+  if (!text) {
+    container.textContent = 'Enter text or a URL to generate a QR code.';
+    return;
+  }
   try {
-    // Use secure API-based QR code generation (no innerHTML)
-    const qrImage = document.createElement('img');
-    qrImage.setAttribute('alt', 'QR Code');
-    qrImage.setAttribute('width', '200');
-    qrImage.setAttribute('height', '200');
-    qrImage.style.border = '1px solid #333';
-    qrImage.style.borderRadius = '8px';
-
-    // Use QR Server API for secure image generation
-    const apiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}`;
-    qrImage.src = apiUrl;
-    qrImage.dataset.qrUrl = url; // Store URL for download functionality
-
-    // Add loading state
-    qrImage.addEventListener('load', () => {
-      qrImage.style.opacity = '1';
-    });
-
-    qrImage.addEventListener('error', () => {
-      container.textContent = '';
-      const errorDiv = document.createElement('div');
-      errorDiv.style.cssText = 'color: #ef4444; font-size: 13px; text-align: center; padding: 20px;';
-      errorDiv.textContent = 'Failed to generate QR code';
-      container.appendChild(errorDiv);
-    });
-
-    qrImage.style.opacity = '0.5';
-    container.appendChild(qrImage);
+    container.appendChild(WGQR.render(text));
+    download.style.display = 'block';
   } catch (error) {
-    console.error('QR generation error:', error);
-    const errorDiv = document.createElement('div');
-    errorDiv.style.cssText = 'color: #ef4444; font-size: 13px; text-align: center; padding: 20px;';
-    errorDiv.textContent = 'Failed to generate QR code';
-    container.appendChild(errorDiv);
+    container.textContent = error instanceof WGQR.InputError ? error.message : 'Could not generate a QR code.';
   }
 }
 
-async function downloadQRCode() {
-  const qrImage = document.querySelector('#qr-container img');
-  if (!qrImage || !qrImage.dataset.qrUrl) {
-    showToast('No QR code to download', 'error');
-    return;
-  }
-
+function downloadQRCode() {
+  const canvas = document.querySelector('#qr-container canvas');
+  if (!canvas) return;
   try {
-    // Fetch the QR code image from API
-    const qrUrl = qrImage.dataset.qrUrl;
-    const apiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(qrUrl)}`;
-
-    const response = await fetch(apiUrl);
-    if (!response.ok) throw new Error('Failed to fetch QR code');
-
-    const blob = await response.blob();
-    const blobUrl = URL.createObjectURL(blob);
-
-    const a = document.createElement('a');
-    a.href = blobUrl;
-    a.download = 'qrcode.png';
-    a.click();
-
-    URL.revokeObjectURL(blobUrl);
-    showToast('✅ QR code downloaded!', 'success');
-  } catch (error) {
-    console.error('QR download error:', error);
-    showToast('❌ Failed to download QR code', 'error');
+    const link = document.createElement('a');
+    link.href = canvas.toDataURL('image/png');
+    link.download = 'qrcode.png';
+    link.click();
+  } catch {
+    showToast('Could not download the QR code.', 'error');
   }
 }
 
@@ -700,7 +678,12 @@ async function loadLinkHistory() {
 
   historyList.textContent = '';
 
-  if (linkHistory.length === 0) {
+  const history = Array.isArray(linkHistory) ? linkHistory : [];
+  const items = history.flatMap((item, index) => {
+    const url = WGUrls.shortened(item?.shortened);
+    return url ? [{ item, index, url }] : [];
+  }).slice(-5).reverse();
+  if (!items.length) {
     const emptyDiv = document.createElement('div');
     emptyDiv.className = 'empty-state';
     emptyDiv.textContent = 'No shortened links yet';
@@ -708,9 +691,7 @@ async function loadLinkHistory() {
     return;
   }
 
-  const items = linkHistory.slice(-5).reverse();
-
-  items.forEach((item, index) => {
+  items.forEach(({ item, index, url: safeUrl }) => {
     const historyItem = document.createElement('div');
     historyItem.className = 'history-item';
 
@@ -719,7 +700,7 @@ async function loadLinkHistory() {
 
     const title = document.createElement('div');
     title.className = 'history-item-title';
-    title.textContent = item.shortened;
+    title.textContent = safeUrl.href;
 
     const meta = document.createElement('div');
     meta.className = 'history-item-meta';
@@ -734,14 +715,14 @@ async function loadLinkHistory() {
     // Copy button
     const copyBtn = document.createElement('button');
     copyBtn.className = 'btn btn-icon link-copy-btn';
-    copyBtn.setAttribute('data-url', item.shortened);
+    copyBtn.setAttribute('data-url', safeUrl.href);
     copyBtn.setAttribute('title', 'Copy');
     copyBtn.appendChild(createCopyIconSVG());
 
     // Delete button
     const deleteBtn = document.createElement('button');
     deleteBtn.className = 'btn btn-icon btn-danger link-delete-btn';
-    deleteBtn.setAttribute('data-index', String(linkHistory.length - 1 - index));
+    deleteBtn.setAttribute('data-index', String(index));
     deleteBtn.setAttribute('title', 'Delete');
     deleteBtn.appendChild(createDeleteIconSVG());
 
@@ -756,12 +737,13 @@ async function loadLinkHistory() {
 
 async function addToLinkHistory(item) {
   const { linkHistory = [] } = await chrome.storage.local.get('linkHistory');
-  linkHistory.push(item);
-  await chrome.storage.local.set({ linkHistory });
+  const existing = Array.isArray(linkHistory) ? linkHistory : [];
+  await chrome.storage.local.set({ linkHistory: [...existing, item] });
 }
 
 async function deleteLinkHistoryItem(index) {
   const { linkHistory = [] } = await chrome.storage.local.get('linkHistory');
+  if (!Array.isArray(linkHistory) || !Number.isInteger(index) || index < 0 || index >= linkHistory.length) return;
   linkHistory.splice(index, 1);
   await chrome.storage.local.set({ linkHistory });
   loadLinkHistory();
@@ -1467,232 +1449,149 @@ async function deleteAllCookies() {
 // ============================================================================
 
 function initializeRSSReader() {
-  const addFeedBtn = document.getElementById('add-feed-btn');
-  const refreshBtn = document.getElementById('refresh-feed-btn');
-  const deleteFeedBtn = document.getElementById('delete-feed-btn');
   const feedSelect = document.getElementById('saved-feeds');
-
-  addFeedBtn?.addEventListener('click', addRSSFeed);
-  refreshBtn?.addEventListener('click', refreshCurrentFeed);
-  deleteFeedBtn?.addEventListener('click', deleteCurrentFeed);
-  feedSelect?.addEventListener('change', () => {
-    const url = feedSelect.value;
-    if (url) fetchRSSFeed(url);
+  document.getElementById('add-feed-btn')?.addEventListener('click', addRSSFeed);
+  document.getElementById('refresh-feed-btn')?.addEventListener('click', refreshCurrentFeed);
+  document.getElementById('delete-feed-btn')?.addEventListener('click', deleteCurrentFeed);
+  document.getElementById('rss-feed-url')?.addEventListener('input', () => {
+    pendingDiscoveredFeed = undefined;
+    rssRequest.cancel();
+    cancelBackgroundRequest('rss');
+    showRSSMessage('Select a saved feed or add a feed URL.');
   });
+  feedSelect?.addEventListener('change', refreshCurrentFeed);
+}
 
-  // Event delegation for RSS items
-  const feedList = document.getElementById('rss-feed-list');
-  feedList?.addEventListener('click', (e) => {
-    const rssItem = e.target.closest('.rss-item');
-    if (rssItem) {
-      const link = rssItem.dataset.link;
-      if (link) window.open(link, '_blank');
-    }
+async function storedFeeds() {
+  const { rssFeeds } = await chrome.storage.local.get('rssFeeds');
+  if (!Array.isArray(rssFeeds)) return [];
+  return rssFeeds.flatMap(feed => {
+    const url = WGUrls.feed(feed?.url);
+    return url ? [{ ...feed, url: url.href }] : [];
   });
 }
 
-async function loadSavedFeeds() {
-  const { rssFeeds = [] } = await chrome.storage.local.get('rssFeeds');
+async function loadSavedFeeds(selected) {
+  const feeds = await storedFeeds();
+  if (state.activeModule !== 'rss') return;
   const feedSelect = document.getElementById('saved-feeds');
-
-  if (!feedSelect) return;
-
-  feedSelect.textContent = '';
-
-  if (rssFeeds.length === 0) {
-    const option = document.createElement('option');
-    option.value = '';
-    option.textContent = 'No feeds saved';
-    feedSelect.appendChild(option);
-    return;
+  const current = selected ?? feedSelect.value;
+  feedSelect.replaceChildren(new Option(feeds.length ? 'Select a saved feed' : 'No feeds saved', ''));
+  for (const feed of feeds) {
+    feedSelect.add(new Option(WGExternal.boundedText(feed.title, 240) || feed.url, feed.url));
   }
+  feedSelect.value = current;
+  if (feedSelect.selectedIndex < 0) feedSelect.value = '';
+}
 
-  rssFeeds.forEach(feed => {
-    const option = document.createElement('option');
-    option.value = feed.url;
-    option.textContent = feed.title || feed.url;
-    feedSelect.appendChild(option);
-  });
+function showRSSMessage(text) {
+  const list = document.getElementById('rss-feed-list');
+  const message = document.createElement('div');
+  message.className = 'empty-state';
+  message.textContent = text;
+  list.replaceChildren(message);
+}
 
-  // Load first feed
-  if (rssFeeds.length > 0) {
-    fetchRSSFeed(rssFeeds[0].url);
-  }
+async function readFeedResponse(action, url, signal) {
+  if (signal.aborted) return null;
+  const result = await chrome.runtime.sendMessage({ action, url: url.href });
+  if (signal.aborted) return null;
+  if (result?.error) throw result;
+  const text = action === 'fetchRSS' ? result?.rawText : result?.htmlText;
+  if (typeof text !== 'string') throw new WGExternal.ServiceError('INVALID_RESPONSE');
+  return text;
 }
 
 async function addRSSFeed() {
-  const urlInput = document.getElementById('rss-feed-url');
-  const rawInput = urlInput ? urlInput.value.trim() : '';
-
-  if (!rawInput) {
-    showToast('Please enter a URL or feed link', 'warning');
+  const input = document.getElementById('rss-feed-url');
+  let target = WGUrls.feedInput(input.value);
+  if (!target) {
+    showToast('Enter a valid HTTP or HTTPS feed or website URL without credentials.', 'warning');
     return;
   }
 
-  // Normalise: add protocol if bare domain entered
-  let inputUrl = rawInput;
-  if (!/^https?:\/\//.test(inputUrl)) {
-    inputUrl = 'https://' + inputUrl;
-  }
-// If it already looks like an XML/feed path, skip HTML discovery
-  const looksLikeFeed = /\.xml$|\/feed|rss|atom/i.test(inputUrl);
-
-  let feedUrl = inputUrl;
-
-  if (!looksLikeFeed) {
-showToast('🔍 Searching for RSS feed…', 'info');
-
-    try {
-      const resp = await chrome.runtime.sendMessage({ action: 'fetchHTML', url: inputUrl });
-
-      if (resp.error) throw new Error(resp.error);
-
-      // Parse the HTML in popup context (DOMParser is available here)
-      const parser = new DOMParser();
-      const htmlDoc = parser.parseFromString(resp.htmlText, 'text/html');
-
-      // Look for <link rel="alternate" type="application/rss+xml"> or atom
-      const linkEl =
-        htmlDoc.querySelector('link[rel="alternate"][type="application/rss+xml"]') ||
-        htmlDoc.querySelector('link[rel="alternate"][type="application/atom+xml"]') ||
-        htmlDoc.querySelector('link[type="application/rss+xml"]') ||
-        htmlDoc.querySelector('link[type="application/atom+xml"]');
-
-      if (!linkEl) {
-        showToast('❌ No RSS feed found on this site', 'error');
-        return;
-      }
-
-      // Resolve the href to an absolute URL relative to the page
-      const rawHref = linkEl.getAttribute('href') || '';
-      try {
-        feedUrl = new URL(rawHref, inputUrl).href;
-      } catch (_) {
-        feedUrl = rawHref; // Already absolute or best-effort
-      }
-
-      showToast('✅ Feed found: ' + feedUrl, 'success');
-    } catch (err) {
-      showToast('❌ Could not reach site: ' + err.message, 'error');
+  const signal = rssRequest.start();
+  showRSSMessage('Looking for a feed...');
+  try {
+    const existing = await storedFeeds();
+    if (signal.aborted) return;
+    if (existing.some(feed => feed.url === target.href)) {
+      await loadSavedFeeds(target.href);
+      if (!signal.aborted) showRSSMessage('Feed already saved. Use Refresh to load it.');
       return;
     }
+
+    const direct = pendingDiscoveredFeed === target.href;
+    pendingDiscoveredFeed = undefined;
+    let text = await readFeedResponse(direct ? 'fetchRSS' : 'fetchHTML', target, signal);
+    if (signal.aborted) return;
+    let items = WGFeed.read(text, target.href);
+    if (items === null && !direct) {
+      const discovered = WGFeed.discover(text, target.href);
+      if (!discovered) {
+        showRSSMessage('No valid RSS or Atom feed found at this address.');
+        return;
+      }
+      if (discovered.origin !== target.origin) {
+        pendingDiscoveredFeed = input.value = discovered.href;
+        showRSSMessage(`This site lists a feed at ${discovered.host}. Select Add to request it.`);
+        return;
+      }
+      target = discovered;
+      text = await readFeedResponse('fetchRSS', target, signal);
+      if (signal.aborted) return;
+      items = WGFeed.read(text, target.href);
+    }
+    if (items === null) throw new WGExternal.ServiceError('INVALID_RESPONSE');
+
+    const feeds = await storedFeeds();
+    if (signal.aborted) return;
+    if (!feeds.some(feed => feed.url === target.href)) {
+      await chrome.storage.local.set({
+        rssFeeds: [...feeds, { url: target.href, title: target.href, addedAt: Date.now() }]
+      });
+    }
+    if (signal.aborted) return;
+    input.value = '';
+    await loadSavedFeeds(target.href);
+    if (!signal.aborted) displayRSSItems(items);
+  } catch (error) {
+    if (!signal.aborted) showRSSMessage(WGExternal.message(error));
   }
-const { rssFeeds = [] } = await chrome.storage.local.get('rssFeeds');
-
-  if (rssFeeds.some(feed => feed.url === feedUrl)) {
-    showToast('Feed already saved', 'warning');
-    return;
-  }
-
-  rssFeeds.push({
-    url: feedUrl,
-    title: feedUrl,
-    addedAt: Date.now()
-  });
-
-  await chrome.storage.local.set({ rssFeeds });
-
-  if (urlInput) urlInput.value = '';
-  showToast('✅ Feed added!', 'success');
-  loadSavedFeeds();
 }
 
-async function refreshCurrentFeed() {
-  const feedSelect = document.getElementById('saved-feeds');
-  const url = feedSelect?.value;
-
-  if (!url) {
-    showToast('No feed selected', 'warning');
-    return;
+function refreshCurrentFeed() {
+  const url = WGUrls.feed(document.getElementById('saved-feeds').value);
+  if (url) {
+    fetchRSSFeed(url);
+  } else {
+    rssRequest.cancel();
+    cancelBackgroundRequest('rss');
+    showRSSMessage('Select a saved feed first.');
   }
-
-  fetchRSSFeed(url);
 }
 
 async function deleteCurrentFeed() {
-  const feedSelect = document.getElementById('saved-feeds');
-  const url = feedSelect?.value;
-
-  if (!url) return;
-
-  if (!confirm('Delete this feed?')) return;
-
-  const { rssFeeds = [] } = await chrome.storage.local.get('rssFeeds');
-  const filtered = rssFeeds.filter(feed => feed.url !== url);
-
-  await chrome.storage.local.set({ rssFeeds: filtered });
-
-  showToast('Feed deleted', 'success');
-  loadSavedFeeds();
+  const url = WGUrls.feed(document.getElementById('saved-feeds').value);
+  if (!url || !confirm('Delete this feed?')) return;
+  cancelModuleRequests('rss');
+  const feeds = await storedFeeds();
+  await chrome.storage.local.set({ rssFeeds: feeds.filter(feed => feed.url !== url.href) });
+  await loadSavedFeeds();
+  showRSSMessage('Feed deleted. Select a saved feed to view items.');
 }
 
 async function fetchRSSFeed(url) {
-  const feedList = document.getElementById('rss-feed-list');
-
-  if (!feedList) return;
-
-  feedList.textContent = '';
-  const loadingDiv = document.createElement('div');
-  loadingDiv.className = 'empty-state';
-  loadingDiv.textContent = 'Loading feed...';
-  feedList.appendChild(loadingDiv);
-
+  const signal = rssRequest.start();
+  showRSSMessage('Loading feed...');
   try {
-    // Background fetches raw XML text (avoids CORS), we parse here with DOMParser
-    const response = await chrome.runtime.sendMessage({
-      action: 'fetchRSS',
-      url: url
-    });
-
-    if (response.error) {
-      throw new Error(response.error);
-    }
-
-    // v3.0 FIX: Use DOMParser (available in popup context, NOT in service workers)
-    const parser = new DOMParser();
-    const xmlDoc = parser.parseFromString(response.rawText, 'text/xml');
-
-    // Check for parse errors
-    const parseError = xmlDoc.querySelector('parsererror');
-    if (parseError) {
-      throw new Error('Invalid XML in feed response');
-    }
-
-    // Extract items — support both RSS <item> and Atom <entry>
-    const itemEls = Array.from(xmlDoc.getElementsByTagName('item'));
-    const entryEls = Array.from(xmlDoc.getElementsByTagName('entry'));
-    const allEls = itemEls.length > 0 ? itemEls : entryEls;
-
-    const items = allEls.map(el => {
-      // Helper: get text content of first matching tag, stripping CDATA
-      function getText(tagName) {
-        const node = el.getElementsByTagName(tagName)[0];
-        if (!node) return '';
-        return (node.textContent || '').replace(/<![CDATA[|]]>/g, '').trim();
-      }
-      // Atom uses <title>, <link href="...">, <summary>
-      let link = getText('link');
-      if (!link) {
-        const linkEl = el.getElementsByTagName('link')[0];
-        link = linkEl ? (linkEl.getAttribute('href') || '') : '';
-      }
-      return {
-        title: getText('title') || 'Untitled',
-        link: link,
-        description: getText('description') || getText('summary') || '',
-        pubDate: getText('pubDate') || getText('published') || getText('updated') || ''
-      };
-    }).filter(item => item.link);
-
+    const text = await readFeedResponse('fetchRSS', url, signal);
+    if (signal.aborted) return;
+    const items = WGFeed.read(text, url.href);
+    if (items === null) throw new WGExternal.ServiceError('INVALID_RESPONSE');
     displayRSSItems(items);
-
   } catch (error) {
-    feedList.textContent = '';
-    const errorDiv = document.createElement('div');
-    errorDiv.className = 'empty-state';
-    errorDiv.textContent = '❌ Failed to load feed: ' + error.message;
-    feedList.appendChild(errorDiv);
-    showToast('❌ Failed to load feed', 'error');
+    if (!signal.aborted) showRSSMessage(WGExternal.message(error));
   }
 }
 
@@ -1714,9 +1613,13 @@ function displayRSSItems(items) {
   const displayItems = items.slice(0, 20);
 
   displayItems.forEach(item => {
-    const rssItem = document.createElement('div');
+    const url = WGUrls.extracted(item.link);
+    if (!url) return;
+    const rssItem = document.createElement('a');
     rssItem.className = 'rss-item';
-    rssItem.setAttribute('data-link', item.link);
+    rssItem.href = url.href;
+    rssItem.target = '_blank';
+    rssItem.rel = 'noopener noreferrer';
 
     const title = document.createElement('div');
     title.className = 'rss-item-title';
@@ -1749,20 +1652,20 @@ async function detectMediaMetadataForLyrics() {
   if (!isInjectableUrl(state.currentUrl)) return;
   try {
     const response = await chrome.tabs.sendMessage(state.currentTab.id, { action: 'getMediaMeta' });
-    if (!response) return;
+    if (!response || state.activeModule !== 'lyrics') return;
 
     const artistInput = document.getElementById('lyrics-artist-input');
     const songInput = document.getElementById('lyrics-song-input');
     const metaBar = document.getElementById('lyrics-meta-bar');
     const trackLabel = document.getElementById('lyrics-detected-track');
 
-    if (response.title && (artistInput.value === '' && songInput.value === '')) {
-      if (artistInput) artistInput.value = response.artist || '';
-      if (songInput) songInput.value = response.title || '';
+    if (typeof response.title === 'string' && !artistInput.value && !songInput.value) {
+      artistInput.value = WGExternal.boundedText(response.artist, 240);
+      songInput.value = WGExternal.boundedText(response.title, 240);
     }
 
     if (response.title && metaBar && trackLabel) {
-      const display = [response.artist, response.title].filter(Boolean).join(' — ');
+      const display = [response.artist, response.title].map(value => WGExternal.boundedText(value, 240)).filter(Boolean).join(' — ');
       trackLabel.textContent = display;
       metaBar.style.display = '';
     }
@@ -1776,6 +1679,12 @@ function initializeGeniusLyrics() {
   const copyLyricsBtn = document.getElementById('copy-lyrics-btn');
 
   fetchBtn?.addEventListener('click', fetchLyrics);
+  const cancelSearch = () => {
+    cancelModuleRequests('lyrics');
+    document.getElementById('lyrics-status').textContent = '';
+  };
+  document.getElementById('lyrics-artist-input')?.addEventListener('input', cancelSearch);
+  document.getElementById('lyrics-song-input')?.addEventListener('input', cancelSearch);
   restoreCachedLyrics();
 
   copyLyricsBtn?.addEventListener('click', async () => {
@@ -1793,120 +1702,62 @@ function initializeGeniusLyrics() {
   });
 }
 
-/**
- * Genius Lyrics fetch pipeline (v3.2.2):
- *   Step 1: background.js 'searchGenius' → JSON API → first type==='song' URL
- *   Step 2: background.js 'fetchGeniusLyricsPage' → raw HTML → DOMParser extract
- *   Step 3: Display in <pre> via textContent (no innerHTML)
- */
 async function fetchLyrics() {
-  const artist = (document.getElementById('lyrics-artist-input')?.value || '').trim();
-  const song = (document.getElementById('lyrics-song-input')?.value || '').trim();
-
+  const signal = lyricsRequest.start();
+  cancelBackgroundRequest('lyrics');
+  const artist = document.getElementById('lyrics-artist-input').value.trim();
+  const song = document.getElementById('lyrics-song-input').value.trim();
+  const status = document.getElementById('lyrics-status');
   if (!song) {
-    const statusEl = document.getElementById('lyrics-status');
-    if (statusEl) statusEl.textContent = '⚠️ Please enter at least a song title';
+    status.textContent = '⚠️ Please enter at least a song title';
     return;
   }
-
-  const rawQuery = [artist, song].filter(Boolean).join(' ');
-  const cacheId = normalizeLyricsQuery(artist, song);
-  const lyricsStatusEl = document.getElementById('lyrics-status');
-  const setStatus = (msg) => { if (lyricsStatusEl) lyricsStatusEl.textContent = msg; };
-  const clearStatus = () => { if (lyricsStatusEl) lyricsStatusEl.textContent = ''; };
-
-  const cachedEntry = await getCachedLyrics();
-  if (cachedEntry && cachedEntry.cacheId === cacheId && cachedEntry.lyricsText) {
-    renderLyrics(cachedEntry.lyricsText);
-    setStatus('🗂 Loaded from cache');
-    return;
-  }
-
-  setStatus('🔍 Searching Genius...');
-  document.getElementById('lyrics-output-wrapper').style.display = 'none';
 
   try {
-const searchResp = await chrome.runtime.sendMessage({
-      action: 'searchGenius',
-      query: rawQuery
-    });
-
-    if (!searchResp || searchResp.error) {
-      throw new Error(searchResp?.error || 'No response from background');
-    }
-
-    const { url: lyricsPageUrl, title: matchedTitle, artist: matchedArtist, cleanedQuery } = searchResp;
-
-    // Show confirmation of what we matched (lets user spot wrong hits)
-    setStatus(`📄 Matched: "${matchedTitle}" by ${matchedArtist || 'Unknown'} — fetching lyrics…`);
-const lyricsResp = await chrome.runtime.sendMessage({
-      action: 'fetchGeniusLyricsPage',
-      url: lyricsPageUrl
-    });
-
-    if (!lyricsResp || lyricsResp.error) {
-      throw new Error(lyricsResp?.error || 'Lyrics page fetch failed');
-    }
-const parser = new DOMParser();
-    const lyricsDoc = parser.parseFromString(lyricsResp.html, 'text/html');
-
-    // Modern Genius: [data-lyrics-container="true"] divs with <br> line breaks
-    const containers = lyricsDoc.querySelectorAll('[data-lyrics-container="true"]');
-    let lyricsText = '';
-
-    if (containers.length > 0) {
-      containers.forEach(container => {
-        lyricsText += extractTextPreservingBreaks(container) + '\n\n';
-      });
-    } else {
-      // Legacy Genius markup fallback
-      const legacyEl = lyricsDoc.querySelector('.lyrics, .song_body-lyrics');
-      if (legacyEl) lyricsText = extractTextPreservingBreaks(legacyEl);
-    }
-
-    lyricsText = lyricsText.trim();
-
-    if (!lyricsText) {
-      setStatus('⚠️ Could not extract lyrics (page structure may have changed)');
+    const cacheId = normalizeLyricsQuery(artist, song);
+    const cached = await getCachedLyrics();
+    if (signal.aborted) return;
+    if (cached?.cacheId === cacheId) {
+      renderLyrics(cached.lyricsText);
+      status.textContent = '🗂 Loaded from cache';
       return;
     }
-clearStatus();
-    renderLyrics(lyricsText);
-    await setCachedLyrics({
-      cacheId,
-      artist,
-      song,
-      matchedTitle,
-      matchedArtist,
-      lyricsPageUrl,
-      lyricsText,
-      savedAt: Date.now()
-    });
 
-  } catch (err) {
-    setStatus('❌ ' + err.message);
+    status.textContent = '🔍 Searching Genius...';
+    document.getElementById('lyrics-output-wrapper').style.display = 'none';
+    const match = await chrome.runtime.sendMessage({ action: 'searchGenius', query: [artist, song].filter(Boolean).join(' ') });
+    if (signal.aborted) return;
+    if (match?.error) throw match;
+    const url = WGUrls.genius(match?.url);
+    if (!url) throw new WGExternal.ServiceError('INVALID_RESPONSE');
+
+    status.textContent = '📄 Loading lyrics from Genius...';
+    const page = await chrome.runtime.sendMessage({ action: 'fetchGeniusLyricsPage', url: url.href });
+    if (signal.aborted) return;
+    if (page?.error) throw page;
+    const doc = WGFeed.inertHtml(page?.html);
+    const modern = doc.querySelectorAll('[data-lyrics-container="true"]');
+    const legacy = doc.querySelector('.lyrics, .song_body-lyrics');
+    const containers = modern.length ? Array.from(modern).slice(0, 80) : (legacy ? [legacy] : []);
+    const lyricsText = containers.map(extractTextPreservingBreaks).join('\n\n').trim().slice(0, 64 * 1024);
+    if (!lyricsText) throw new WGExternal.ServiceError('INVALID_RESPONSE');
+
+    renderLyrics(lyricsText);
+    status.textContent = '';
+    await setCachedLyrics({ cacheId, artist, song, lyricsText, savedAt: Date.now() });
+  } catch (error) {
+    if (!signal.aborted) status.textContent = WGExternal.message(error);
   }
 }
 
-/**
- * Walk a DOM element's childNodes recursively, converting <br> to newlines
- * and extracting .textContent from all other nodes.
- * Preserves line structure without relying on innerHTML.
- */
-function extractTextPreservingBreaks(el) {
-  let text = '';
-  el.childNodes.forEach(node => {
-    if (node.nodeType === Node.TEXT_NODE) {
-      text += node.nodeValue;
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      if (node.tagName === 'BR') {
-        text += '\n';
-      } else {
-        text += extractTextPreservingBreaks(node);
-      }
-    }
-  });
-  return text;
+function extractTextPreservingBreaks(element) {
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  const parts = [];
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) parts.push(node.nodeValue);
+    if (node.nodeName === 'BR') parts.push('\n');
+  }
+  return parts.join('');
 }
 
 // ============================================================================
@@ -2282,7 +2133,14 @@ function normalizeLyricsQuery(artist, song) {
 
 async function getCachedLyrics() {
   const stored = await chrome.storage.local.get(GENIUS_LYRICS_CACHE_KEY);
-  return stored[GENIUS_LYRICS_CACHE_KEY] || null;
+  const cache = stored[GENIUS_LYRICS_CACHE_KEY];
+  const lyricsText = WGExternal.boundedText(cache?.lyricsText, 64 * 1024);
+  return lyricsText ? {
+    cacheId: WGExternal.boundedText(cache.cacheId, 500),
+    artist: WGExternal.boundedText(cache.artist, 240),
+    song: WGExternal.boundedText(cache.song, 240),
+    lyricsText
+  } : null;
 }
 
 async function setCachedLyrics(cache) {
@@ -2803,20 +2661,21 @@ function initializeSettings() {
 }
 
 async function loadSettings() {
-  const config = await chrome.storage.local.get(['apiKey', 'apiHost', 'endpoint', 'method']);
-
-  if (config.apiKey) {
-    document.getElementById('api-key-input').value = config.apiKey;
+  const stored = await chrome.storage.local.get(['apiKey', 'apiHost', 'endpoint', 'method']);
+  const config = WGUrls.rapidConfig(stored);
+  if (!config) {
+    if (stored.apiHost || stored.apiKey) {
+      showStatus('settings-status', 'Update the saved RapidAPI host, endpoint or key before using Media Center.', 'warning');
+    }
+    return;
   }
-  if (config.apiHost) {
-    document.getElementById('api-host-input').value = config.apiHost;
-  }
-  if (config.endpoint) {
-    document.getElementById('endpoint-path').value = config.endpoint;
-  }
-  if (config.method) {
-    document.getElementById('http-method').value = config.method;
-  }
+  document.getElementById('api-key-input').value = config.apiKey;
+  document.getElementById('api-host-input').value = config.apiHost;
+  document.getElementById('endpoint-path').value = config.endpoint;
+  document.getElementById('http-method').value = config.method;
+  const preset = config.apiHost === 'youtube-media-downloader.p.rapidapi.com' && config.endpoint === '/v2/video/details'
+    ? 'datafanatic' : config.mp3 ? 'ytmp3' : 'custom';
+  document.getElementById('provider-preset').value = config.method === 'GET' ? preset : 'custom';
 }
 
 function applyPreset(preset) {
@@ -2841,61 +2700,25 @@ function applyPreset(preset) {
 }
 
 async function saveSettings() {
-  const apiKeyInput = document.getElementById('api-key-input');
-  const apiHostInput = document.getElementById('api-host-input');
-  const endpointInput = document.getElementById('endpoint-path');
-  const methodSelect = document.getElementById('http-method');
-
-  if (!apiKeyInput || !apiHostInput) {
-    console.error('Settings form elements not found');
-    return;
-  }
-
-  const apiKey = apiKeyInput.value.trim();
-  const apiHost = apiHostInput.value.trim();
-  const endpoint = endpointInput ? endpointInput.value.trim() : '';
-  const method = methodSelect ? methodSelect.value : 'GET';
-
-  if (!apiKey || !apiHost) {
-    showStatus('settings-status', '❌ API Key and Host are required', 'error');
-    return;
-  }
-
-  await chrome.storage.local.set({
-    apiKey,
-    apiHost,
-    endpoint,
-    method
+  const config = WGUrls.rapidConfig({
+    apiKey: document.getElementById('api-key-input').value.trim(),
+    apiHost: document.getElementById('api-host-input').value.trim(),
+    endpoint: document.getElementById('endpoint-path').value.trim(),
+    method: document.getElementById('http-method').value
   });
-
-  state.apiConfig.key = apiKey;
-  state.apiConfig.host = apiHost;
-  state.apiConfig.configured = true;
-
-  showStatus('settings-status', '✅ Settings saved successfully!', 'success');
-  setTimeout(() => hideStatus('settings-status'), 3000);
-}
-
-// ============================================================================
-// HELPER FUNCTIONS
-// ============================================================================
-
-function isYouTubeUrl(url) {
-  return /youtube\.com|youtu\.be/.test(url);
-}
-
-function extractVideoId(url) {
-  const patterns = [
-    /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([^&\n?#]+)/,
-    /youtube\.com\/shorts\/([^&\n?#]+)/
-  ];
-
-  for (const pattern of patterns) {
-    const match = url.match(pattern);
-    if (match) return match[1];
+  if (!config) {
+    showStatus('settings-status', 'Enter a RapidAPI key, a provider hostname under p.rapidapi.com and a relative endpoint path.', 'error');
+    return;
   }
 
-  return null;
+  try {
+    const { apiKey, apiHost, endpoint, method } = config;
+    await chrome.storage.local.set({ apiKey, apiHost, endpoint, method });
+    state.apiConfig = config;
+    showStatus('settings-status', '✅ Settings saved successfully!', 'success');
+  } catch {
+    showStatus('settings-status', 'Could not save the provider configuration.', 'error');
+  }
 }
 
 function hexToRgb(hex) {

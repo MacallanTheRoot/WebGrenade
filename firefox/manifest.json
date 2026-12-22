@@ -40,7 +40,7 @@
     "<all_urls>"
   ],
   "background": {
-    "scripts": ["messaging.js", "focus-background.js", "background.js"]
+    "scripts": ["url-policy.js", "messaging.js", "focus-background.js", "external-services.js", "background.js"]
   },
   "content_scripts": [
     {
@@ -48,6 +48,7 @@
         "<all_urls>"
       ],
       "js": [
+        "url-policy.js",
         "messaging.js",
         "content.js"
       ],

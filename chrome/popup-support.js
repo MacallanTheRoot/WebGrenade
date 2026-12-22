@@ -67,17 +67,18 @@ async function initializeNotes() {
   const controls = [notes, save, append, clear];
   controls.forEach(control => control.disabled = true);
   markdown.addEventListener('click', async () => {
-    if (!state.currentTab?.title || !isInjectableUrl(state.currentUrl)) {
+    const target = WGUrls.web(state.currentUrl);
+    if (!state.currentTab?.title || !target) {
       showToast('Open a web page to copy a Markdown link.', 'warning');
       return;
     }
-    const link = `[${state.currentTab.title}](${state.currentUrl})`;
+    const link = `[${state.currentTab.title}](${target.href})`;
     try {
       await copyToClipboard(link);
       await chrome.storage.local.set({ lastCopiedMarkdown: link });
       showToast('Copied as Markdown.', 'success');
     } catch (error) {
-      showToast(`Could not copy Markdown: ${error.message}`, 'error');
+      showToast('Could not copy the Markdown link.', 'error');
     }
   });
 

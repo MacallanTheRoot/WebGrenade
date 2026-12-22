@@ -2,6 +2,14 @@
 
 /* Context menus */
 
+const imageSearch = Object.freeze({
+  google: ['Google Lens', 'https://lens.google.com/uploadbyurl', 'url'],
+  bing: ['Bing', 'https://www.bing.com/images/searchbyimage?cbir=sbi', 'imgurl'],
+  yandex: ['Yandex', 'https://yandex.com/images/search?rpt=imageview', 'url'],
+  tineye: ['TinEye', 'https://tineye.com/search', 'url'],
+  baidu: ['Baidu', 'https://graph.baidu.com/details?isfromtusoupc=1&tn=pc&carousel=0', 'image'],
+  sogou: ['Sogou', 'https://pic.sogou.com/ris', 'query']
+});
 
 chrome.runtime.onInstalled.addListener(() => {
   // Remove any stale menus first
@@ -18,20 +26,11 @@ chrome.runtime.onInstalled.addListener(() => {
       contexts: ["image"]
     });
 
-    const engines = [
-      { id: "google", title: "Google Lens", url: "https://lens.google.com/uploadbyurl?url=" },
-      { id: "bing", title: "Bing", url: "https://www.bing.com/images/searchbyimage?cbir=sbi&imgurl=" },
-      { id: "yandex", title: "Yandex", url: "https://yandex.com/images/search?rpt=imageview&url=" },
-      { id: "tineye", title: "TinEye", url: "https://tineye.com/search?url=" },
-      { id: "baidu", title: "Baidu", url: "https://graph.baidu.com/details?isfromtusoupc=1&tn=pc&carousel=0&image=" },
-      { id: "sogou", title: "Sogou", url: "https://pic.sogou.com/ris?query=" }
-    ];
-
-    engines.forEach(engine => {
+    Object.entries(imageSearch).forEach(([id, [name]]) => {
       chrome.contextMenus.create({
         parentId: "search-image-parent",
-        id: engine.id,
-        title: engine.title,
+        id,
+        title: `Send image URL to ${name}`,
         contexts: ["image"]
       });
     });
@@ -39,15 +38,6 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  const engines = {
-    google: "https://lens.google.com/uploadbyurl?url=",
-    bing: "https://www.bing.com/images/searchbyimage?cbir=sbi&imgurl=",
-    yandex: "https://yandex.com/images/search?rpt=imageview&url=",
-    tineye: "https://tineye.com/search?url=",
-    baidu: "https://graph.baidu.com/details?isfromtusoupc=1&tn=pc&carousel=0&image=",
-    sogou: "https://pic.sogou.com/ris?query="
-  };
-
   if (info.menuItemId === "fake-filler-menu") {
     if (tab?.id !== undefined) {
       chrome.tabs.sendMessage(tab.id, { action: "fillFakeData" }, { frameId: info.frameId ?? 0 }).catch(() => {});
@@ -55,9 +45,15 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     return;
   }
 
-  if (engines[info.menuItemId] && info.srcUrl) {
-    chrome.tabs.create({ url: engines[info.menuItemId] + encodeURIComponent(info.srcUrl) });
-  }
+  if (!Object.hasOwn(imageSearch, info.menuItemId)) return;
+  const image = WGUrls.extracted(info.srcUrl);
+  if (!image || image.href.length > 2048) return;
+  image.hash = '';
+  const [, base, parameter] = imageSearch[info.menuItemId];
+  const target = new URL(base);
+  target.searchParams.set(parameter, image.href);
+  const destination = WGUrls.exact(target.href, new URL(base).origin, 8192);
+  if (destination) chrome.tabs.create({ url: destination.href }).catch(() => {});
 });
 
 const { api, toBackground, validate, failure, webUrl, color, temporaryPopupMs } = WGMessages;
@@ -68,16 +64,36 @@ let popupApprovalPending = false;
 let blockedCountPending = false;
 let pickerPending = false;
 
-async function fetchData(url, headers, format = 'text') {
+const activeRequests = new Map();
+const rssOptions = {
+  timeout: 10_000, maxBytes: 1024 * 1024,
+  headers: { Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8, */*;q=0.5' }
+};
+const geniusPageOptions = { timeout: 10_000, maxBytes: 2 * 1024 * 1024, headers: { Accept: 'text/html' } };
+
+function providerRequestGroup(action) {
+  return action === 'fetchRSS' || action === 'fetchHTML' ? 'rss' : 'lyrics';
+}
+
+function requestKey(group, context) {
+  return `${context.owner}:${group}`;
+}
+
+async function withProviderRequest(request, context) {
+  const key = requestKey(providerRequestGroup(request.action), context);
+  activeRequests.get(key)?.abort();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10_000);
+  activeRequests.set(key, controller);
   try {
-    const response = await fetch(url, { headers, signal: controller.signal });
-    if (!response.ok) throw new Error('Network request failed.');
-    return await response[format]();
+    return await handlers[request.action](request, controller.signal);
   } finally {
-    clearTimeout(timer);
+    if (activeRequests.get(key) === controller) activeRequests.delete(key);
   }
+}
+
+function cancelExternalRequest({ group }, context) {
+  activeRequests.get(requestKey(group, context))?.abort();
+  return { success: true };
 }
 
 function setCookie({ cookie }) {
@@ -193,7 +209,7 @@ async function captureTab({ tabId }) {
   }
 }
 
-async function searchGenius({ query }) {
+async function searchGenius({ query }, signal) {
   const cleanedQuery = query.trim()
     .replace(/\s*[\[(]\s*(official\s*(music\s*)?video|official\s*audio|audio|lyric[s]?|lyrics video|live|acoustic|visualizer|explicit|clean|hq|hd|4k|slowed|reverb|nightcore|extended|instrumental|karaoke|cover|remix|original\s*mix|feat\.|ft\.|with\s+\w+|bonus\s*track)[\])]?\s*/gi, ' ')
     .replace(/\s+(feat\.|ft\.)\s+[^\[\]()|]+/gi, '')
@@ -202,14 +218,23 @@ async function searchGenius({ query }) {
     .replace(/\s{2,}/g, ' ')
     .trim();
   if (!cleanedQuery) return failure('INVALID_PAYLOAD');
-  const url = 'https://genius.com/api/search/multi?per_page=5&q=' + encodeURIComponent(cleanedQuery);
-  const json = await fetchData(url, { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, 'json');
-  for (const section of json?.response?.sections || []) {
-    for (const hit of section.hits || []) {
+  const url = new URL('/api/search/multi', WGUrls.geniusOrigin);
+  url.searchParams.set('per_page', '5');
+  url.searchParams.set('q', cleanedQuery);
+  const json = await WGExternal.request(url.href, WGUrls.genius, {
+    signal, timeout: 8000, maxBytes: 512 * 1024, format: 'json',
+    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+  });
+  const sections = json?.response?.sections;
+  if (!Array.isArray(sections)) throw new WGExternal.ServiceError('INVALID_RESPONSE');
+  for (const section of sections.slice(0, 20)) {
+    if (!Array.isArray(section?.hits)) continue;
+    for (const hit of section.hits.slice(0, 50)) {
+      if (hit?.type !== 'song') continue;
       const song = hit.result;
-      if (hit.type === 'song' && typeof song?.url === 'string') {
-        return { url: song.url, title: song.title || '', artist: song.primary_artist?.name || '', cleanedQuery };
-      }
+      const target = WGUrls.genius(song?.url);
+      if (target) return { url: target.href, title: WGExternal.boundedText(song.title, 240),
+        artist: WGExternal.boundedText(song.primary_artist?.name, 240), cleanedQuery };
     }
   }
   return { success: false, code: 'NO_RESULT', error: 'No song result found.' };
@@ -226,16 +251,15 @@ const handlers = {
   incrementBlockedCount,
   captureTab,
   searchGenius,
-  fetchRSS: async ({ url }) => ({
-    rawText: await fetchData(url, { Accept: 'application/rss+xml, application/xml, text/xml, */*' })
+  cancelExternalRequest,
+  fetchRSS: async ({ url }, signal) => ({
+    rawText: await WGExternal.request(url, WGUrls.feed, { ...rssOptions, signal })
   }),
-  fetchHTML: async ({ url }) => ({ htmlText: await fetchData(url, { Accept: 'text/html, */*' }) }),
-  fetchGeniusLyricsPage: async ({ url }) => ({
-    html: await fetchData(url, {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-      Accept: 'text/html,*/*;q=0.9',
-      'Accept-Language': 'en-US,en;q=0.9'
-    })
+  fetchHTML: async ({ url }, signal) => ({
+    htmlText: await WGExternal.request(url, WGUrls.feed, { ...rssOptions, signal })
+  }),
+  fetchGeniusLyricsPage: async ({ url }, signal) => ({
+    html: await WGExternal.request(url, WGUrls.genius, { ...geniusPageOptions, signal })
   }),
   focusTimerCommand: ({ command, payload }) => globalThis.wgFocusCommand(command, payload)
 };
@@ -247,7 +271,14 @@ api.runtime.onMessage.addListener((request, sender, respond) => {
     return false;
   }
   Promise.resolve()
-    .then(() => handlers[request.action](request, result.context))
-    .then(respond, () => respond(failure('OPERATION_FAILED')));
+    .then(() => {
+      if (['fetchRSS', 'fetchHTML', 'searchGenius', 'fetchGeniusLyricsPage'].includes(request.action)) {
+        return withProviderRequest(request, result.context);
+      }
+      return handlers[request.action](request, result.context);
+    })
+    .then(respond, error => respond(error instanceof WGExternal.ServiceError
+      ? { success: false, code: error.code, error: WGExternal.message(error) }
+      : failure('OPERATION_FAILED')));
   return true;
 });

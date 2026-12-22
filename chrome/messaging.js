@@ -10,7 +10,7 @@ globalThis.WGMessages = (() => {
   const popup = ['popup'];
   const content = ['content'];
   const background = ['background'];
-  const maxUrl = 8192;
+  const { maxUrl, web: webUrl } = WGUrls;
   const temporaryPopupMs = 120_000;
   const pickerMs = 25_000;
   const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
@@ -28,18 +28,6 @@ globalThis.WGMessages = (() => {
   const ua = value => string(1024, 1)(value) && value.trim() === value && !/[^\x20-\x7e]/.test(value);
   const query = value => string(2048, 1)(value) && Boolean(value.trim()) && !/[\x00-\x1f\x7f]/.test(value);
   const color = value => typeof value === 'string' && /^#[\da-f]{6}$/i.test(value);
-
-  function webUrl(value) {
-    if (!string(maxUrl, 1)(value) || /[\x00-\x1f\x7f]/.test(value)) return null;
-    try {
-      const parsed = new URL(value);
-      if (parsed.href.length <= maxUrl && ['http:', 'https:'].includes(parsed.protocol) &&
-          !parsed.username && !parsed.password) return parsed;
-    } catch {
-      // Malformed URL.
-    }
-    return null;
-  }
 
   function fields(value, required = {}, optional = {}) {
     if (!record(value)) return false;
@@ -79,10 +67,11 @@ globalThis.WGMessages = (() => {
     deleteAllCookies: [popup, { url: webUrl }],
     setUserAgent: [popup, { ua }],
     nukeHistory: [popup, { query }],
-    fetchRSS: [popup, { url: webUrl }],
-    fetchHTML: [popup, { url: webUrl }],
+    fetchRSS: [popup, { url: WGUrls.feed }],
+    fetchHTML: [popup, { url: WGUrls.feed }],
     searchGenius: [popup, { query }],
-    fetchGeniusLyricsPage: [popup, { url: value => webUrl(value)?.origin === 'https://genius.com' }],
+    fetchGeniusLyricsPage: [popup, { url: WGUrls.genius }],
+    cancelExternalRequest: [popup, { group: oneOf('rss', 'lyrics') }],
     focusTimerCommand: [popup, { command: value => typeof value === 'string' && own(focusCommands, value) },
       { payload: () => true }, request => focusCommands[request.command](request.payload)],
     captureTab: [popup, { tabId }],
@@ -124,7 +113,9 @@ globalThis.WGMessages = (() => {
     const url = typeof sender.url === 'string' ? sender.url.split(/[?#]/, 1)[0] : null;
     const extensionContext = (sender.origin === undefined || sender.origin === extensionOrigin) &&
       (sender.frameId === undefined || sender.frameId === 0);
-    if (url === popupUrl && extensionContext) return { kind: 'popup' };
+    if (url === popupUrl && extensionContext) {
+      return { kind: 'popup', owner: sender.documentId ?? sender.tab?.id ?? 'popup' };
+    }
     if (extensionContext && !sender.tab && (url === backgroundUrl || (url === null && chromeWorker))) {
       return { kind: 'background' };
     }

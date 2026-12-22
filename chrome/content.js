@@ -519,11 +519,8 @@
                     if (el.currentSrc) candidates.add(el.currentSrc);
                     el.querySelectorAll('source[src]').forEach(s => { if (s.src) candidates.add(s.src); });
 
-                    const mediaUrls = Array.from(candidates).filter(u => {
-                        if (!u || u === window.location.href) return false;
-                        if (/^blob:/i.test(u) || /^data:/i.test(u)) return false;
-                        return true;
-                    });
+                    const mediaUrls = Array.from(candidates, value => WGUrls.extracted(value)?.href)
+                        .filter(url => url && url !== window.location.href);
 
                     if (mediaUrls.length === 0) return;
 

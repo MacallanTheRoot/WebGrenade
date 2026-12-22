@@ -23,7 +23,7 @@ WebGrenade provides a wide array of tools to enhance browsing, development, and 
 
 ### Main Modules
 - **📊 Media Center:** Quick access hub for core browser utilities and media-related tools.
-- **🔗 Link Station:** Shorten URLs and generate QR codes for quick sharing.
+- **🔗 Link Station:** Shorten URLs with a selected provider and generate or export QR codes offline.
 - **🎨 Color Studio:** Pick colors from any page, copy HEX/RGB values, and manage your palette.
 - **🔐 Security Hub:** Generate strong passwords and save the last generated entries locally.
 - **🍪 Cookie Manager:** View, edit, add, import, export, and delete cookies for the current domain.
@@ -90,10 +90,10 @@ The Chrome version is built strictly adhering to the Manifest V3 specification a
 
 ## 🔒 Privacy & Security
 
-WebGrenade operates on a "Privacy by Design" model. **All core tools work entirely locally in your browser.**
+WebGrenade generates QR codes locally and keeps settings, notes and module state in your browser profile.
 
 - **No Remote Tracking:** We do not track your browsing history or collect personal data.
-- **External APIs:** Only specific user-initiated actions, such as link shortening or lyric fetching, connect to third-party APIs. This is explicitly disclosed in our [Privacy Policy](PRIVACY.md).
+- **External services:** Shortening, feed loading, lyrics, reverse image search and configured media providers share the information required for the selected action. See the [Privacy Policy](PRIVACY.md) for recipients and fields.
 - **Open Source:** Our code is transparent and available for review.
 
 ---
@@ -121,7 +121,7 @@ WebGrenade is open source. Contributions are welcome! If you find a bug or have 
 
 ---
 
-Web geliştiricileri, QA test uzmanları ve ileri düzey kullanıcılar için tasarlanan kapsamlı tarayıcı araç seti **WebGrenade**'in resmi deposuna hoş geldiniz. WebGrenade tüm araçları yerelde tutar ve tek amaçlı birçok eklenti yerine tek bir pano sunar.
+Web geliştiricileri, QA test uzmanları ve ileri düzey kullanıcılar için tasarlanan kapsamlı tarayıcı araç seti **WebGrenade**'in resmi deposuna hoş geldiniz. WebGrenade, tarayıcıda çalışan araçları ve isteğe bağlı harici hizmetleri tek bir panoda sunar.
 
 ## 🛠️ 4.2.0 Sürümünde Neler Var?
 
@@ -129,7 +129,7 @@ WebGrenade, tarama, geliştirme ve test iş akışlarınızı geliştirmek için
 
 ### Ana Modüller
 - **📊 Media Center:** Temel tarayıcı araçları ve medya odaklı işlemler için hızlı erişim merkezi.
-- **🔗 Link Station:** URL kısaltma ve hızlı paylaşım için QR kod üretimi.
+- **🔗 Link Station:** Seçilen sağlayıcıyla URL kısaltma, çevrimdışı QR kod üretme ve dışa aktarma.
 - **🎨 Renk Stüdyosu:** Herhangi bir sayfadan renk seçin, HEX/RGB değerlerini kopyalayın ve paletinizi yönetin.
 - **🔐 Güvenlik Merkezi:** Güçlü şifreler üretin ve son oluşturulan şifreleri yerelde saklayın.
 - **🍪 Çerez Yöneticisi:** Geçerli domain için çerezleri görüntüleyin, düzenleyin, içe/dışa aktarın ve silin.
@@ -196,10 +196,10 @@ Chrome sürümü, Manifest V3 spesifikasyonlarına ve Google'ın "Tek Amaç" (Si
 
 ## 🔒 Gizlilik ve Güvenlik
 
-WebGrenade, "Tasarım Gereği Gizlilik" (Privacy by Design) modeliyle çalışır. **Tüm temel araçlar tamamen yerel olarak tarayıcınızda çalışır.**
+WebGrenade QR kodlarını yerelde üretir. Ayarlar, notlar ve modül durumu tarayıcı profilinde saklanır.
 
 - **Uzaktan İzleme Yok:** Tarama geçmişinizi izlemiyoruz veya kişisel verilerinizi toplamıyoruz.
-- **Harici API'ler:** Yalnızca link kısaltma veya şarkı sözü getirme gibi belirli ve kullanıcı tarafından başlatılan eylemler üçüncü taraf API'lere bağlanır. Bu durum [Gizlilik Politikamızda](PRIVACY.md) açıkça belirtilmiştir.
+- **Harici hizmetler:** Bağlantı kısaltma, besleme yükleme, şarkı sözü, tersine görsel arama ve medya sağlayıcıları, seçilen işlem için gereken bilgileri paylaşır. Alıcılar ve gönderilen alanlar [Gizlilik Politikamızda](PRIVACY.md) açıklanır.
 - **Açık Kaynak:** Kodumuz şeffaftır ve herkesin incelemesine açıktır.
 
 ---

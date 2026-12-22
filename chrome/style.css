@@ -1,5 +1,4 @@
 /* WebGrenade - Pro Dashboard Orange & Black Theme */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
 /* CSS Custom Properties */
 :root {
@@ -601,6 +600,12 @@ body {
   background: var(--bg-card);
 }
 
+#load-media-btn[hidden],
+#load-thumbnail-btn[hidden],
+#video-thumbnail[hidden] {
+  display: none;
+}
+
 .video-thumbnail {
   width: 100%;
   display: block;
@@ -716,6 +721,10 @@ body {
 
 .qr-container canvas {
   display: block;
+  width: 200px;
+  max-width: 100%;
+  height: auto;
+  image-rendering: pixelated;
 }
 
 .link-history {
@@ -989,6 +998,8 @@ body {
 }
 
 .rss-item {
+  display: block;
+  text-decoration: none;
   padding: var(--spacing-md);
   background: var(--bg-card);
   border: 1px solid var(--border);

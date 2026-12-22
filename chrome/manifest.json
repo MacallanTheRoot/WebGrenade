@@ -48,6 +48,7 @@
         "<all_urls>"
       ],
       "js": [
+        "url-policy.js",
         "messaging.js",
         "content.js"
       ],

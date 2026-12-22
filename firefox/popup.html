@@ -4,6 +4,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
   <title>WebGrenade - Dashboard</title>
   <link rel="stylesheet" href="style.css">
 </head>
@@ -92,9 +93,12 @@
           <p class="module-subtitle">Download videos from YouTube</p>
         </div>
         <div class="status-message" id="media-status"></div>
+        <p id="media-provider-disclosure" class="module-subtitle" hidden></p>
+        <button id="load-media-btn" class="btn btn-secondary" hidden>Load video info</button>
         <div class="video-info" id="video-info" style="display: none;">
           <div class="video-thumbnail-wrapper">
-            <img id="video-thumbnail" class="video-thumbnail" alt="Video Thumbnail">
+            <button id="load-thumbnail-btn" class="btn btn-secondary" hidden>Load thumbnail</button>
+            <img id="video-thumbnail" class="video-thumbnail" alt="Video Thumbnail" hidden>
           </div>
           <div class="video-meta">
             <h3 id="video-title" class="video-title">Loading...</h3>
@@ -119,7 +123,7 @@
               </select>
             </div>
           </div>
-          <button id="download-btn" class="btn btn-primary btn-block">Download</button>
+          <button title="Open the media provider’s download URL in a browser tab" id="download-btn" class="btn btn-primary btn-block">Download</button>
         </div>
 
         <!-- Volume Booster Card -->
@@ -177,12 +181,13 @@
         <!-- Manual Artist + Song inputs -->
         <div class="form-group" style="margin-bottom:8px;">
           <label>Artist</label>
-          <input type="text" id="lyrics-artist-input" class="input-field" placeholder="e.g. Kendrick Lamar">
+          <input type="text" id="lyrics-artist-input" class="input-field" maxlength="240" placeholder="e.g. Kendrick Lamar">
         </div>
         <div class="form-group" style="margin-bottom:12px;">
           <label>Song Title</label>
-          <input type="text" id="lyrics-song-input" class="input-field" placeholder="e.g. HUMBLE.">
+          <input type="text" id="lyrics-song-input" class="input-field" maxlength="240" placeholder="e.g. HUMBLE.">
         </div>
+        <p class="module-subtitle">Fetch Lyrics sends the artist and song title to Genius.</p>
         <button id="fetch-lyrics-btn" class="btn btn-primary btn-block">🔍 Fetch Lyrics</button>
 
         <!-- Status -->
@@ -222,9 +227,9 @@
         </div>
         <div class="link-controls">
           <div class="form-group">
-            <label>Current Page URL</label>
+            <label for="current-url">URL or QR text</label>
             <div class="input-with-button">
-              <input type="text" id="current-url" class="input-field" readonly>
+              <input type="text" id="current-url" class="input-field">
               <button id="shorten-btn" class="btn btn-secondary">Shorten</button>
             </div>
           </div>
@@ -243,8 +248,9 @@
             </select>
           </div>
         </div>
+        <p id="shortener-disclosure" class="module-subtitle"></p>
         <div class="qr-section">
-          <h3 class="section-title">QR Code</h3>
+          <h3 class="section-title">QR Code (local)</h3>
           <div id="qr-container" class="qr-container"></div>
           <button id="download-qr-btn" class="btn btn-secondary btn-block" style="display: none;">Download QR as
             PNG</button>
@@ -418,7 +424,7 @@
       <div class="module-content" data-module="rss">
         <div class="module-header">
           <h2>📰 RSS Feed Reader</h2>
-          <p class="module-subtitle">Subscribe to RSS feeds</p>
+          <p class="module-subtitle">Add, select or refresh a feed to request it from its website.</p>
         </div>
         <div class="rss-controls">
           <div class="form-group">
@@ -666,17 +672,18 @@
         <!-- RapidAPI Configuration -->
         <div class="settings-section">
           <h3 class="section-title">RapidAPI Configuration</h3>
+          <p class="module-subtitle">Saved on this device. Load video info sends the key and video ID to the saved RapidAPI host.</p>
           <div class="form-group">
             <label>Provider Preset</label>
             <select id="provider-preset" class="control-select">
               <option value="datafanatic">DataFanatic (YouTube Media Downloader)</option>
               <option value="ytmp3">YouTube to MP3</option>
-              <option value="custom">Custom Provider</option>
+              <option value="custom">Custom RapidAPI Provider</option>
             </select>
           </div>
           <div class="form-group">
             <label>RapidAPI Key</label>
-            <input type="password" id="api-key-input" class="input-field" placeholder="Enter your RapidAPI key">
+            <input type="password" id="api-key-input" class="input-field" maxlength="512" placeholder="Enter your RapidAPI key">
           </div>
           <div class="form-group">
             <label>API Host</label>
@@ -685,13 +692,13 @@
           </div>
           <div id="advanced-settings" class="advanced-settings" style="display: none;">
             <h4 class="subsection-title">Advanced Settings</h4>
-            <div class="form-group"><label>Endpoint Path</label><input type="text" id="endpoint-path"
+            <div class="form-group"><label>Endpoint Path (on API Host)</label><input type="text" id="endpoint-path"
                 class="input-field" placeholder="/v2/video/details"></div>
             <div class="form-group">
               <label>HTTP Method</label>
               <select id="http-method" class="control-select">
                 <option value="GET">GET</option>
-                <option value="POST">POST</option>
+                <option value="POST">POST (JSON)</option>
               </select>
             </div>
           </div>
@@ -705,7 +712,7 @@
           <div class="about-info">
             <p><strong>WebGrenade</strong> v4.2.0</p>
             <p>Professional webmaster toolkit</p>
-            <p>© 2026 <a href="https://github.com/MacallanTheRoot" target="_blank"
+            <p>© 2026 <a href="https://github.com/MacallanTheRoot" target="_blank" rel="noopener noreferrer"
                 style="color: var(--primary); text-decoration: none;">MacallanTheRoot</a></p>
           </div>
         </div>
@@ -755,6 +762,11 @@
     </div>
   </div>
 
+  <script src="url-policy.js"></script>
+  <script src="external-services.js"></script>
+  <script src="feed-content.js"></script>
+  <script src="vendor/qrcode-generator.js"></script>
+  <script src="local-qr.js"></script>
   <script src="utils.js"></script>
   <script src="popup-support.js"></script>
   <script src="popup.js"></script>

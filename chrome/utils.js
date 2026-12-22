@@ -1,62 +1,9 @@
 /**
  * Utility Functions for MediaGrab & LinkShare Pro
- * Modular helpers for YouTube parsing, QR generation, clipboard, and UI
+ * Modular helpers for clipboard and UI
  */
 
 console.log('🟡 UTILS.JS LOADED');
-
-/* ===========================
-   YouTube URL Detection & Parsing
-   =========================== */
-
-/**
- * Check if a URL is from YouTube
- * @param {string} url - The URL to check
- * @returns {boolean} - True if YouTube URL
- */
-function isYouTubeUrl(url) {
-  if (!url) return false;
-  const youtubePattern = /^https?:\/\/(www\.|m\.)?youtube\.com\/|^https?:\/\/youtu\.be\//;
-  return youtubePattern.test(url);
-}
-
-/**
- * Extract video ID from various YouTube URL formats
- * Supports: watch?v=, shorts/, embed/, youtu.be/
- * @param {string} url - YouTube URL
- * @returns {string|null} - Video ID or null if not found
- */
-function extractVideoId(url) {
-  if (!url) return null;
-  
-  try {
-    // Standard watch?v= format
-    let match = url.match(/[?&]v=([^&]+)/);
-    if (match && match[1]) return match[1];
-    
-    // Shorts or embed format: /shorts/VIDEO_ID or /embed/VIDEO_ID
-    match = url.match(/\/(shorts|embed)\/([^?&/]+)/);
-    if (match && match[2]) return match[2];
-    
-    // Shortened youtu.be format
-    match = url.match(/youtu\.be\/([^?&/]+)/);
-    if (match && match[1]) return match[1];
-    
-    return null;
-  } catch (error) {
-    console.error('Error extracting video ID:', error);
-    return null;
-  }
-}
-
-/**
- * Build full YouTube watch URL from video ID
- * @param {string} videoId - YouTube video ID
- * @returns {string} - Full YouTube URL
- */
-function buildYouTubeUrl(videoId) {
-  return `https://www.youtube.com/watch?v=${videoId}`;
-}
 
 /* ===========================
    File Size Estimation
@@ -84,83 +31,6 @@ function estimateFileSize(format, quality) {
   };
   
   return sizeTable[format]?.[quality] || '~Unknown';
-}
-
-/* ===========================
-   QR Code Generation
-   =========================== */
-
-/**
- * Generate QR code using external API (secure, no innerHTML)
- * Creates a QR code in the specified container using QR Server API
- * @param {string} containerId - ID of the DOM element to render QR code
- * @param {string} text - Text/URL to encode
- * @param {Object} options - QR code options
- * @returns {boolean} - Success status
- */
-function generateQRCode(containerId, text, options = {}) {
-  try {
-    const container = document.getElementById(containerId);
-    if (!container) {
-      console.error(`Container with ID '${containerId}' not found`);
-      return false;
-    }
-    
-    // Clear existing QR code
-    container.textContent = '';
-    
-    // Default options
-    const width = options.width || 200;
-    const height = options.height || 200;
-    const qrText = text || 'https://example.com';
-    
-    // Use secure API-based QR code generation
-    const qrImage = document.createElement('img');
-    qrImage.setAttribute('alt', 'QR Code');
-    qrImage.setAttribute('width', String(width));
-    qrImage.setAttribute('height', String(height));
-    qrImage.style.border = '1px solid #333';
-    qrImage.style.borderRadius = '8px';
-    
-    // Use QR Server API for secure image generation
-    const apiUrl = `https://api.qrserver.com/v1/create-qr-code/?size=${width}x${height}&data=${encodeURIComponent(qrText)}`;
-    qrImage.src = apiUrl;
-    
-    // Add loading state
-    qrImage.addEventListener('load', () => {
-      qrImage.style.opacity = '1';
-    });
-    
-    qrImage.addEventListener('error', () => {
-      container.textContent = '';
-      const errorDiv = document.createElement('div');
-      errorDiv.style.cssText = 'color: #737373; font-size: 13px; text-align: center; padding: 20px;';
-      errorDiv.textContent = 'Failed to generate QR code';
-      container.appendChild(errorDiv);
-    });
-    
-    qrImage.style.opacity = '0.5';
-    container.appendChild(qrImage);
-    
-    return true;
-  } catch (error) {
-    console.error('QR Code generation failed:', error);
-    // Show fallback message
-    const container = document.getElementById(containerId);
-    if (container) {
-      container.textContent = '';
-      const errorDiv = document.createElement('div');
-      errorDiv.style.cssText = 'color: #737373; font-size: 13px; text-align: center; padding: 20px;';
-      const line1 = document.createTextNode('QR Code generation failed.');
-      const br = document.createElement('br');
-      const line2 = document.createTextNode('Please check console for details.');
-      errorDiv.appendChild(line1);
-      errorDiv.appendChild(br);
-      errorDiv.appendChild(line2);
-      container.appendChild(errorDiv);
-    }
-    return false;
-  }
 }
 
 /* ===========================
@@ -443,11 +313,7 @@ function debugLog(message, data = null) {
 // Export for potential module usage (future-proofing)
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    isYouTubeUrl,
-    extractVideoId,
-    buildYouTubeUrl,
     estimateFileSize,
-    generateQRCode,
     copyToClipboard,
     showToast,
     showStatus,
