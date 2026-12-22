@@ -121,3 +121,108 @@ async function initializeNotes() {
     persistNotes();
   });
 }
+
+function initializeFocusTimer() {
+  const display = document.getElementById('focus-timer-display');
+  const focus = document.getElementById('focus-minutes');
+  const rest = document.getElementById('break-minutes');
+  const start = document.getElementById('focus-start-btn');
+  const pause = document.getElementById('focus-pause-btn');
+  const reset = document.getElementById('focus-reset-btn');
+  const sites = document.getElementById('focus-blocked-sites');
+  const save = document.getElementById('focus-save-sites-btn');
+  let current;
+  let tick;
+  let busy = false;
+  let sitesLoaded = false;
+
+  function render(schedule = true) {
+    clearTimeout(tick);
+    if (!current) return;
+
+    const idle = current.status === 'idle';
+    const running = current.status === 'running';
+    const paused = current.status === 'paused';
+    focus.disabled = rest.disabled = start.disabled = busy || !idle;
+    pause.disabled = reset.disabled = busy || idle;
+    sites.disabled = save.disabled = busy;
+    pause.textContent = paused ? 'Resume' : 'Pause';
+
+    const remaining = running ? Math.max(0, current.deadline - Date.now())
+      : paused ? current.remainingMs : current.focusMinutes * 60_000;
+    const totalSeconds = Math.ceil(remaining / 1000);
+    const time = [Math.floor(totalSeconds / 60), totalSeconds % 60]
+      .map(value => String(value).padStart(2, '0')).join(':');
+    const phase = current.phase === 'break' ? 'Break' : 'Focus';
+    display.textContent = `${phase}${paused ? ' (paused)' : ''} · ${time}`;
+
+    if (!schedule || !running || busy || document.hidden) return;
+    if (remaining > 0) {
+      tick = setTimeout(render, remaining % 1000 || 1000);
+    } else {
+      // Reconcile once when the visible clock reaches the deadline. The alarm
+      // independently handles transitions when the popup is closed.
+      send('getState');
+    }
+  }
+
+  function update(next) {
+    if (!current || next.focusMinutes !== current.focusMinutes) focus.value = next.focusMinutes;
+    if (!current || next.breakMinutes !== current.breakMinutes) rest.value = next.breakMinutes;
+    current = next;
+  }
+
+  async function send(command, payload) {
+    if (busy) return;
+    busy = true;
+    render();
+    let failed = false;
+    try {
+      const response = await chrome.runtime.sendMessage({ action: 'focusTimerCommand', command, payload });
+      if (!response?.success) throw new Error(response?.error || 'Focus Timer could not be reached.');
+      if (!sitesLoaded || command === 'saveSites') {
+        sites.value = response.sites.join('\n');
+        sitesLoaded = true;
+      }
+      update(response.state);
+      if (command === 'saveSites') showToast('Focus block list saved.', 'success');
+    } catch (error) {
+      failed = true;
+      showToast(error.message, 'error');
+    } finally {
+      busy = false;
+      const expired = failed && command === 'getState' && current?.status === 'running' &&
+        current.deadline <= Date.now();
+      render(!expired);
+      if (failed && (!current || expired)) {
+        display.textContent = 'Focus Timer unavailable. Reopen to retry.';
+      }
+    }
+  }
+
+  start.addEventListener('click', () => {
+    if (!focus.reportValidity() || !rest.reportValidity() || !focus.value || !rest.value) return;
+    send('start', { focusMinutes: focus.valueAsNumber, breakMinutes: rest.valueAsNumber });
+  });
+  pause.addEventListener('click', () => send(current.status === 'paused' ? 'resume' : 'pause'));
+  reset.addEventListener('click', () => send('reset'));
+  save.addEventListener('click', () => send('saveSites', { sites: sites.value }));
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area !== 'local') return;
+    const next = changes.focusTimerState?.newValue;
+    if (next?.version === 1) {
+      update(next);
+      render();
+    }
+    const updatedSites = changes.focusBlockedSites;
+    if (updatedSites && Array.isArray(updatedSites.newValue) &&
+        sites.value === (Array.isArray(updatedSites.oldValue) ? updatedSites.oldValue.join('\n') : '')) {
+      sites.value = updatedSites.newValue.join('\n');
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearTimeout(tick);
+    else send('getState');
+  });
+  send('getState');
+}

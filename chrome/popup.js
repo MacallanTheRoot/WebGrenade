@@ -71,6 +71,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeRSSReader();
     initializeUtilities();
     initializeUtilitiesButtons();
+    initializeFocusTimer();
     initializeSettings();
     initializeUserAgentSettings();
     initializeNotes();

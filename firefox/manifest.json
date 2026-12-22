@@ -26,6 +26,7 @@
     "activeTab",
     "scripting",
     "storage",
+    "alarms",
     "notifications",
     "contextMenus",
     "cookies",
@@ -39,7 +40,7 @@
     "<all_urls>"
   ],
   "background": {
-    "scripts": ["background.js"]
+    "scripts": ["focus-background.js", "background.js"]
   },
   "content_scripts": [
     {
