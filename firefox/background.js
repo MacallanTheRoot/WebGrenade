@@ -1,15 +1,4 @@
-// wg bg worker - menus, dnr, cookies, rss proxy
-
-// DNR rule ID for User-Agent switcher (Ad Blocker removed in v3.1)
-const UA_RULE_ID = 2001;
-function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-  return fetch(url, { ...options, signal: controller.signal })
-    .finally(() => clearTimeout(timeoutId));
-}
-
+// WebGrenade background
 
 /* Context menus */
 
@@ -60,7 +49,9 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   };
 
   if (info.menuItemId === "fake-filler-menu") {
-    chrome.tabs.sendMessage(tab.id, { action: "fillFakeData" }).catch(() => {});
+    if (tab?.id !== undefined) {
+      chrome.tabs.sendMessage(tab.id, { action: "fillFakeData" }, { frameId: info.frameId ?? 0 }).catch(() => {});
+    }
     return;
   }
 
@@ -69,332 +60,194 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   }
 });
 
+const { api, toBackground, validate, failure, webUrl, color, temporaryPopupMs } = WGMessages;
+const UA_RULE_ID = 2001;
+const maxPopupEntries = 200;
+const maxStatDomains = 1000;
+let popupApprovalPending = false;
+let blockedCountPending = false;
+let pickerPending = false;
 
-/* Message routing */
-
-
-chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
-
-  // fetch cookies
-  if (request.action === 'getCookies') {
-    chrome.cookies.getAll({ url: request.url }, (cookies) => {
-      sendResponse({ cookies: cookies });
-    });
-    return true;
+async function fetchData(url, headers, format = 'text') {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const response = await fetch(url, { headers, signal: controller.signal });
+    if (!response.ok) throw new Error('Network request failed.');
+    return await response[format]();
+  } finally {
+    clearTimeout(timer);
   }
+}
 
-  // set cookie (MV3 strict)
-  if (request.action === 'setCookie') {
-    const { url, name, value, domain, path, secure, httpOnly, sameSite, expirationDate } = request.cookie;
+function setCookie({ cookie }) {
+  const { url, name, value, domain, path, secure, httpOnly, sameSite, expirationDate, session } = cookie;
+  const details = { url, name, value, path: path || '/', secure: secure ?? false, httpOnly: httpOnly ?? false,
+    sameSite: sameSite ?? 'lax' };
+  if (domain?.startsWith('.')) details.domain = domain;
+  if (expirationDate && !session) details.expirationDate = expirationDate;
+  return api.cookies.set(details).then(saved => ({ success: true, cookie: saved }));
+}
 
-    // clean up samesite to avoid MV3 throwing
-    const validSameSite = ['no_restriction', 'lax', 'strict', 'unspecified'];
-    const cookieDetails = {
-      url: url,
-      name: name,
-      value: value,
-      path: path || '/',
-      secure: !!secure,
-      httpOnly: !!httpOnly,
-      sameSite: validSameSite.includes(sameSite) ? sameSite : 'lax'
-    };
+async function deleteAllCookies({ url }) {
+  const cookies = await api.cookies.getAll({ url });
+  let count = 0;
+  for (const cookie of cookies) {
+    if (await api.cookies.remove({ url, name: cookie.name })) count++;
+  }
+  return { success: true, count };
+}
 
-    // drop domain for host-only
-    if (domain && domain.startsWith('.')) {
-      cookieDetails.domain = domain;
+async function setUserAgent({ ua }) {
+  const addRules = ua === 'default' ? [] : [{
+    id: UA_RULE_ID,
+    priority: 2,
+    action: {
+      type: 'modifyHeaders',
+      requestHeaders: [{ header: 'User-Agent', operation: 'set', value: ua }]
+    },
+    condition: {
+      urlFilter: '|http',
+      resourceTypes: ['main_frame', 'sub_frame', 'xmlhttprequest', 'script', 'image', 'stylesheet', 'font', 'media', 'websocket']
     }
+  }];
+  await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [UA_RULE_ID], addRules });
+  return { success: true };
+}
 
-    // skip expiration for session cookies
-    if (expirationDate && !request.cookie.session) {
-      cookieDetails.expirationDate = expirationDate;
-    }
-
-    chrome.cookies.set(cookieDetails, (cookie) => {
-      if (chrome.runtime.lastError) {
-        sendResponse({ success: false, error: chrome.runtime.lastError.message });
-      } else {
-        sendResponse({ success: true, cookie });
-      }
-    });
-    return true;
+async function nukeHistory({ query }) {
+  const text = query.trim();
+  const lowerQuery = text.toLowerCase();
+  const results = await api.history.search({ text, maxResults: 10_000, startTime: 0 });
+  const matching = results.filter(item => item.url?.toLowerCase().includes(lowerQuery));
+  for (let index = 0; index < matching.length; index += 32) {
+    await Promise.all(matching.slice(index, index + 32).map(item => api.history.deleteUrl({ url: item.url })));
   }
+  return { success: true, count: matching.length };
+}
 
-  // delete cookie
-  if (request.action === 'deleteCookie') {
-    chrome.cookies.remove({ url: request.url, name: request.name }, (details) => {
-      sendResponse({ success: true, details });
-    });
-    return true;
-  }
-
-  // nuke all cookies for domain
-  if (request.action === 'deleteAllCookies') {
-    chrome.cookies.getAll({ url: request.url }, (cookies) => {
-      let pending = cookies.length; // track callbacks
-      if (pending === 0) { sendResponse({ success: true, count: 0 }); return; }
-      cookies.forEach(cookie => {
-        chrome.cookies.remove({ url: request.url, name: cookie.name }, () => {
-          pending--;
-          if (pending === 0) sendResponse({ success: true, count: cookies.length });
-        });
-      });
-    });
-    return true;
-  }
-
-  // proxy RSS fetch to bypass CORS
-  if (request.action === 'fetchRSS') {
-    fetchWithTimeout(request.url, {
-      headers: { 'Accept': 'application/rss+xml, application/xml, text/xml, */*' }
-    })
-      .then(response => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.text();
-      })
-      .then(rawText => {
-        sendResponse({ rawText: rawText });
-      })
-      .catch(error => sendResponse({ error: error.message }));
-    return true;
-  }
-
-  // proxy HTML fetch for rss auto-discovery
-  if (request.action === 'fetchHTML') {
-    fetchWithTimeout(request.url, {
-      headers: { 'Accept': 'text/html, */*' }
-    })
-      .then(response => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.text();
-      })
-      .then(htmlText => sendResponse({ htmlText }))
-      .catch(error => sendResponse({ error: error.message }));
-    return true;
-  }
-
-  // DNR based UA switcher
-  if (request.action === 'setUserAgent') {
-    if (request.ua && request.ua !== 'default') {
-      const rule = {
-        id: UA_RULE_ID,
-        priority: 2,
-        action: {
-          type: 'modifyHeaders',
-          requestHeaders: [
-            { header: 'User-Agent', operation: 'set', value: request.ua }
-          ]
-        },
-        condition: {
-          urlFilter: '|http',
-          resourceTypes: ['main_frame', 'sub_frame', 'xmlhttprequest', 'script', 'image', 'stylesheet', 'font', 'media', 'websocket']
-        }
-      };
-      chrome.declarativeNetRequest.updateDynamicRules(
-        { removeRuleIds: [UA_RULE_ID], addRules: [rule] },
-        () => {
-          const error = chrome.runtime.lastError;
-          sendResponse(error ? { success: false, error: error.message } : { success: true });
-        }
-      );
-    } else {
-      // Remove the UA rule (restore default)
-      chrome.declarativeNetRequest.updateDynamicRules(
-        { removeRuleIds: [UA_RULE_ID], addRules: [] },
-        () => {
-          const error = chrome.runtime.lastError;
-          sendResponse(error ? { success: false, error: error.message } : { success: true });
-        }
-      );
-    }
-    return true;
-  }
-
-  // history clear req
-  if (request.action === 'nukeHistory') {
-    if (!chrome.history) {
-      sendResponse({ success: false, error: 'History API not available' });
-      return true;
-    }
-    const query = request.query || '';
-    chrome.history.search({ text: query, maxResults: 10000, startTime: 0 }, (results) => {
-      if (!results || results.length === 0) {
-        sendResponse({ success: true, count: 0 });
-        return;
-      }
-      // Filter to only entries that actually contain the query string
-      const matching = results.filter(item =>
-        item.url && item.url.toLowerCase().includes(query.toLowerCase())
-      );
-      if (matching.length === 0) {
-        sendResponse({ success: true, count: 0 });
-        return;
-      }
-      let pending = matching.length;
-      matching.forEach(item => {
-        chrome.history.deleteUrl({ url: item.url }, () => {
-          pending--;
-          if (pending === 0) {
-            sendResponse({ success: true, count: matching.length });
-          }
-        });
-      });
-    });
-    return true;
-  }
-
-  // open whitelisted popup
-  if (request.action === 'open_allowed_popup' && request.url) {
-    chrome.tabs.create({ url: request.url, active: true });
-    sendResponse({ success: true });
-    return true;
-  }
-
-  if (request.action === 'addTemporaryPopupWhitelist' && request.url) {
+async function openAllowedPopup({ url }) {
+  if (popupApprovalPending) return failure('BUSY');
+  popupApprovalPending = true;
+  try {
+    const target = webUrl(url);
+    await api.tabs.create({ url: target.href, active: true });
     const now = Date.now();
-    const ttlMs = Number.isFinite(request.ttlMs) ? Math.max(1000, request.ttlMs) : 120000;
-    const expiresAt = now + ttlMs;
+    const expiresAt = now + temporaryPopupMs;
+    const { popupTempWhitelist = [] } = await api.storage.local.get('popupTempWhitelist');
+    const entries = Array.isArray(popupTempWhitelist) ? popupTempWhitelist : [];
+    const recent = entries.slice(-maxPopupEntries).filter(entry =>
+      entry?.expiresAt > now && !(entry.url === target.href));
+    recent.push({ url: target.href, domain: target.hostname, expiresAt });
+    await api.storage.local.set({ popupTempWhitelist: recent.slice(-maxPopupEntries) });
+    return { success: true, expiresAt };
+  } finally {
+    popupApprovalPending = false;
+  }
+}
 
-    let parsed;
-    try {
-      parsed = new URL(request.url);
-    } catch (_) {
-      sendResponse({ success: false, error: 'Invalid URL' });
-      return true;
+async function incrementBlockedCount(_request, { page }) {
+  const domain = page.hostname;
+  if (!domain || domain.length > 253) return failure('INVALID_PAYLOAD');
+  if (blockedCountPending) return failure('BUSY');
+  blockedCountPending = true;
+  try {
+    const { blockedCounts } = await api.storage.local.get('blockedCounts');
+    const counts = blockedCounts && typeof blockedCounts === 'object' && !Array.isArray(blockedCounts)
+      ? { ...blockedCounts } : {};
+    const prior = Object.hasOwn(counts, domain) ? counts[domain] : 0;
+    if (!Object.hasOwn(counts, domain) && Object.keys(counts).length >= maxStatDomains) return failure('BUSY');
+    const count = Number.isSafeInteger(prior) && prior >= 0 ? Math.min(prior + 1, Number.MAX_SAFE_INTEGER) : 1;
+    // Computed property is an own data key, even for a hostname matching an inherited name.
+    await api.storage.local.set({ blockedCounts: { ...counts, [domain]: count } });
+    return { success: true, count };
+  } finally {
+    blockedCountPending = false;
+  }
+}
+
+async function captureTab({ tabId }) {
+  if (pickerPending) return failure('BUSY');
+  pickerPending = true;
+  try {
+    const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
+    if (tab?.id !== tabId || !webUrl(tab.url)) return failure('UNAUTHORIZED_SENDER');
+    const dataUrl = api.tabs.captureTab
+      ? await api.tabs.captureTab(tabId, { format: 'png' })
+      : await api.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
+    const [current] = await api.tabs.query({ active: true, lastFocusedWindow: true });
+    if (current?.id !== tabId || current.url !== tab.url || current.windowId !== tab.windowId) {
+      return failure('OPERATION_FAILED');
     }
-
-    chrome.storage.local.get(['popupTempWhitelist'], (data) => {
-      const existing = Array.isArray(data.popupTempWhitelist) ? data.popupTempWhitelist : [];
-      const filtered = existing.filter((entry) => entry && entry.expiresAt && entry.expiresAt > now);
-
-      filtered.push({
-        url: parsed.href,
-        domain: parsed.hostname,
-        expiresAt
-      });
-
-      chrome.storage.local.set({ popupTempWhitelist: filtered }, () => {
-        sendResponse({ success: true, expiresAt });
-      });
-    });
-    return true;
-  }
-
-  // Genius search API (no auth needed)
-  //
-  // Uses genius.com/api/search/multi (public, no key required, cross-browser).
-  // Cleans the query with a noise-stripping regex before sending.
-  // Returns: { url, title, artist } of the first type==='song' hit.
-  if (request.action === 'searchGenius') {
-    const rawQuery = String(request.query || '').trim();
-    if (!rawQuery) { sendResponse({ error: 'Empty query' }); return true; }
-
-    // strip junk from song titles to improve match rate
-    const cleanedQuery = rawQuery
-      // Parenthetical/bracket junk
-      .replace(/\s*[\[(]\s*(official\s*(music\s*)?video|official\s*audio|audio|lyric[s]?|lyrics video|live|acoustic|visualizer|explicit|clean|hq|hd|4k|slowed|reverb|nightcore|extended|instrumental|karaoke|cover|remix|original\s*mix|feat\.|ft\.|with\s+\w+|bonus\s*track)[\])]?\s*/gi, ' ')
-      // feat. / ft. inline (outside brackets)
-      .replace(/\s+(feat\.|ft\.)\s+[^\[\]()|]+/gi, '')
-      // Dash-suffix patterns: "Song - Topic", "Song - Official"
-      .replace(/\s+[-\u2013\u2014]+\s+(topic|official|audio|lyrics?|visualizer|live|music\s*video)\s*$/i, '')
-      // Trailing year (e.g. 2024)
-      .replace(/\s+\d{4}\s*$/, '')
-      .replace(/\s{2,}/g, ' ')
-      .trim();
-
-    const apiUrl = 'https://genius.com/api/search/multi?per_page=5&q=' + encodeURIComponent(cleanedQuery);
-
-    fetch(apiUrl, {
-      headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
-    })
-      .then(r => {
-        if (!r.ok) throw new Error('Genius API HTTP ' + r.status);
-        return r.json();
-      })
-      .then(json => {
-        // json.response.sections is an array of { type, hits[] }
-        const sections = json?.response?.sections || [];
-        let songHit = null;
-
-        // Strict: only accept hits where type === 'song'
-        for (const section of sections) {
-          for (const hit of (section.hits || [])) {
-            if (hit.type === 'song' && hit.result?.url) {
-              songHit = hit.result;
-              break;
-            }
-          }
-          if (songHit) break;
-        }
-
-        if (!songHit) {
-          sendResponse({ error: 'No song result found for: ' + cleanedQuery });
-          return;
-        }
-
-        sendResponse({
-          url: songHit.url,
-          title: songHit.title || '',
-          artist: songHit.primary_artist?.name || '',
-          cleanedQuery
-        });
-      })
-      .catch(err => sendResponse({ error: err.message }));
-    return true;
-  }
-
-  // fetch genius HTML page for scraping
-  //
-  // Fetches the raw HTML of a Genius lyrics page.
-  // popup.js parses it with DOMParser to extract [data-lyrics-container] text.
-  if (request.action === 'fetchGeniusLyricsPage') {
-    const url = String(request.url || '').trim();
-    if (!url || !url.startsWith('https://genius.com/')) {
-      sendResponse({ error: 'Invalid Genius URL' }); return true;
+    const result = await api.tabs.sendMessage(tabId, { action: 'startEyedropperPolyfill', dataUrl }, { frameId: 0 });
+    if (!result?.success) return failure('OPERATION_FAILED');
+    if (result.color === null) return { success: true, color: null };
+    if (!color(result.color)) return failure('OPERATION_FAILED');
+    const { colorHistory = [] } = await api.storage.local.get('colorHistory');
+    if (!colorHistory.includes(result.color)) {
+      await api.storage.local.set({ colorHistory: [...colorHistory, result.color] });
     }
-    fetch(url, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
-        'Accept': 'text/html,*/*;q=0.9',
-        'Accept-Language': 'en-US,en;q=0.9'
+    return { success: true, color: result.color };
+  } finally {
+    pickerPending = false;
+  }
+}
+
+async function searchGenius({ query }) {
+  const cleanedQuery = query.trim()
+    .replace(/\s*[\[(]\s*(official\s*(music\s*)?video|official\s*audio|audio|lyric[s]?|lyrics video|live|acoustic|visualizer|explicit|clean|hq|hd|4k|slowed|reverb|nightcore|extended|instrumental|karaoke|cover|remix|original\s*mix|feat\.|ft\.|with\s+\w+|bonus\s*track)[\])]?\s*/gi, ' ')
+    .replace(/\s+(feat\.|ft\.)\s+[^\[\]()|]+/gi, '')
+    .replace(/\s+[-\u2013\u2014]+\s+(topic|official|audio|lyrics?|visualizer|live|music\s*video)\s*$/i, '')
+    .replace(/\s+\d{4}\s*$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+  if (!cleanedQuery) return failure('INVALID_PAYLOAD');
+  const url = 'https://genius.com/api/search/multi?per_page=5&q=' + encodeURIComponent(cleanedQuery);
+  const json = await fetchData(url, { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }, 'json');
+  for (const section of json?.response?.sections || []) {
+    for (const hit of section.hits || []) {
+      const song = hit.result;
+      if (hit.type === 'song' && typeof song?.url === 'string') {
+        return { url: song.url, title: song.title || '', artist: song.primary_artist?.name || '', cleanedQuery };
       }
+    }
+  }
+  return { success: false, code: 'NO_RESULT', error: 'No song result found.' };
+}
+
+const handlers = {
+  getCookies: async ({ url }) => ({ cookies: await api.cookies.getAll({ url }) }),
+  setCookie,
+  deleteCookie: async ({ url, name }) => ({ success: true, details: await api.cookies.remove({ url, name }) }),
+  deleteAllCookies,
+  setUserAgent,
+  nukeHistory,
+  open_allowed_popup: openAllowedPopup,
+  incrementBlockedCount,
+  captureTab,
+  searchGenius,
+  fetchRSS: async ({ url }) => ({
+    rawText: await fetchData(url, { Accept: 'application/rss+xml, application/xml, text/xml, */*' })
+  }),
+  fetchHTML: async ({ url }) => ({ htmlText: await fetchData(url, { Accept: 'text/html, */*' }) }),
+  fetchGeniusLyricsPage: async ({ url }) => ({
+    html: await fetchData(url, {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36',
+      Accept: 'text/html,*/*;q=0.9',
+      'Accept-Language': 'en-US,en;q=0.9'
     })
-      .then(r => {
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return r.text();
-      })
-      .then(html => sendResponse({ html }))
-      .catch(err => sendResponse({ error: err.message }));
-    return true;
-  }
+  }),
+  focusTimerCommand: ({ command, payload }) => globalThis.wgFocusCommand(command, payload)
+};
 
-  // Firefox eyedropper polyfill req
-  // Used by content.js to draw a full-viewport canvas for Firefox color picking.
-  if (request.action === 'captureTab') {
-    const tabId = sender.tab ? sender.tab.id : null;
-    const windowId = sender.tab ? sender.tab.windowId : chrome.windows.WINDOW_ID_CURRENT;
-    chrome.tabs.captureVisibleTab(windowId, { format: 'png' }, (dataUrl) => {
-      if (chrome.runtime.lastError) {
-        sendResponse({ error: chrome.runtime.lastError.message });
-      } else {
-        sendResponse({ dataUrl });
-      }
-    });
-    return true;
+api.runtime.onMessage.addListener((request, sender, respond) => {
+  const result = validate(toBackground, request, sender);
+  if (result.error) {
+    respond(result.error);
+    return false;
   }
-
-  // track blocked popup stat
-  // content.js relays this from inject.js (main world cannot access chrome.storage).
-  if (request.action === 'incrementBlockedCount') {
-    const domain = request.domain || '';
-    if (!domain) { sendResponse({ success: false }); return true; }
-    chrome.storage.local.get(['blockedCounts'], (data) => {
-      const counts = data.blockedCounts || {};
-      counts[domain] = (counts[domain] || 0) + 1;
-      chrome.storage.local.set({ blockedCounts: counts }, () => {
-        sendResponse({ success: true, count: counts[domain] });
-      });
-    });
-    return true;
-  }
-
+  Promise.resolve()
+    .then(() => handlers[request.action](request, result.context))
+    .then(respond, () => respond(failure('OPERATION_FAILED')));
+  return true;
 });

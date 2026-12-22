@@ -794,24 +794,6 @@ if (window.EyeDropper) {
     }
     eyedropperBtn?.addEventListener('click', pickColorPolyfill);
 
-    // Listen for the result message from content.js
-    chrome.runtime.onMessage.addListener(function eyedropperResultHandler(msg) {
-      if (msg.action !== 'eyedropperResult') return;
-      chrome.runtime.onMessage.removeListener(eyedropperResultHandler);
-
-      if (msg.color) {
-        // Apply picked color to UI
-        document.getElementById('color-preview').style.backgroundColor = msg.color;
-        document.getElementById('color-hex').value = msg.color;
-        document.getElementById('color-rgb').value = hexToRgb(msg.color);
-        addToColorHistory(msg.color).then(() => loadColorHistory());
-        copyToClipboard(msg.color);
-        showToast(`✅ Color picked: ${msg.color}`, 'success');
-      } else if (msg.error) {
-        showToast('❌ Eyedropper failed: ' + msg.error, 'error');
-      }
-      // If color is null without error the user pressed Escape — silent cancel
-    });
   }
 
   clearHistoryBtn?.addEventListener('click', clearColorHistory);
@@ -867,21 +849,25 @@ async function pickColorNative() {
   }
 }
 
-// Canvas-based EyeDropper polyfill (Firefox)
-// Closes the popup, sends a message to content.js to launch the canvas overlay.
-// The result is received via chrome.runtime.onMessage in initializeColorStudio().
+// The background verifies the selected tab and stores the result if the toolbar popup closes.
 async function pickColorPolyfill() {
-  if (!isInjectableUrl(state.currentUrl)) {
+  if (!isInjectableUrl(state.currentUrl) || !state.currentTab) {
     showToast('⚠️ Cannot inject eyedropper on this page', 'warning');
     return;
   }
   try {
     showToast('💡 Click any pixel on the page. Press Esc to cancel.', 'info');
-    await chrome.tabs.sendMessage(state.currentTab.id, { action: 'startEyedropperPolyfill' });
-    // Popup closes automatically on Firefox when user interacts with the page.
-    // The result is sent back via chrome.runtime.sendMessage from content.js.
-  } catch (err) {
-    showToast('❌ Eyedropper injection failed: ' + err.message, 'error');
+    const result = await chrome.runtime.sendMessage({ action: 'captureTab', tabId: state.currentTab.id });
+    if (!result?.success) throw new Error(result?.error || 'Color picker unavailable.');
+    if (!result.color) return;
+    document.getElementById('color-preview').style.backgroundColor = result.color;
+    document.getElementById('color-hex').value = result.color;
+    document.getElementById('color-rgb').value = hexToRgb(result.color);
+    await copyToClipboard(result.color);
+    showToast(`✅ Color picked: ${result.color}`, 'success');
+    await loadColorHistory();
+  } catch {
+    showToast('❌ Color picker unavailable', 'error');
   }
 }
 
@@ -1104,11 +1090,11 @@ async function loadCookies() {
       url: state.currentUrl
     });
 
-    currentCookies = response.cookies || [];
+    if (!Array.isArray(response?.cookies)) throw new Error('Cookie load failed');
+    currentCookies = response.cookies;
     displayCookies(currentCookies);
 
-  } catch (error) {
-    console.error('Cookie load error:', error);
+  } catch {
     showToast('❌ Failed to load cookies', 'error');
   }
 }
@@ -1197,7 +1183,8 @@ async function exportCookiesToJSON() {
       url: state.currentUrl
     });
 
-    const cookies = response.cookies || [];
+    if (!Array.isArray(response?.cookies)) throw new Error('Cookie export failed');
+    const cookies = response.cookies;
 
     if (cookies.length === 0) {
       showToast('No cookies to export', 'warning');
@@ -1220,8 +1207,7 @@ async function exportCookiesToJSON() {
     await copyToClipboard(jsonString);
     showToast(`✅ ${cookies.length} cookies exported to clipboard!`, 'success');
 
-  } catch (error) {
-    console.error('Export error:', error);
+  } catch {
     showToast('❌ Failed to export cookies', 'error');
   }
 }
@@ -1287,14 +1273,10 @@ async function importCookiesFromJSON() {
           cookieData.expirationDate = cookie.expirationDate;
         }
 
-        await chrome.runtime.sendMessage({
-          action: 'setCookie',
-          cookie: cookieData
-        });
-
+        const result = await chrome.runtime.sendMessage({ action: 'setCookie', cookie: cookieData });
+        if (!result?.success) throw new Error('Cookie import failed');
         imported++;
-      } catch (err) {
-        console.error('Failed to import cookie:', cookie.name, err);
+      } catch {
         errors++;
       }
     }
@@ -1303,8 +1285,7 @@ async function importCookiesFromJSON() {
     showToast(`✅ Imported ${imported} cookies${errors > 0 ? ` (${errors} failed)` : ''}`, 'success');
     loadCookies();
 
-  } catch (error) {
-    console.error('Import parse error:', error);
+  } catch {
     showToast('❌ Invalid JSON format', 'error');
   }
 }
@@ -1405,7 +1386,7 @@ async function saveCookie() {
     path: document.getElementById('edit-cookie-path').value,
     secure: document.getElementById('edit-cookie-secure').checked,
     httpOnly: document.getElementById('edit-cookie-httponly').checked,
-    sameSite: document.getElementById('edit-cookie-samesite').value,
+    sameSite: document.getElementById('edit-cookie-samesite').value || 'lax',
     session: document.getElementById('edit-cookie-session').checked,
     url: state.currentUrl
   };
@@ -1424,17 +1405,17 @@ async function saveCookie() {
   }
 
   try {
-    await chrome.runtime.sendMessage({
+    const result = await chrome.runtime.sendMessage({
       action: 'setCookie',
       cookie: cookieData
     });
+    if (!result?.success) throw new Error('Cookie operation failed');
 
     showToast('✅ Cookie saved!', 'success');
     cancelEdit();
     loadCookies();
 
-  } catch (error) {
-    console.error('Cookie save error:', error);
+  } catch {
     showToast('❌ Failed to save cookie', 'error');
   }
 }
@@ -1448,17 +1429,17 @@ async function deleteCookie(index) {
   const cookie = currentCookies[index];
 
   try {
-    await chrome.runtime.sendMessage({
+    const result = await chrome.runtime.sendMessage({
       action: 'deleteCookie',
       name: cookie.name,
       url: state.currentUrl
     });
+    if (!result?.success) throw new Error('Cookie operation failed');
 
     showToast('Cookie deleted', 'success');
     loadCookies();
 
-  } catch (error) {
-    console.error('Cookie delete error:', error);
+  } catch {
     showToast('❌ Failed to delete cookie', 'error');
   }
 }
@@ -1467,16 +1448,16 @@ async function deleteAllCookies() {
   if (!confirm('Delete all cookies for this site?')) return;
 
   try {
-    await chrome.runtime.sendMessage({
+    const result = await chrome.runtime.sendMessage({
       action: 'deleteAllCookies',
       url: state.currentUrl
     });
+    if (!result?.success) throw new Error('Cookie operation failed');
 
     showToast('All cookies deleted', 'success');
     loadCookies();
 
-  } catch (error) {
-    console.error('Cookie delete error:', error);
+  } catch {
     showToast('❌ Failed to delete cookies', 'error');
   }
 }
@@ -1706,7 +1687,6 @@ async function fetchRSSFeed(url) {
     displayRSSItems(items);
 
   } catch (error) {
-    console.error('RSS fetch error:', error);
     feedList.textContent = '';
     const errorDiv = document.createElement('div');
     errorDiv.className = 'empty-state';
@@ -1904,7 +1884,6 @@ clearStatus();
     });
 
   } catch (err) {
-    console.error('[WebGrenade] Lyrics fetch error:', err);
     setStatus('❌ ' + err.message);
   }
 }

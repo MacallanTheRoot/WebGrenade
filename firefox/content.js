@@ -12,6 +12,7 @@
 
     // globals
     let popupBlockerActive = false;
+    let customUAGetter;
     let mutationObserver = null;
     const mediaGraphMap = new Map(); // maps media elements to active audio graphs
     let volumeBoosterEnabled = false;
@@ -25,7 +26,9 @@
     const inputCheckedSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'checked')?.set;
 
     // eyedropper state
-    let eyedropperKeyHandler = null;
+    let stopPicker = null;
+    let popupToastPending = false;
+    let nextBlockedCountAt = 0;
 
     function isElementHidden(el) {
         if (!el || !el.isConnected) return true;
@@ -203,6 +206,7 @@
             s.onload = () => {
                 volumeBridgeInjected = true;
                 s.remove();
+                if (volumeBoosterEnabled) dispatchMasterGain(targetGainValue);
             };
             s.onerror = () => {
                 delete document.documentElement.dataset.wgVolumeBridgeInjected;
@@ -227,7 +231,7 @@
 
     function dispatchMasterGain(level) {
         window.dispatchEvent(new CustomEvent('__wgSetMasterVolume', {
-            detail: { level }
+            detail: level
         }));
     }
 
@@ -248,7 +252,10 @@
 
             const s = document.createElement('script');
             s.src = chrome.runtime.getURL('inject.js');
-            s.onload = () => s.remove();
+            s.onload = () => {
+                s.remove();
+                applyStoredPopupAllowances();
+            };
             s.onerror = () => {
                 // src-load failed (should never happen for a web_accessible_resource)
                 // Reset the guard so a retry is possible
@@ -328,115 +335,108 @@
 
     // Firefox doesn\'t support EyeDropper API yet, so we have to draw a screenshot onto a canvas and pick the pixel.
 
-    function stopEyedropperPolyfill() {
-        const c = document.getElementById('wg-eyedropper-canvas');
-        if (c) c.remove();
-        const t = document.getElementById('wg-eyedropper-tooltip');
-        if (t) t.remove();
-        if (eyedropperKeyHandler) {
-            document.removeEventListener('keydown', eyedropperKeyHandler, { capture: true });
-            eyedropperKeyHandler = null;
-        }
-    }
-
-    function startEyedropperPolyfill() {
-        // Cleanup any previous instance first
-        stopEyedropperPolyfill();
-
-        // Ask background.js for a PNG screenshot of the visible tab area
-        chrome.runtime.sendMessage({ action: 'captureTab' }, (response) => {
-            if (!response || response.error || !response.dataUrl) {
-                chrome.runtime.sendMessage({
-                    action: 'eyedropperResult',
-                    color: null,
-                    error: response ? response.error : 'No response from background'
-                });
-                return;
-            }
-
+    function startEyedropperPolyfill(dataUrl) {
+        stopPicker?.();
+        return new Promise(resolve => {
             const img = new Image();
+            const host = document.createElement('div');
+            const root = host.attachShadow({ mode: 'closed' });
+            let timer;
+
+            function finish(result) {
+                clearTimeout(timer);
+                img.onload = img.onerror = null;
+                document.removeEventListener('keydown', onKey, true);
+                host.remove();
+                stopPicker = null;
+                resolve(result);
+            }
+            function onKey(event) {
+                if (event.isTrusted && event.key === 'Escape') stopPicker?.();
+            }
+            stopPicker = () => finish({ success: true, color: null });
+            timer = setTimeout(stopPicker, WGMessages.pickerMs);
+            document.addEventListener('keydown', onKey, true);
+
+            img.onerror = () => finish(WGMessages.failure('OPERATION_FAILED'));
             img.onload = () => {
-                // Build full-viewport canvas overlay
                 const canvas = document.createElement('canvas');
                 canvas.width = window.innerWidth;
                 canvas.height = window.innerHeight;
-                canvas.style.cssText = [
-                    'position:fixed',
-                    'top:0',
-                    'left:0',
-                    'width:100vw',
-                    'height:100vh',
-                    'z-index:2147483646',
-                    'cursor:crosshair',
-                    'image-rendering:pixelated',
-                ].join(';');
-                canvas.id = 'wg-eyedropper-canvas';
-
-                const ctx2d = canvas.getContext('2d');
-                ctx2d.drawImage(img, 0, 0, canvas.width, canvas.height);
-
-                // Floating hex tooltip
-                const tooltip = document.createElement('div');
-                tooltip.id = 'wg-eyedropper-tooltip';
-                tooltip.style.cssText = [
-                    'position:fixed',
-                    'z-index:2147483647',
-                    'background:#0a0a0a',
-                    'border:1px solid #ff6b00',
-                    'border-radius:6px',
-                    'padding:4px 10px',
-                    'font-family:monospace',
-                    'font-size:12px',
-                    'color:#fff',
-                    'pointer-events:none',
-                    'display:none',
-                    'white-space:nowrap',
-                ].join(';');
-
-                function getPixelHex(x, y) {
-                    const px = ctx2d.getImageData(x, y, 1, 1).data;
-                    return '#' + [px[0], px[1], px[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+                canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;cursor:crosshair;';
+                host.style.cssText = 'position:fixed;inset:0;z-index:2147483646;';
+                const context = canvas.getContext('2d');
+                if (!context || !canvas.width || !canvas.height) {
+                    finish(WGMessages.failure('OPERATION_FAILED'));
+                    return;
                 }
+                context.drawImage(img, 0, 0, canvas.width, canvas.height);
 
-                // Update tooltip color on mouse move
-                canvas.addEventListener('mousemove', (e) => {
-                    const hex = getPixelHex(e.clientX, e.clientY);
-                    tooltip.textContent = hex;
+                const tooltip = document.createElement('div');
+                tooltip.style.cssText = 'position:fixed;background:#0a0a0a;border:1px solid #ff6b00;' +
+                    'border-radius:6px;padding:4px 10px;color:white;pointer-events:none;display:none;';
+                function pixel(event) {
+                    const x = Math.max(0, Math.min(canvas.width - 1, event.clientX));
+                    const y = Math.max(0, Math.min(canvas.height - 1, event.clientY));
+                    const rgba = context.getImageData(x, y, 1, 1).data;
+                    return '#' + [...rgba.slice(0, 3)].map(value => value.toString(16).padStart(2, '0')).join('');
+                }
+                canvas.addEventListener('mousemove', event => {
+                    if (!event.isTrusted) return;
+                    tooltip.textContent = pixel(event);
                     tooltip.style.display = 'block';
-                    tooltip.style.left = (e.clientX + 16) + 'px';
-                    tooltip.style.top = (e.clientY + 16) + 'px';
+                    tooltip.style.left = (event.clientX + 16) + 'px';
+                    tooltip.style.top = (event.clientY + 16) + 'px';
                 });
-
-                // Click: pick color, clean up, return result to popup
-                canvas.addEventListener('click', (e) => {
-                    const hex = getPixelHex(e.clientX, e.clientY);
-                    stopEyedropperPolyfill();
-                    chrome.runtime.sendMessage({ action: 'eyedropperResult', color: hex });
+                canvas.addEventListener('click', event => {
+                    if (event.isTrusted) finish({ success: true, color: pixel(event) });
                 });
-
-                // Escape: cancel picker
-                eyedropperKeyHandler = (e) => {
-                    if (e.key === 'Escape') {
-                        stopEyedropperPolyfill();
-                        chrome.runtime.sendMessage({ action: 'eyedropperResult', color: null });
-                    }
-                };
-                document.addEventListener('keydown', eyedropperKeyHandler, { capture: true, once: true });
-
-                document.documentElement.appendChild(canvas);
-                document.documentElement.appendChild(tooltip);
+                root.append(canvas, tooltip);
+                host.id = 'wg-eyedropper';
+                document.documentElement.appendChild(host);
             };
-
-            img.onerror = () => {
-                chrome.runtime.sendMessage({ action: 'eyedropperResult', color: null, error: 'Image load failed' });
-            };
-
-            img.src = response.dataUrl;
+            img.src = dataUrl;
         });
     }
 
-    // msg router
-    chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    WGMessages.api.runtime.onMessage.addListener((request, sender, respond) => {
+        const result = WGMessages.validate(WGMessages.toContent, request, sender);
+        if (result.error) {
+            respond(result.error);
+            return false;
+        }
+        if (request.action === 'startEyedropperPolyfill') {
+            if (window !== window.top) {
+                respond(WGMessages.failure('UNAUTHORIZED_SENDER'));
+                return false;
+            }
+            startEyedropperPolyfill(request.dataUrl).then(respond, () => respond(WGMessages.failure('OPERATION_FAILED')));
+            return true;
+        }
+        let response;
+        try {
+            response = handleTabMessage(request);
+        } catch {
+            response = WGMessages.failure('OPERATION_FAILED');
+        }
+        respond(response);
+        return false;
+    });
+
+    function setContentUA(ua) {
+        if (ua === 'default') {
+            if (customUAGetter && Object.getOwnPropertyDescriptor(navigator, 'userAgent')?.get === customUAGetter) {
+                delete navigator.userAgent;
+            }
+            customUAGetter = undefined;
+            return;
+        }
+        const getter = () => ua;
+        Object.defineProperty(navigator, 'userAgent', { get: getter, configurable: true });
+        customUAGetter = getter;
+    }
+
+    function handleTabMessage(request) {
         switch (request.action) {
 
             
@@ -448,21 +448,19 @@
                     el.textContent = getDarkModeCssText();
                     (document.head || document.documentElement).appendChild(el);
                 }
-                sendResponse({ success: true });
-                break;
+                return { success: true };
             }
 
             case 'disableDarkMode': {
                 const el = document.getElementById('wg-dark-mode');
                 if (el) el.remove();
-                sendResponse({ success: true });
-                break;
+                return { success: true };
             }
 
             
             // Firefox audio ctx bug: requires immediate resume
             case 'setVolume': {
-                targetGainValue = Math.max(0, Math.min(5, (request.level || 100) / 100));
+                targetGainValue = request.level / 100;
                 volumeBoosterEnabled = true;
                 injectVolumeBridgeScript();
                 dispatchMasterGain(targetGainValue);
@@ -470,8 +468,7 @@
                 const appliedCount = applyBoostToAllMedia();
                 ensureVolumeObserver();
 
-                sendResponse({ success: true, count: appliedCount, pending: appliedCount === 0 });
-                break;
+                return { success: true, count: appliedCount, pending: appliedCount === 0 };
             }
 
             // resets gain without destroying the graph
@@ -489,18 +486,16 @@
                 });
                 cleanupUnusedMediaContexts();
                 mediaGraphMap.forEach((_, el) => teardownMediaGraph(el));
-                sendResponse({ success: true });
-                break;
+                return { success: true };
             }
 
             
             case 'enablePopupBlocker': {
-                if (popupBlockerActive) { sendResponse({ success: true }); break; }
+                if (popupBlockerActive) return { success: true };
                 popupBlockerActive = true;
                 injectViaScriptSrc();   // loads inject.js into main world (CSP-safe)
                 startOverlayObserver(); // runs in isolated world (CSS visibility)
-                sendResponse({ success: true });
-                break;
+                return { success: true };
             }
 
             case 'disablePopupBlocker': {
@@ -510,8 +505,7 @@
                     mutationObserver.disconnect();
                     mutationObserver = null;
                 }
-                sendResponse({ success: true });
-                break;
+                return { success: true };
             }
 
             // video element sniffer
@@ -541,26 +535,13 @@
                     results.push({ label, urls: mediaUrls });
                 });
 
-                sendResponse({ videos: results });
-                break;
+                return { videos: results };
             }
 
             // naive client UA spoof
             case 'setUA': {
-                if (request.ua && request.ua !== 'default') {
-                    try {
-                        Object.defineProperty(navigator, 'userAgent', {
-                            get: () => request.ua,
-                            configurable: true
-                        });
-                        sendResponse({ success: true });
-                    } catch (e) {
-                        sendResponse({ success: false, error: e.message });
-                    }
-                } else {
-                    sendResponse({ success: true });
-                }
-                break;
+                setContentUA(request.ua);
+                return { success: true };
             }
 
             // scrapes song info from the current page
@@ -605,21 +586,13 @@
                     if (siteEl) artist = (siteEl.getAttribute('content') || '').trim();
                 }
 
-                sendResponse({ artist: artist.slice(0, 200), title: title.slice(0, 200) });
-                break;
+                return { artist: artist.slice(0, 200), title: title.slice(0, 200) };
             }
 
             
-            case 'startEyedropperPolyfill': {
-                startEyedropperPolyfill();
-                sendResponse({ success: true });
-                break;
-            }
-
             case 'stopEyedropperPolyfill': {
-                stopEyedropperPolyfill();
-                sendResponse({ success: true });
-                break;
+                stopPicker?.();
+                return { success: true };
             }
 
             
@@ -704,24 +677,43 @@
                         }
                     });
                     
-                    sendResponse({ success: true, count: filledCount });
-                } catch(e) {
-                    sendResponse({ success: false, error: e.message });
+                    return { success: true, count: filledCount };
+                } catch {
+                    return WGMessages.failure('OPERATION_FAILED');
                 }
-                break;
             }
 
-            default:
-                break;
         }
+    }
 
-        return true; // keep channel open for async responses
-    });
+    function allowPopupLocally(url, ttlMs) {
+        window.dispatchEvent(new CustomEvent('__wgTempAllowPopup', {
+            detail: JSON.stringify({ url, ttlMs })
+        }));
+    }
+
+    async function applyStoredPopupAllowances() {
+        try {
+            const { popupTempWhitelist } = await WGMessages.api.storage.local.get('popupTempWhitelist');
+            if (!Array.isArray(popupTempWhitelist) || !popupBlockerActive) return;
+            const now = Date.now();
+            for (const entry of popupTempWhitelist.slice(-200)) {
+                const url = WGMessages.webUrl(entry?.url);
+                const ttl = entry?.expiresAt - now;
+                if (url && url.hostname === window.location.hostname &&
+                    Number.isFinite(ttl) && ttl > 0 && ttl <= WGMessages.temporaryPopupMs) {
+                    allowPopupLocally(url.href, Math.max(1000, ttl));
+                }
+            }
+        } catch {
+            // The document or extension may have closed.
+        }
+    }
 
     // boot state from local storage
     try {
         chrome.storage.local.get(
-            ['darkModeEnabled', 'popupBlockerEnabled', 'customUA', 'popupTempWhitelist'],
+            ['darkModeEnabled', 'popupBlockerEnabled', 'customUA'],
             (result) => {
                 if (result.darkModeEnabled) {
                     let el = document.getElementById('wg-dark-mode');
@@ -739,29 +731,9 @@
                     startOverlayObserver(); // isolated-world CSS overlay blocker
                 }
 
-                if (Array.isArray(result.popupTempWhitelist) && result.popupTempWhitelist.length > 0) {
-                    const now = Date.now();
-                    const currentHost = window.location.hostname;
-                    result.popupTempWhitelist.forEach((entry) => {
-                        if (!entry || !entry.expiresAt || entry.expiresAt <= now) return;
-
-                        if (entry.domain && entry.domain !== currentHost) return;
-                        const ttlMs = Math.max(1000, entry.expiresAt - now);
-                        window.dispatchEvent(new CustomEvent('__wgTempAllowPopup', {
-                            detail: {
-                                url: entry.url || window.location.href,
-                                ttlMs
-                            }
-                        }));
-                    });
-                }
-
                 if (result.customUA && result.customUA !== 'default') {
                     try {
-                        Object.defineProperty(navigator, 'userAgent', {
-                            get: () => result.customUA,
-                            configurable: true
-                        });
+                        setContentUA(result.customUA);
                     } catch (_) { }
                 }
             }
@@ -773,6 +745,8 @@
     // interactive toast for blocked popups
 
     function showPopupBlockedToast(url) {
+        if (popupToastPending) return;
+        popupToastPending = true;
         const toast = document.createElement('div');
         toast.id = 'wg-popup-toast-' + Date.now();
         toast.style.cssText = [
@@ -801,6 +775,7 @@
         function dismiss() {
             if (dismissed) return;
             dismissed = true;
+            popupToastPending = false;
             clearTimeout(autoTimer);
             toast.remove();
         }
@@ -817,18 +792,19 @@
             'border-radius:4px', 'padding:6px 12px',
             'cursor:pointer', 'font-size:13px', 'font-weight:bold',
         ].join(';');
-        allowBtn.addEventListener('click', () => {
-            if (url) {
-                const ttlMs = 120000;
-
-                window.dispatchEvent(new CustomEvent('__wgTempAllowPopup', {
-                    detail: { url, ttlMs }
-                }));
-
-                chrome.runtime.sendMessage({ action: 'addTemporaryPopupWhitelist', url, ttlMs }).catch(() => { });
-                chrome.runtime.sendMessage({ action: 'open_allowed_popup', url }).catch(() => { });
-            }
+        allowBtn.disabled = !url;
+        allowBtn.addEventListener('click', async event => {
+            if (dismissed || !event.isTrusted || !url) return;
+            // Use the closed-over destination in a browser dialog. Page DOM
+            // changes cannot change what the user is asked to approve.
+            if (!window.confirm('Allow WebGrenade to open this address?\n' + url)) return;
             dismiss();
+            try {
+                const result = await WGMessages.api.runtime.sendMessage({ action: 'open_allowed_popup', url });
+                if (result?.success) allowPopupLocally(url, WGMessages.temporaryPopupMs);
+            } catch {
+                // The document or extension may have closed.
+            }
         });
 
         btnRow.appendChild(ignoreBtn);
@@ -839,23 +815,16 @@
         (document.body || document.documentElement).appendChild(toast);
     }
 
-    // relay messages from main world inject.js to isolated world
-    window.addEventListener('message', (event) => {
-        if (!event.data || event.data.source !== 'webgrenade') return;
+    // A same-origin page can emit this advisory event. It cannot approve a tab.
+    window.addEventListener('__wgPopupBlocked', event => {
+        if (!popupBlockerActive) return;
+        const notice = WGMessages.pagePopupNotice(event, window);
+        if (!notice) return;
+        showPopupBlockedToast(notice.url);
 
-        // Show toast when a popup is intercepted
-        if (event.data.action === 'popup_blocked') {
-            showPopupBlockedToast(event.data.url || '');
-        }
-
-        // Relay blocked-count increment to background (chrome.storage path)
-        // inject.js (main world) cannot access chrome.storage directly.
-        if (event.data.action === 'increment_blocked_count') {
-            chrome.runtime.sendMessage({
-                action: 'incrementBlockedCount',
-                domain: window.location.hostname
-            }).catch(() => { /* background may be sleeping — silently ignore */ });
-        }
+        const now = Date.now();
+        if (now < nextBlockedCountAt || !window.location.hostname) return;
+        nextBlockedCountAt = now + 1000;
+        WGMessages.api.runtime.sendMessage({ action: 'incrementBlockedCount' }).catch(() => {});
     });
-
 })();

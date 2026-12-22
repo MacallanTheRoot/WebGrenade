@@ -243,13 +243,6 @@
     if (alarm.name === alarmName) wake();
   });
   api.runtime.onStartup.addListener(wake);
-  api.runtime.onMessage.addListener((request, sender, respond) => {
-    if (request?.action !== 'focusTimerCommand' ||
-        sender.url?.split(/[?#]/, 1)[0] !== api.runtime.getURL('popup.html')) return;
-    queue(request.command, request.payload).then(respond, error => {
-      respond({ success: false, error: error.message });
-    });
-    return true;
-  });
+  globalThis.wgFocusCommand = queue;
   wake();
 })();

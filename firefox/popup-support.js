@@ -29,11 +29,12 @@ async function initializeUserAgentSettings() {
     profile.disabled = mask.disabled = true;
     try {
       const ua = UA_PROFILES[key];
-      const result = await chrome.runtime.sendMessage({ action: 'setUserAgent', ua });
+      const wireUA = key === 'default' ? 'default' : ua;
+      const result = await chrome.runtime.sendMessage({ action: 'setUserAgent', ua: wireUA });
       if (!result?.success) throw new Error(result?.error || 'User-Agent update failed');
       await chrome.storage.local.set({ selectedUA: key, customUA: ua, browserMaskEnabled: masking });
       if (isInjectableUrl(state.currentUrl)) {
-        await chrome.tabs.sendMessage(state.currentTab.id, { action: 'setUA', ua }).catch(() => {});
+        await chrome.tabs.sendMessage(state.currentTab.id, { action: 'setUA', ua: wireUA }).catch(() => {});
       }
       profile.value = key;
       mask.checked = masking;

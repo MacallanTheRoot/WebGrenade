@@ -13,12 +13,6 @@
   const gainMap = new WeakMap();
   let masterGainLevel = 1.0;
 
-  function clampLevel(value) {
-    const n = Number(value);
-    if (!Number.isFinite(n)) return 1.0;
-    return Math.max(0, Math.min(5, n));
-  }
-
   function ensureMasterGain(ctx) {
     if (!ctx || gainMap.has(ctx)) return;
 
@@ -34,7 +28,7 @@
   }
 
   function setMasterGain(level) {
-    masterGainLevel = clampLevel(level);
+    masterGainLevel = level;
 
     contextSet.forEach((ctx) => {
       const gain = gainMap.get(ctx);
@@ -98,6 +92,7 @@
   wrapAudioContextConstructor('webkitAudioContext');
 
   window.addEventListener('__wgSetMasterVolume', (event) => {
-    setMasterGain(event && event.detail ? event.detail.level : 1.0);
+    if (event.target !== window || !Number.isFinite(event.detail) || event.detail < 0 || event.detail > 5) return;
+    setMasterGain(event.detail);
   });
 })();

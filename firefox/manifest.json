@@ -40,7 +40,7 @@
     "<all_urls>"
   ],
   "background": {
-    "scripts": ["focus-background.js", "background.js"]
+    "scripts": ["messaging.js", "focus-background.js", "background.js"]
   },
   "content_scripts": [
     {
@@ -48,6 +48,7 @@
         "<all_urls>"
       ],
       "js": [
+        "messaging.js",
         "content.js"
       ],
       "run_at": "document_start",

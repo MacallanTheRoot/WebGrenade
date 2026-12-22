@@ -16,8 +16,8 @@
     const _tempAllowMap = new Map();
     const _attachedShadowRoots = new Set();
 
-    function markTrustedAction() {
-        _lastTrustedMs = Date.now();
+    function markTrustedAction(event) {
+        if (event.isTrusted) _lastTrustedMs = Date.now();
     }
 
     document.addEventListener('pointerdown', markTrustedAction, { capture: true, passive: true });
@@ -44,11 +44,13 @@
     }
 
     function grantTemporaryAllow(rawUrl, ttlMs) {
-        const target = normalizeUrl(rawUrl || location.href);
-        if (!target) return;
-
-        const duration = Number.isFinite(ttlMs) ? Math.max(1000, ttlMs) : TEMP_WHITELIST_DEFAULT_MS;
-        const expiresAt = Date.now() + duration;
+        if (typeof rawUrl !== 'string' || rawUrl.length > 8192 ||
+            !Number.isInteger(ttlMs) || ttlMs < 1000 || ttlMs > TEMP_WHITELIST_DEFAULT_MS) return;
+        const target = normalizeUrl(rawUrl);
+        if (!target || !['http:', 'https:'].includes(target.protocol)) return;
+        pruneExpiredTempAllow();
+        if (_tempAllowMap.size >= 400) return;
+        const expiresAt = Date.now() + ttlMs;
         const urlKey = 'url:' + target.href;
         const hostKey = 'host:' + target.hostname;
 
@@ -72,10 +74,9 @@
 
     // ipc to content.js
     function reportBlocked(url) {
-        const safeUrl = String(url || '');
-        window.postMessage({ source: 'webgrenade', action: 'popup_blocked',        url: safeUrl }, '*');
-        window.postMessage({ source: 'webgrenade', action: 'increment_blocked_count' }, '*');
-        console.log('[WebGrenade] Blocked popup:', safeUrl || '(no url)');
+        const target = typeof url === 'string' && url.length > 0 && url.length <= 8192 ? normalizeUrl(url) : null;
+        const href = target && target.href.length <= 8192 ? target.href : '';
+        window.dispatchEvent(new CustomEvent('__wgPopupBlocked', { detail: href }));
     }
 
     
@@ -265,15 +266,22 @@
         return _formSubmit.apply(this, arguments);
     };
 
-    window.addEventListener('__wgTempAllowPopup', (event) => {
-        const detail = event.detail || {};
-        grantTemporaryAllow(detail.url || location.href, detail.ttlMs);
-    });
+    function receiveTemporaryAllowance(event) {
+        if (event.target !== window || typeof event.detail !== 'string' || event.detail.length > 50_000) return;
+        try {
+            const detail = JSON.parse(event.detail);
+            if (detail && Object.keys(detail).length === 2) grantTemporaryAllow(detail.url, detail.ttlMs);
+        } catch {
+            // This bridge runs in the page world.
+        }
+    }
+    window.addEventListener('__wgTempAllowPopup', receiveTemporaryAllowance);
 
-    
     /* teardown */
     
-    window.addEventListener('__wgDisablePopupBlocker', () => {
+    window.addEventListener('__wgDisablePopupBlocker', event => {
+        if (event.target !== window) return;
+        window.removeEventListener('__wgTempAllowPopup', receiveTemporaryAllowance);
         // Restore window.open
         window.open = window.__wgOriginalOpen || _originalOpen;
 
@@ -295,8 +303,7 @@
 
         window.__wgInjected = false;
         window.__wgOriginalOpen = undefined;
-        console.log('[WebGrenade] Popup blocker disabled.');
-    });
+    }, { once: true });
 
     console.log('[WG] Main world blocker injected');
 })();
