@@ -159,6 +159,37 @@ class ArchiveTests(unittest.TestCase):
             self.assertNotIn('PRIVATE-DRAFT.md', bundle.namelist())
             self.assertNotIn(archive.name, bundle.namelist())
 
+    def test_wg003_review_refreshes_reports_and_final_assistant_text(self):
+        uid, source = self.fixture()
+        archive = self.archive(uid, source, 'WG-003')
+        reports = ('EXTERNAL-SERVICE-INVENTORY.md', 'URL-POLICY.md', 'PRIVACY-DATA-FLOW.md')
+        for name in (*reports, 'local-profile.json'):
+            (archive.parent / name).write_text('Synthetic report')
+        self.archive(uid, source, 'WG-003', review=True)
+        package = archive.parent / 'WG-003-REVIEW.zip'
+        live = package.read_bytes()
+        final_text = 'Synthetic final WG-003 answer'
+        with source.open('ab') as handle:
+            handle.write(records({'type': 'response_item', 'payload': {
+                'role': 'assistant', 'type': 'message', 'phase': 'final_answer',
+                'content': [{'type': 'output_text', 'text': final_text}]
+            }}))
+        (self.work / 'thread-writer-locks').mkdir()
+        with patch.dict(os.environ, {'CODEX_HOME': str(self.work)}):
+            self.archive(uid, source, 'WG-003', closed=True)
+        self.assertNotEqual(live, package.read_bytes())
+        share = archive.with_name(archive.stem + '-share.jsonl')
+        with zipfile.ZipFile(package) as bundle:
+            self.assertIsNone(bundle.testzip())
+            self.assertLessEqual(set(reports), set(bundle.namelist()))
+            self.assertNotIn(archive.name, bundle.namelist())
+            self.assertNotIn('local-profile.json', bundle.namelist())
+            self.assertIn(final_text.encode(), bundle.read(share.name))
+            self.assertEqual(bundle.read(share.name), share.read_bytes())
+            info = json.loads(bundle.read('test-archive-snapshot.json'))
+            self.assertEqual((info['status'], info['final_assistant_records']), ('closed-source-verified', 1))
+        self.assert_checksums(archive.parent)
+
     def test_concurrent_archives(self):
         uid, source = self.fixture()
         uid_other, source_other = self.fixture()
