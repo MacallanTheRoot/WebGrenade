@@ -2,7 +2,7 @@
 """Archive verified Codex JSONL from this checkout or its linked worktrees."""
 
 import argparse
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 import fcntl
 import hashlib
 import io
@@ -181,18 +181,27 @@ def latest_references(root, directory, original, share, session_id):
     atomic_symlink(references / 'current', session_id)
 
 
+@contextmanager
 def writer_guard(session_id):
     # Codex CLI uses flock on this file while a thread writer is active.
-    lock = codex_home() / 'thread-writer-locks' / f'{session_id}.lock'
-    if not lock.is_file():
-        raise ValueError('Codex writer lock is missing; cannot verify shutdown')
-    handle = os.fdopen(os.open(lock, os.O_RDONLY | os.O_NOFOLLOW), 'rb')
+    directory = codex_home() / 'thread-writer-locks'
+    if not directory.is_dir() or directory.is_symlink():
+        raise ValueError('Codex writer lock directory is missing; cannot verify shutdown')
+    lock = directory / f'{session_id}.lock'
     try:
-        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        handle.close()
-        raise ValueError('Codex is still writing this session; run finalization after exit') from None
-    return handle
+        fd = os.open(lock, os.O_RDONLY | os.O_NOFOLLOW)
+    except FileNotFoundError:
+        # Codex can retire the lockfile after the writer has exited.
+        yield
+        if lock.exists() or lock.is_symlink():
+            raise ValueError('Codex reclaimed this session during finalization; retry after exit')
+        return
+    with os.fdopen(fd, 'rb') as handle:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise ValueError('Codex is still writing this session; run finalization after exit') from None
+        yield
 
 
 def review_bundle(directory, share, session_id, snapshot, records, closed, complete_lines):

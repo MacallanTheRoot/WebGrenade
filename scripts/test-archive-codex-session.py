@@ -132,6 +132,8 @@ class ArchiveTests(unittest.TestCase):
             }})
             source.write_bytes(complete)
             self.archive(uid, source, 'WG-001-R1', closed=True)
+            lock.unlink()
+            self.archive(uid, source, 'WG-001-R1', closed=True)
 
         self.assertEqual(archive.read_bytes(), complete)
         self.assert_checksums(archive.parent)
