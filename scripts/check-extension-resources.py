@@ -15,10 +15,12 @@ from urllib.parse import unquote, urlsplit
 
 REPO = Path(__file__).resolve().parent.parent
 CSS_URL = re.compile(r'''url\(\s*["']?([^\s"')]+)''', re.I)
+JS_IMPORT_SCRIPTS = re.compile(r'''\bimportScripts\(\s*((?:['"][^'"\n]+['"]\s*,?\s*)+)\)''')
+JS_LITERAL = re.compile(r'''['"]([^'"\n]+)['"]''')
 JS_PATHS = (
     re.compile(r'''\bruntime\.getURL\(\s*['"]([^'"]+)'''),
     re.compile(r'''\b(?:url|iconUrl)\s*:\s*['"]([^'"]+\.(?:html|png))['"]'''),
-    re.compile(r'''\b(?:importScripts|import)\(\s*['"]([^'"]+)'''),
+    re.compile(r'''\bimport\(\s*['"]([^'"]+)'''),
     re.compile(r'''\b(?:from|import)\s+['"](\.{1,2}/[^'"]+)['"]'''),
     re.compile(r'''\.src\s*=\s*['"]([^'"]+\.js)['"]'''),
     re.compile(r'''\blocation\.(?:assign|replace)\(\s*['"]([^'"]+)'''),
@@ -68,14 +70,16 @@ class Distribution:
     def error(self, source, message):
         self.errors.add(f'{self.browser}/{source}: {message}')
 
-    def resolve(self, source, value, base=Path(), glob=False):
+    def resolve(self, source, value, base=Path(), glob=False, required=False):
         url = urlsplit(value)
         if url.scheme or url.netloc or not url.path:
+            if required:
+                self.error(source, 'must point to a package file')
             return None
         path = unquote(url.path)
         local = Path(path.lstrip('/')) if path.startswith('/') else base / path
         if glob and any(char in path for char in '*?['):
-            matches = [item for item in self.root.glob(str(local)) if item.is_file()]
+            matches = [item.resolve() for item in self.root.glob(str(local)) if item.is_file()]
         else:
             matches = [(self.root / local).resolve()]
         files = [item for item in matches if item.is_relative_to(self.root) and item.is_file()]
@@ -111,16 +115,14 @@ class Distribution:
                 if not background.get('scripts') or 'service_worker' in background or 'offscreen' in data.get('permissions', []):
                     self.error('manifest.json', 'Firefox requires background scripts and no Chromium offscreen permission')
                 for script in background.get('scripts', []):
-                    self.resolve('manifest.json background.scripts', script)
+                    self.resolve('manifest.json background.scripts', script, required=True)
             for key, value in required.items():
-                url = urlsplit(value) if value else None
-                if not url or url.scheme or url.netloc or not url.path:
-                    self.error('manifest.json', f'{key} must point to a package file')
-                else:
-                    self.resolve(f'manifest.json {key}', value)
+                self.resolve(f'manifest.json {key}', value or '', required=True)
             for key, icons in [('icons', data.get('icons', {})), ('action.default_icon', action.get('default_icon', {}))]:
+                for size in {'16', '48', '128'} - icons.keys():
+                    self.error('manifest.json', f'{key}.{size} is required')
                 for size, name in icons.items():
-                    path = self.resolve(f'manifest.json {key}.{size}', name)
+                    path = self.resolve(f'manifest.json {key}.{size}', name, required=True)
                     if path and path.suffix.lower() == '.png':
                         with path.open('rb') as icon:
                             header = icon.read(24)
@@ -131,10 +133,10 @@ class Distribution:
             for entry in data.get('content_scripts', []):
                 for kind in ('js', 'css'):
                     for name in entry.get(kind, []):
-                        self.resolve(f'manifest.json content_scripts.{kind}', name)
+                        self.resolve(f'manifest.json content_scripts.{kind}', name, required=True)
             for entry in data.get('web_accessible_resources', []):
                 for name in entry.get('resources', []):
-                    self.resolve('manifest.json web_accessible_resources', name, glob=True)
+                    self.resolve('manifest.json web_accessible_resources', name, glob=True, required=True)
         except (KeyError, AttributeError, TypeError, ValueError, OSError) as error:
             self.error('manifest.json', f'{type(error).__name__}: {error}')
 
@@ -160,10 +162,15 @@ class Distribution:
                 for match in CSS_URL.finditer(re.sub(r'/\*.*?\*/', '', text, flags=re.S)):
                     self.resolve(f'{name} url()', match[1], name.parent)
             else:
+                for call in JS_IMPORT_SCRIPTS.finditer(text):
+                    line = text.count('\n', 0, call.start()) + 1
+                    for script in JS_LITERAL.findall(call[1]):
+                        self.resolve(f'{name}:{line} importScripts()', script, name.parent, required=True)
                 for index, pattern in enumerate(JS_PATHS):
                     for match in pattern.finditer(text):
                         line = text.count('\n', 0, match.start()) + 1
-                        self.resolve(f'{name}:{line}', match[1], name.parent if index >= 2 else Path())
+                        self.resolve(f'{name}:{line}', match[1], name.parent if index >= 2 else Path(),
+                                     required=(index == 0))
                 for fn, count in Counter(re.findall(r'^(?:async )?function ([\w$]+)\s*\(', text, re.M)).items():
                     if count > 1:
                         self.error(name, f'duplicate top-level function {fn}')
