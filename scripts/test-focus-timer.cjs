@@ -8,7 +8,8 @@ const sources = ['chrome', 'firefox'].map(browser =>
   readFileSync(join(__dirname, '..', browser, 'focus-background.js'), 'utf8'));
 const minute = 60_000;
 const alarmName = 'wg-focus-transition';
-const popupUrl = 'test-extension://webgrenade/popup.html';
+const extensionRoot = 'chrome-extension://fixture/';
+const popupSender = { id: 'fixture', url: extensionRoot + 'popup.html' };
 
 function fixture(initial = {}) {
   const storage = structuredClone(initial);
@@ -20,6 +21,7 @@ function fixture(initial = {}) {
   const warnings = [];
   let now = 1_800_000_000_000;
   let listeners;
+  let context;
   let failUpdate = false;
 
   function boot() {
@@ -66,25 +68,35 @@ function fixture(initial = {}) {
           update(session, changes);
         }
       },
+      contextMenus: { onClicked: event('menu') },
       runtime: {
+        id: 'fixture',
+        onInstalled: event('installed'),
         onMessage: event('message'),
         onStartup: event('startup'),
-        getURL: name => 'test-extension://webgrenade/' + name
+        getURL: name => extensionRoot + name
       }
     };
-    vm.runInNewContext(sources[0], {
+    context = vm.createContext({
       chrome,
       URL,
       Date: class extends Date { static now() { return now; } },
       console: { error: (_message, error) => warnings.push(error), warn: () => {} }
     });
+    context.importScripts = (...names) => {
+      for (const name of names) vm.runInContext(readFileSync(join(__dirname, '..', 'chrome', name), 'utf8'), context);
+    };
+    vm.runInContext(readFileSync(join(__dirname, '..', 'chrome', 'background.js'), 'utf8'), context);
+  }
+
+  function invoke(message, sender, respond) {
+    const copied = vm.runInContext(`JSON.parse(${JSON.stringify(JSON.stringify(message))})`, context);
+    return listeners.message(copied, sender, result => respond(structuredClone(result)));
   }
 
   function command(command = 'getState', payload) {
     return new Promise(resolve => {
-      assert.equal(listeners.message({
-        action: 'focusTimerCommand', command, payload
-      }, { url: popupUrl }, result => resolve(structuredClone(result))), true);
+      assert.equal(invoke({ action: 'focusTimerCommand', command, payload }, popupSender, resolve), true);
     });
   }
 
@@ -98,7 +110,7 @@ function fixture(initial = {}) {
     boot, command, fire, storage, dynamic, session, alarms, notifications, counts, warnings,
     time: () => now,
     failNextUpdate: () => { failUpdate = true; },
-    invoke: (message, sender) => listeners.message(message, sender, () => assert.fail('Unexpected reply'))
+    invoke
   };
 }
 
@@ -146,7 +158,8 @@ test('real persisted state transitions remain idempotent across clock jumps and 
   assert.equal(f.alarms.get(alarmName).scheduledTime, current.deadline);
   assert.equal(f.session.size, 1);
   assert.equal(f.invoke({ action: 'focusTimerCommand', command: 'reset' },
-    { url: 'https://foo.example/' }), undefined);
+    { id: 'fixture', url: 'https://foo.example/', tab: { id: 1 }, frameId: 0 },
+    response => assert.equal(response.code, 'UNAUTHORIZED_SENDER')), false);
 });
 
 test('pausing, resuming and resetting isolate Focus rules and retain preferences', async () => {
