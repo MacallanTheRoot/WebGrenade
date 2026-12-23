@@ -10,16 +10,27 @@ WebGrenade processes data in Chrome or Firefox and saves preferences in the brow
 
 ## 2. Data We Access and How We Use It
 
-| Permission | Tool or Module | Purpose |
-| :--- | :--- | :--- |
-| **activeTab, scripting, host access** | Page tools, Media Center, RSS and provider requests | Inspect or change pages for enabled tools, capture a selected color and make cross-origin requests from extension pages or the background. |
-| **storage** | Settings and module state | Save preferences, notes, histories, subscriptions and provider configuration in the browser profile. |
-| **cookies** | Cookie Manager | View, add, edit or remove cookies for the active site on request. |
-| **history** | History Cleaner | Search local browsing history and delete entries matching the text you enter. |
-| **declarativeNetRequest and declarativeNetRequestWithHostAccess** | User-Agent Switcher, Focus | Apply local rules for request headers and Focus site blocking. |
-| **tabs, webNavigation** | Dashboard, Media Center, Image Search, page tools | Read active-tab metadata, inspect frames and open user-selected destinations. |
-| **contextMenus** | Fake Input Filler, Image Search | Add right-click actions for editable fields and images. |
-| **alarms, notifications** | Focus | Track timer phases and notify you locally. |
+| Required permission | Purpose |
+| :--- | :--- |
+| **activeTab, scripting** | Run page tools after invoking the extension on a supported tab. Firefox Color Studio can capture that tab for local color selection. |
+| **webNavigation** | Find frame IDs in the selected tab so volume controls can try each permitted frame. |
+| **storage** | Save preferences, notes, palettes, subscriptions and other module state in the browser profile. |
+| **declarativeNetRequest** | Block selected sites during Focus and apply User-Agent rules when the necessary site access is granted. |
+| **contextMenus** | Provide selected-image search and editable-field actions. |
+| **alarms** | Reconcile Focus timer phases in the background. |
+
+| Optional permission or access | Purpose |
+| :--- | :--- |
+| **cookies** and site access | View, add, edit or remove cookies for a selected site. |
+| **history** | Search and delete matching browser history locally with History Cleaner. |
+| **notifications** | Show local Focus phase notifications. |
+| **HTTP(S) site access** | Load the selected feed, shortener, lyrics, media provider or thumbnail. Site access can also enable automatic Dark Mode and Popup Blocker for selected sites or all HTTP(S) sites. A global User-Agent override needs access to HTTP and HTTPS websites. |
+
+WebGrenade requests optional site access for the selected scheme and host, for example an HTTP feed on localhost or an HTTPS provider. A site grant can cover multiple paths and ports. The selected feature still validates and uses its specific destination URL. The toolbar grants temporary access for supported tab actions. Browser-managed restricted pages remain unavailable to page tools.
+
+Use **Settings → Permissions** to review permissions, revoke individual grants, or stop automatic page tools. Browser extension settings can also change grants. Some changes to pages that are already open require a reload. Revoking access can pause the affected features. Local preferences and subscriptions remain available. A change cannot recall data already sent to a provider.
+
+Firefox offers optional browser-managed consent for visited URLs, website content, song search terms and the configured API key. Older Firefox versions without built-in consent offer an extension setting for external data sharing. Declining consent leaves local tools available. Chrome uses its optional permission prompts and the disclosures at the external feature controls.
 
 ## 3. Data Storage
 

@@ -262,16 +262,16 @@ test('QR001 local encoder renders bytes with quiet zones and rejects oversized U
   assert.equal(context.WGQR.render('a'.repeat(2953)).width, 400);
 });
 
-test('URL009 reverse image actions use fixed destinations and disclose only the selected web image', () => {
+test('URL009 reverse image actions use fixed destinations and disclose only the selected web image', async () => {
   const { context } = fixture();
   const menus = [];
   const tabs = [];
   let clicked;
-  let installed;
+  const installed = [];
   const api = {
     runtime: {
       getURL: path => 'chrome-extension://fixture/' + path,
-      onInstalled: { addListener: listener => { installed = listener; } },
+      onInstalled: { addListener: listener => installed.push(listener) },
       onMessage: { addListener() {} }
     },
     contextMenus: {
@@ -279,14 +279,15 @@ test('URL009 reverse image actions use fixed destinations and disclose only the 
       create: menu => menus.push(menu),
       onClicked: { addListener: listener => { clicked = listener; } }
     },
+    storage: { local: { get: async () => ({}), set: async () => {} } },
     tabs: { create: details => { tabs.push(details); return Promise.resolve(); } }
   };
   context.chrome = api;
   context.importScripts = (...files) => {
-    if (files.includes('messaging.js')) vm.runInContext(source('chrome', 'messaging.js'), context);
+    for (const file of files.filter(file => file !== 'focus-background.js')) vm.runInContext(source('chrome', file), context);
   };
   vm.runInContext(source('chrome', 'background.js'), context);
-  installed();
+  for (const listener of installed) listener();
   const destinations = {
     google: ['lens.google.com', 'url'], bing: ['www.bing.com', 'imgurl'],
     yandex: ['yandex.com', 'url'], tineye: ['tineye.com', 'url'],
@@ -295,15 +296,15 @@ test('URL009 reverse image actions use fixed destinations and disclose only the 
   const img = 'https://fixture.test/a%2Fb.png?signature=a%2Bb';
   for (const [id, [host, parameter]] of Object.entries(destinations)) {
     assert.match(menus.find(menu => menu.id === id).title, /^Send image URL to /);
-    clicked({ menuItemId: id, srcUrl: img + '#local-fragment', pageUrl: 'https://irrelevant.test/' });
+    await clicked({ menuItemId: id, srcUrl: img + '#local-fragment', pageUrl: 'https://irrelevant.test/' });
     const result = new URL(tabs.at(-1).url);
     assert.equal(result.hostname, host);
     assert.equal(result.searchParams.get(parameter), img);
     assert.doesNotMatch(result.href, /irrelevant/);
   }
   for (const srcUrl of ['blob:https://fixture.test/id', 'https://one:two@fixture.test/a.png', 'data:image/png,a']) {
-    clicked({ menuItemId: 'google', srcUrl });
+    await clicked({ menuItemId: 'google', srcUrl });
   }
-  clicked({ menuItemId: 'toString', srcUrl: img });
+  await clicked({ menuItemId: 'toString', srcUrl: img });
   assert.equal(tabs.length, 6);
 });

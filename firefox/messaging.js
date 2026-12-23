@@ -99,6 +99,7 @@ globalThis.WGMessages = (() => {
     UNSUPPORTED_ACTION: 'Unsupported extension action.',
     UNAUTHORIZED_SENDER: 'Sender is not authorized for this action.',
     INVALID_PAYLOAD: 'Invalid input for this action.',
+    ACCESS_REQUIRED: 'Enable access in Settings or use the feature’s access button.',
     OPERATION_FAILED: 'The extension could not complete the action.',
     BUSY: 'The extension is already processing this action.'
   };

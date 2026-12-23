@@ -11,7 +11,9 @@ const imageSearch = Object.freeze({
   sogou: ['Sogou', 'https://pic.sogou.com/ris', 'query']
 });
 
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+  reconcileAccess();
+  if (WGAccess.firefox) showLegacyConsent(details?.reason).catch(() => {});
   // Remove any stale menus first
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
@@ -37,10 +39,11 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 });
 
-chrome.contextMenus.onClicked.addListener((info, tab) => {
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId === "fake-filler-menu") {
-    if (tab?.id !== undefined) {
-      chrome.tabs.sendMessage(tab.id, { action: "fillFakeData" }, { frameId: info.frameId ?? 0 }).catch(() => {});
+    const frameId = info.frameId ?? 0;
+    if (WGAccess.sitePattern(info.frameUrl || info.pageUrl || tab?.url) && await WGAccess.inject(tab?.id, frameId)) {
+      await chrome.tabs.sendMessage(tab.id, { action: "fillFakeData" }, { frameId }).catch(() => {});
     }
     return;
   }
@@ -48,6 +51,10 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (!Object.hasOwn(imageSearch, info.menuItemId)) return;
   const image = WGUrls.extracted(info.srcUrl);
   if (!image || image.href.length > 2048) return;
+  if (!await WGAccess.contains('imageSearch')) {
+    await chrome.runtime.openOptionsPage().catch(() => {});
+    return;
+  }
   image.hash = '';
   const [, base, parameter] = imageSearch[info.menuItemId];
   const target = new URL(base);
@@ -109,12 +116,17 @@ async function deleteAllCookies({ url }) {
   const cookies = await api.cookies.getAll({ url });
   let count = 0;
   for (const cookie of cookies) {
+    if (!await WGAccess.contains('cookies', url)) return failure('ACCESS_REQUIRED');
     if (await api.cookies.remove({ url, name: cookie.name })) count++;
   }
   return { success: true, count };
 }
 
-async function setUserAgent({ ua }) {
+async function applyUserAgent(ua) {
+  const dnr = api.declarativeNetRequest;
+  const current = (await dnr.getDynamicRules()).find(rule => rule.id === UA_RULE_ID);
+  if ((!current && ua === 'default') || current?.action.requestHeaders?.[0]?.value === ua) return;
+
   const addRules = ua === 'default' ? [] : [{
     id: UA_RULE_ID,
     priority: 2,
@@ -127,16 +139,38 @@ async function setUserAgent({ ua }) {
       resourceTypes: ['main_frame', 'sub_frame', 'xmlhttprequest', 'script', 'image', 'stylesheet', 'font', 'media', 'websocket']
     }
   }];
-  await api.declarativeNetRequest.updateDynamicRules({ removeRuleIds: [UA_RULE_ID], addRules });
+  await dnr.updateDynamicRules({ removeRuleIds: [UA_RULE_ID], addRules });
+}
+
+function reconcileAccess() {
+  WGPageAccess.refresh(applyUserAgent).catch(() => {});
+}
+
+WGAccess.onChange(reconcileAccess);
+api.runtime.onStartup?.addListener(reconcileAccess);
+api.storage.onChanged?.addListener((changes, area) => {
+  if (area === 'local' && ['customUA', 'wgUAEnabled', WGAccess.pagePreference].some(key => Object.hasOwn(changes, key))) {
+    reconcileAccess();
+  }
+});
+reconcileAccess();
+
+async function setUserAgent({ ua }) {
+  if (ua !== 'default' && !await WGAccess.contains('ua')) return failure('ACCESS_REQUIRED');
+  // Update the two controlling preferences together. Reconciliation owns all writes to rule 2001.
+  await api.storage.local.set({ customUA: ua === 'default' ? '' : ua, wgUAEnabled: ua !== 'default' });
+  await WGPageAccess.refresh(applyUserAgent);
   return { success: true };
 }
 
 async function nukeHistory({ query }) {
+  if (!await WGAccess.contains('history')) return failure('ACCESS_REQUIRED');
   const text = query.trim();
   const lowerQuery = text.toLowerCase();
   const results = await api.history.search({ text, maxResults: 10_000, startTime: 0 });
   const matching = results.filter(item => item.url?.toLowerCase().includes(lowerQuery));
   for (let index = 0; index < matching.length; index += 32) {
+    if (!await WGAccess.contains('history')) return failure('ACCESS_REQUIRED');
     await Promise.all(matching.slice(index, index + 32).map(item => api.history.deleteUrl({ url: item.url })));
   }
   return { success: true, count: matching.length };
@@ -188,6 +222,7 @@ async function captureTab({ tabId }) {
   try {
     const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
     if (tab?.id !== tabId || !webUrl(tab.url)) return failure('UNAUTHORIZED_SENDER');
+    if (!await WGAccess.inject(tabId)) return failure('OPERATION_FAILED');
     const dataUrl = api.tabs.captureTab
       ? await api.tabs.captureTab(tabId, { format: 'png' })
       : await api.tabs.captureVisibleTab(tab.windowId, { format: 'png' });
@@ -222,7 +257,7 @@ async function searchGenius({ query }, signal) {
   url.searchParams.set('per_page', '5');
   url.searchParams.set('q', cleanedQuery);
   const json = await WGExternal.request(url.href, WGUrls.genius, {
-    signal, timeout: 8000, maxBytes: 512 * 1024, format: 'json',
+    signal, access: ['lyrics'], timeout: 8000, maxBytes: 512 * 1024, format: 'json',
     headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
   });
   const sections = json?.response?.sections;
@@ -253,13 +288,13 @@ const handlers = {
   searchGenius,
   cancelExternalRequest,
   fetchRSS: async ({ url }, signal) => ({
-    rawText: await WGExternal.request(url, WGUrls.feed, { ...rssOptions, signal })
+    rawText: await WGExternal.request(url, WGUrls.feed, { ...rssOptions, signal, access: ['rss', url] })
   }),
   fetchHTML: async ({ url }, signal) => ({
-    htmlText: await WGExternal.request(url, WGUrls.feed, { ...rssOptions, signal })
+    htmlText: await WGExternal.request(url, WGUrls.feed, { ...rssOptions, signal, access: ['rss', url] })
   }),
   fetchGeniusLyricsPage: async ({ url }, signal) => ({
-    html: await WGExternal.request(url, WGUrls.genius, { ...geniusPageOptions, signal })
+    html: await WGExternal.request(url, WGUrls.genius, { ...geniusPageOptions, signal, access: ['lyrics'] })
   }),
   focusTimerCommand: ({ command, payload }) => globalThis.wgFocusCommand(command, payload)
 };
@@ -271,7 +306,10 @@ api.runtime.onMessage.addListener((request, sender, respond) => {
     return false;
   }
   Promise.resolve()
-    .then(() => {
+    .then(async () => {
+      const cookieUrl = request.action === 'setCookie' ? request.cookie.url : request.url;
+      if (['getCookies', 'setCookie', 'deleteCookie', 'deleteAllCookies'].includes(request.action) &&
+          !await WGAccess.contains('cookies', cookieUrl)) return failure('ACCESS_REQUIRED');
       if (['fetchRSS', 'fetchHTML', 'searchGenius', 'fetchGeniusLyricsPage'].includes(request.action)) {
         return withProviderRequest(request, result.context);
       }
@@ -282,3 +320,11 @@ api.runtime.onMessage.addListener((request, sender, respond) => {
       : failure('OPERATION_FAILED')));
   return true;
 });
+
+async function showLegacyConsent(reason) {
+  if (!['install', 'update'].includes(reason) || await WGAccess.dataMode() !== 'legacy') return;
+  const saved = await api.storage.local.get(WGAccess.legacyPreference);
+  if (typeof saved[WGAccess.legacyPreference] !== 'boolean') {
+    await api.runtime.openOptionsPage();
+  }
+}

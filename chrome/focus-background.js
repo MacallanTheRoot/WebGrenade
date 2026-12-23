@@ -128,6 +128,7 @@
   }
 
   async function notifyTransition(phase) {
+    if (!await WGAccess.contains('notifications') || !api.notifications) return;
     const isBreak = phase === 'break';
     try {
       await api.notifications.create('wg-focus-phase', {
@@ -211,7 +212,7 @@
 
     // The advanced deadline is persisted first. Duplicate wakeups won't replay it.
     if (transitioned && running) await notifyTransition(state.phase);
-    if (command === 'reset') {
+    if (command === 'reset' && api.notifications && await WGAccess.contains('notifications')) {
       try {
         await api.notifications.clear('wg-focus-phase');
       } catch (error) {

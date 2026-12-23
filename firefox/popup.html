@@ -360,7 +360,9 @@
           <h2>🍪 Cookie Manager</h2>
           <p class="module-subtitle">View and edit cookies for <span id="cookie-domain-display">current site</span></p>
         </div>
-        <div class="cookie-controls">
+        <p id="cookie-access-status" role="status"></p>
+        <button type="button" id="cookie-access-btn" class="btn btn-primary btn-sm" hidden>Allow cookies for this site</button>
+        <div class="cookie-controls" id="cookie-controls" hidden>
           <input type="text" id="cookie-search" class="input-field" placeholder="Search by name or domain...">
           <div class="button-group">
             <button id="export-cookies-btn" class="btn btn-secondary" title="Export to JSON">📥 Export</button>
@@ -642,11 +644,36 @@
           <p class="module-subtitle">Configure API, UA, and extension preferences</p>
         </div>
 
+        <section class="settings-section permission-settings" id="permission-settings" aria-labelledby="permission-heading">
+          <h3 class="section-title" id="permission-heading">Permissions</h3>
+          <div class="util-card" id="permission-legacy" hidden>
+            <h4>External data sharing</h4>
+            <p>Optional services can receive visited page or feed URLs, an image URL or video ID, song search terms, and the key you enter for your RapidAPI provider. Disabling sharing keeps the local tools available and pauses external lookups.</p>
+            <p id="permission-legacy-status"></p>
+            <button type="button" id="permission-legacy-allow" class="btn btn-secondary btn-sm">Allow external data sharing</button>
+            <button type="button" id="permission-legacy-deny" class="btn btn-secondary btn-sm">Keep external data sharing off</button>
+          </div>
+          <ul id="permission-capabilities"></ul>
+          <p id="permission-image-help" hidden>To use reverse image search, enable page content and visited URLs above, then choose a provider from the image’s context menu.</p>
+          <p>Automatic Dark Mode and Popup Blocker need site access across visits. The toolbar action can run supported tools on the current tab. Existing pages may need a reload after a change.</p>
+          <div class="button-group">
+            <button type="button" id="permission-current-site" class="btn btn-secondary btn-sm">Enable automatic tools on the current site</button>
+            <button type="button" id="permission-all-pages" class="btn btn-secondary btn-sm">Enable automatic tools on all HTTP(S) sites</button>
+            <button type="button" id="permission-stop-pages" class="btn btn-secondary btn-sm">Stop automatic page tools</button>
+          </div>
+          <p id="permission-ua-state"></p>
+          <h4>Granted site access</h4>
+          <p>Revoking a site can pause feeds, providers, or cookies for that site. Broad access also covers individual sites. Saved settings stay in this browser.</p>
+          <ul id="permission-origins"></ul>
+          <p>Required access supports the toolbar action, page tools and frame targeting, local storage, context menus, and the Focus alarm and site blocking.</p>
+          <p id="permission-status" role="status" tabindex="-1"></p>
+        </section>
+
         <!-- User-Agent Switcher (NEW) -->
         <div class="settings-section">
           <h3 class="section-title">🎭 Browser Mask &amp; UA Switcher</h3>
           <div class="form-group">
-            <label>User-Agent Profile</label>
+            <label for="ua-switcher">User-Agent Profile</label>
             <select id="ua-switcher" class="control-select">
               <option value="default">Default (Browser Native)</option>
               <option value="chrome-win">Chrome 121 (Windows)</option>
@@ -667,6 +694,7 @@
             </div>
             <p>Automatically swap your Chrome UA to Firefox and vice-versa</p>
           </div>
+          <button id="apply-user-agent-btn" type="button" class="btn btn-secondary btn-sm">Apply User-Agent profile</button>
         </div>
 
         <!-- RapidAPI Configuration -->
@@ -763,12 +791,14 @@
   </div>
 
   <script src="url-policy.js"></script>
+  <script src="permissions.js"></script>
   <script src="external-services.js"></script>
   <script src="feed-content.js"></script>
   <script src="vendor/qrcode-generator.js"></script>
   <script src="local-qr.js"></script>
   <script src="utils.js"></script>
   <script src="popup-support.js"></script>
+  <script src="permission-settings.js"></script>
   <script src="popup.js"></script>
 </body>
 

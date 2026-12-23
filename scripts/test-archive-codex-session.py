@@ -190,6 +190,25 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual((info['status'], info['final_assistant_records']), ('closed-source-verified', 1))
         self.assert_checksums(archive.parent)
 
+    def test_wg004_review_includes_permission_evidence_and_excludes_private_material(self):
+        uid, source = self.fixture()
+        original = self.archive(uid, source, 'WG-004')
+        reports = {
+            'PERMISSION-INVENTORY.md', 'HOST-ACCESS-DECISIONS.md', 'PERMISSION-LIFECYCLE.md',
+            'PERMISSION-UX.md', 'PRIVACY-REVIEW.md', 'MANIFEST-COMPARISON.md', 'CHANGES.patch',
+        }
+        private = {'private-transcript.jsonl', 'browser-profile.json', 'finalize-WG-004.sh'}
+        for name in reports | private:
+            (original.parent / name).write_text('Synthetic evidence')
+        self.archive(uid, source, 'WG-004', review=True)
+        with zipfile.ZipFile(original.parent / 'WG-004-REVIEW.zip') as bundle:
+            self.assertIsNone(bundle.testzip())
+            self.assertLessEqual(reports, set(bundle.namelist()))
+            self.assertTrue(private.isdisjoint(bundle.namelist()))
+            self.assertNotIn(original.name, bundle.namelist())
+            entries = {row.split('  ', 1)[1] for row in bundle.read('SHA256SUMS').decode().splitlines()}
+            self.assertEqual(entries, set(bundle.namelist()) - {'SHA256SUMS'})
+
     def test_concurrent_archives(self):
         uid, source = self.fixture()
         uid_other, source_other = self.fixture()

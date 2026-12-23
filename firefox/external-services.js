@@ -1,6 +1,7 @@
 // Fetch options and limits are set by feature callers in extension pages only.
 globalThis.WGExternal = (() => {
   const messages = Object.freeze({
+    ACCESS_REQUIRED: 'Access is off or was denied. Try the action again or review Settings → Permissions.',
     INVALID_DESTINATION: 'Enter a supported URL.',
     INVALID_RESPONSE: 'The service returned an unsupported response.',
     RESPONSE_TOO_LARGE: 'The service response is too large.',
@@ -52,7 +53,7 @@ globalThis.WGExternal = (() => {
     return bytes;
   }
 
-  async function request(value, policy, { maxBytes, timeout, format = 'text', headers, method = 'GET', body, signal }) {
+  async function request(value, policy, { maxBytes, timeout, format = 'text', headers, method = 'GET', body, signal, access }) {
     const url = policy(value);
     if (!url) throw new ServiceError('INVALID_DESTINATION');
     const controller = new AbortController();
@@ -65,7 +66,16 @@ globalThis.WGExternal = (() => {
     signal?.addEventListener('abort', abort, { once: true });
     if (signal?.aborted) abort();
 
+    const stopWatching = access ? WGAccess.onChange(async () => {
+      if (!await WGAccess.contains(...access)) abort();
+    }) : undefined;
+    const legacyChanged = (changes, area) => {
+      if (area === 'local' && changes[WGAccess.legacyPreference]?.newValue === false) abort();
+    };
+    if (access && WGAccess.firefox) WGAccess.api.storage.onChanged?.addListener(legacyChanged);
+
     try {
+      if (access && !await WGAccess.contains(...access)) throw new ServiceError('ACCESS_REQUIRED');
       if (controller.signal.aborted) throw new ServiceError('CANCELLED');
       const response = await fetch(url.href, {
         method, body, headers, signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer',
@@ -97,6 +107,8 @@ globalThis.WGExternal = (() => {
       throw new ServiceError('NETWORK_ERROR');
     } finally {
       clearTimeout(timer);
+      stopWatching?.();
+      if (access && WGAccess.firefox) WGAccess.api.storage.onChanged?.removeListener(legacyChanged);
       signal?.removeEventListener('abort', abort);
       abort();
     }
@@ -119,7 +131,7 @@ globalThis.WGExternal = (() => {
     };
   }
 
-  async function shorten(provider, source, signal) {
+  async function shorten(provider, source, signal, access) {
     const url = WGUrls.shortSource(source);
     if (!url || !Object.hasOwn(WGUrls.shortenerOrigins, provider)) throw new ServiceError('INVALID_DESTINATION');
     const origin = WGUrls.shortenerOrigins[provider];
@@ -128,7 +140,7 @@ globalThis.WGExternal = (() => {
     if (isgd) target.searchParams.set('format', 'json');
     target.searchParams.set('url', url.href);
     const response = await request(target.href, value => WGUrls.exact(value, origin, 8192), {
-      signal, timeout: 8000, maxBytes: 8192, format: isgd ? 'json' : 'text'
+      signal, access, timeout: 8000, maxBytes: 8192, format: isgd ? 'json' : 'text'
     });
     const value = isgd ? response?.shorturl : response.trim();
     const result = WGUrls.shortened(value, provider);
@@ -136,7 +148,7 @@ globalThis.WGExternal = (() => {
     return result.href;
   }
 
-  async function media(config, videoId, signal) {
+  async function media(config, videoId, signal, access) {
     const provider = WGUrls.rapidConfig(config);
     if (!provider || typeof videoId !== 'string' || !/^[a-z\d_-]{11}$/i.test(videoId)) {
       throw new ServiceError('INVALID_DESTINATION');
@@ -152,7 +164,7 @@ globalThis.WGExternal = (() => {
       body = JSON.stringify(Object.fromEntries(params));
     }
     const response = await request(target.href, value => WGUrls.exact(value, provider.origin, 2048), {
-      signal, timeout: 20_000, maxBytes: 1024 * 1024, format: 'json', method: provider.method, headers, body
+      signal, access, timeout: 20_000, maxBytes: 1024 * 1024, format: 'json', method: provider.method, headers, body
     });
     if (!response || typeof response !== 'object' || Array.isArray(response)) throw new ServiceError('INVALID_RESPONSE');
     const formats = list => Array.isArray(list) ? list.slice(0, 250).flatMap(entry => {

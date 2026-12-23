@@ -12,7 +12,8 @@ const UA_PROFILES = {
 async function initializeUserAgentSettings() {
   const profile = document.getElementById('ua-switcher');
   const mask = document.getElementById('toggle-browser-mask');
-  profile.disabled = mask.disabled = true;
+  const apply = document.getElementById('apply-user-agent-btn');
+  profile.disabled = mask.disabled = apply.disabled = true;
   try {
     const { selectedUA = 'default', browserMaskEnabled = false } = await chrome.storage.local.get([
       'selectedUA', 'browserMaskEnabled'
@@ -22,19 +23,22 @@ async function initializeUserAgentSettings() {
   } catch (error) {
     console.error('Could not load User-Agent settings:', error);
   } finally {
-    profile.disabled = mask.disabled = false;
+    profile.disabled = mask.disabled = apply.disabled = false;
   }
 
   async function applyProfile(key, masking) {
-    profile.disabled = mask.disabled = true;
+    profile.disabled = mask.disabled = apply.disabled = true;
     try {
       const ua = UA_PROFILES[key];
       const wireUA = key === 'default' ? 'default' : ua;
+      if (key !== 'default' && !await requestFeatureAccess('ua')) {
+        throw new Error('Allow HTTP and HTTPS site access to activate this profile.');
+      }
       const result = await chrome.runtime.sendMessage({ action: 'setUserAgent', ua: wireUA });
       if (!result?.success) throw new Error(result?.error || 'User-Agent update failed');
-      await chrome.storage.local.set({ selectedUA: key, customUA: ua, browserMaskEnabled: masking });
+      await chrome.storage.local.set({ selectedUA: key, browserMaskEnabled: masking });
       if (isInjectableUrl(state.currentUrl)) {
-        await chrome.tabs.sendMessage(state.currentTab.id, { action: 'setUA', ua: wireUA }).catch(() => {});
+        await sendToPage(state.currentTab.id, { action: 'setUA', ua: wireUA }).catch(() => {});
       }
       profile.value = key;
       mask.checked = masking;
@@ -47,15 +51,16 @@ async function initializeUserAgentSettings() {
       mask.checked = browserMaskEnabled;
       showToast(`Could not update User-Agent: ${error.message}`, 'error');
     } finally {
-      profile.disabled = mask.disabled = false;
+      profile.disabled = mask.disabled = apply.disabled = false;
     }
   }
 
-  profile.addEventListener('change', () => applyProfile(profile.value, false));
+  profile.addEventListener('change', () => { mask.checked = false; });
   mask.addEventListener('change', () => {
     const alternate = navigator.userAgent.includes('Firefox/') ? 'chrome-win' : 'firefox-mac';
-    applyProfile(mask.checked ? alternate : 'default', mask.checked);
+    profile.value = mask.checked ? alternate : 'default';
   });
+  apply.addEventListener('click', () => applyProfile(profile.value, mask.checked));
 }
 
 async function initializeNotes() {

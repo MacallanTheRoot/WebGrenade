@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Web Grenade",
   "version": "4.2.0",
-  "description": "The ultimate webmaster utility suite. Dark mode, volume booster, popup blocker, media grabber, video sniffer, and 15+ pro modules.",
+  "description": "Browser tools for page display, cookies, Focus, links, local QR codes, feeds, and optional media and image services.",
   "author": "MacallanTheRoot",
   "action": {
     "default_popup": "popup.html",
@@ -27,35 +27,22 @@
     "scripting",
     "storage",
     "alarms",
-    "notifications",
     "contextMenus",
-    "cookies",
     "webNavigation",
-    "history",
-    "declarativeNetRequest",
-    "declarativeNetRequestWithHostAccess",
-    "tabs"
+    "declarativeNetRequest"
   ],
-  "host_permissions": [
-    "<all_urls>"
+  "optional_permissions": [
+    "cookies",
+    "history",
+    "notifications"
+  ],
+  "optional_host_permissions": [
+    "http://*/*",
+    "https://*/*"
   ],
   "background": {
     "service_worker": "background.js"
   },
-  "content_scripts": [
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
-        "url-policy.js",
-        "messaging.js",
-        "content.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": true
-    }
-  ],
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
@@ -66,7 +53,8 @@
         "volume-inject.js"
       ],
       "matches": [
-        "<all_urls>"
+        "http://*/*",
+        "https://*/*"
       ]
     }
   ]

@@ -15,7 +15,7 @@
 
 ---
 
-Welcome to the official repository of **WebGrenade**, a comprehensive browser utility suite designed for web developers, QA testers, and power users. WebGrenade keeps everything local and bundles the most-used browser tools into one dashboard so you do not need separate single-purpose extensions.
+Welcome to the official repository of **WebGrenade**, a comprehensive browser utility suite designed for web developers, QA testers, and power users. WebGrenade combines local browser tools and optional external services in one dashboard.
 
 ## 🛠️ What v4.2.0 Includes
 
@@ -80,7 +80,7 @@ The Firefox version of WebGrenade is optimized for the Gecko engine. Due to Fire
 
 ## 🌐 Chrome / Chromium Version (Manifest V3)
 
-The Chrome version is built strictly adhering to the Manifest V3 specification and Google's Single Purpose Policy. It focuses purely on being a "Unified Utility Suite for Power Users."
+The Chrome version uses Manifest V3 and an extension service worker.
 
 **Installation:**
 - [Install from Chrome Web Store](https://chromewebstore.google.com/detail/web-grenade/epdkpdpihijpabbjhmfnegfjgaelooeb) (Official Link)
@@ -92,6 +92,7 @@ The Chrome version is built strictly adhering to the Manifest V3 specification a
 
 WebGrenade generates QR codes locally and keeps settings, notes and module state in your browser profile.
 
+- **Permissions:** Use **Settings → Permissions** to review or revoke access. Cookie Manager requests cookies and the current site, History Cleaner requests history, and Focus notifications can be enabled separately. Page actions can use temporary toolbar access. Automatic Dark Mode and Popup Blocker can run on selected sites. A custom User-Agent profile requires access to HTTP and HTTPS websites.
 - **Browser data:** History Cleaner searches and deletes matching entries locally. WebGrenade sends no developer telemetry.
 - **External services:** Shortening, feed loading, lyrics, reverse image search and configured media providers share the information required for the selected action. See the [Privacy Policy](PRIVACY.md) for recipients and fields.
 - **Open Source:** Our code is transparent and available for review.
@@ -186,7 +187,7 @@ WebGrenade'in Firefox sürümü Gecko motoru için optimize edilmiştir. Firefox
 
 ## 🌐 Chrome / Chromium Sürümü (Manifest V3)
 
-Chrome sürümü, Manifest V3 spesifikasyonlarına ve Google'ın "Tek Amaç" (Single Purpose) politikasına sıkı sıkıya bağlı kalınarak oluşturulmuştur. Tamamen "İleri Düzey Kullanıcılar İçin Birleşik Araç Seti" olmaya odaklanır.
+Chrome sürümü, Manifest V3 ve bir eklenti service worker’ı kullanır.
 
 **Kurulum:**
 - [Chrome Web Mağazasından Kur](https://chromewebstore.google.com/detail/web-grenade/epdkpdpihijpabbjhmfnegfjgaelooeb) (Resmi Bağlantı)
@@ -198,6 +199,7 @@ Chrome sürümü, Manifest V3 spesifikasyonlarına ve Google'ın "Tek Amaç" (Si
 
 WebGrenade QR kodlarını yerelde üretir. Ayarlar, notlar ve modül durumu tarayıcı profilinde saklanır.
 
+- **İzinler:** Erişimi **Settings → Permissions** bölümünden inceleyebilir ve geri alabilirsiniz. Çerez Yöneticisi, çerez ve geçerli site erişimini ister. Geçmiş Temizleyici ve Odak bildirimleri ayrı izinlerle açılır. Araç çubuğu geçici sekme erişimi sağlar. Otomatik karanlık mod ve açılır pencere engelleme seçili sitelerde çalışabilir. Özel User-Agent profili HTTP ve HTTPS sitelerine erişim gerektirir.
 - **Tarayıcı verileri:** Geçmiş Temizleyici eşleşen kayıtları yerelde arar ve siler. WebGrenade geliştiriciye telemetri göndermez.
 - **Harici hizmetler:** Bağlantı kısaltma, besleme yükleme, şarkı sözü, tersine görsel arama ve medya sağlayıcıları, seçilen işlem için gereken bilgileri paylaşır. Alıcılar ve gönderilen alanlar [Gizlilik Politikamızda](PRIVACY.md) açıklanır.
 - **Açık Kaynak:** Kodumuz şeffaftır ve herkesin incelemesine açıktır.

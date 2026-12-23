@@ -95,6 +95,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeUtilitiesButtons();
     initializeFocusTimer();
     initializeSettings();
+    await initializePermissionSettings();
     initializeUserAgentSettings();
     initializeNotes();
     initializeProFeatures();  // v3.0 Pro Features
@@ -222,7 +223,8 @@ function showModule(name) {
       loadSavedFeeds();
     },
     lyrics: detectMediaMetadataForLyrics,
-    utils: updateBlockedCountBadge
+    utils: updateBlockedCountBadge,
+    settings: () => permissionSettingsRefresh?.()
   };
   
   if (routes[name]) routes[name]();
@@ -239,6 +241,12 @@ async function getInitialModule() {
   if (!saved || typeof saved !== 'string') return fallback;
   const exists = Array.from(document.querySelectorAll('.module-content')).some(panel => panel.dataset.module === saved);
   return exists ? saved : fallback;
+}
+
+async function sendToPage(tabId, message, frameId = 0) {
+  // The browser checks the current host or activeTab grant even if a frame has an old listener.
+  if (!await WGAccess.inject(tabId, frameId)) throw new Error('Open a supported webpage and use the toolbar action.');
+  return chrome.tabs.sendMessage(tabId, message, { frameId });
 }
 
 // ============================================================================
@@ -324,7 +332,7 @@ const boosterToggle = document.getElementById('toggle-volume-booster');
 async function sniffPageVideos() {
   const section = document.getElementById('native-video-section');
   const listEl = document.getElementById('native-video-list');
-  if (!section || !listEl) return;
+  if (!section || !listEl || !isInjectableUrl(state.currentUrl)) return;
 
   // Hide section until we know there are results
   section.style.display = 'none';
@@ -332,7 +340,7 @@ async function sniffPageVideos() {
 
   let response;
   try {
-    response = await chrome.tabs.sendMessage(state.currentTab.id, { action: 'sniffVideos' });
+    response = await sendToPage(state.currentTab?.id, { action: 'sniffVideos' });
   } catch {
     return; // content script not reachable (e.g., chrome:// page)
   }
@@ -430,11 +438,15 @@ function updateMediaPanel() {
 async function fetchVideoInfo() {
   const videoId = WGUrls.youtubeVideo(state.currentUrl);
   if (!videoId || !state.apiConfig) return;
+  const config = state.apiConfig;
   const signal = mediaRequest.start();
+  const granted = requestFeatureAccess('media', config);
   updateMediaPanel();
   showStatus('media-status', '🔄 Loading video info...', 'info');
   try {
-    const data = await WGExternal.media(state.apiConfig, videoId, signal);
+    if (!await granted) throw new WGExternal.ServiceError('ACCESS_REQUIRED');
+    if (signal.aborted) return;
+    const data = await WGExternal.media(config, videoId, signal, ['media', config]);
     if (signal.aborted) return;
     state.videoData = data;
     displayVideoInfo(data);
@@ -466,8 +478,10 @@ async function loadMediaThumbnail() {
   clearThumbnail();
   const signal = thumbnailRequest.start();
   try {
+    if (!await requestFeatureAccess('thumbnail', target.href)) throw new WGExternal.ServiceError('ACCESS_REQUIRED');
+    if (signal.aborted) return;
     const blob = await WGExternal.request(target.href, WGUrls.thumbnail, {
-      signal, timeout: 8000, maxBytes: 1024 * 1024, format: 'image'
+      access: ['thumbnail', target.href], signal, timeout: 8000, maxBytes: 1024 * 1024, format: 'image'
     });
     if (signal.aborted) return;
     thumbnailObjectUrl = URL.createObjectURL(blob);
@@ -626,7 +640,9 @@ async function shortenUrl() {
 
   const signal = shortenRequest.start();
   try {
-    const shortUrl = await WGExternal.shorten(provider, url.href, signal);
+    if (!await requestFeatureAccess('shorten', provider)) throw new WGExternal.ServiceError('ACCESS_REQUIRED');
+    if (signal.aborted) return;
+    const shortUrl = await WGExternal.shorten(provider, url.href, signal, ['shorten', provider]);
     if (signal.aborted) return;
     document.getElementById('shortened-url').value = shortUrl;
     document.getElementById('shortened-section').style.display = 'block';
@@ -1005,8 +1021,17 @@ function updateStrengthMeter(score, label) {
 
 let currentCookies = [];
 let editingCookie = null;
+let cookieRead = 0;
 
 function initializeCookieManager() {
+  const accessButton = document.getElementById('cookie-access-btn');
+  accessButton.addEventListener('click', async () => {
+    if (!await requestFeatureAccess('cookies', state.currentUrl)) {
+      document.getElementById('cookie-access-status').textContent = 'Cookie access was declined or is unavailable on this site.';
+      return;
+    }
+    await loadCookies();
+  });
   const searchInput = document.getElementById('cookie-search');
   const addBtn = document.getElementById('add-cookie-btn');
   const deleteAllBtn = document.getElementById('delete-all-cookies-btn');
@@ -1060,24 +1085,41 @@ function initializeCookieManager() {
 }
 
 async function loadCookies() {
-  const domain = new URL(state.currentUrl).hostname;
-  const domainDisplay = document.getElementById('cookie-domain-display');
-  if (domainDisplay) {
-    domainDisplay.textContent = domain;
+  const read = ++cookieRead;
+  const site = WGUrls.feed(state.currentUrl);
+  const status = document.getElementById('cookie-access-status');
+  const access = document.getElementById('cookie-access-btn');
+  const controls = document.getElementById('cookie-controls');
+  document.getElementById('cookie-domain-display').textContent = site?.hostname ?? 'current site';
+  const granted = Boolean(site && await WGAccess.contains('cookies', site.href));
+  if (read !== cookieRead) return;
+  controls.hidden = !granted;
+  access.hidden = !site || granted;
+  if (!granted) {
+    currentCookies = [];
+    document.getElementById('edit-cookie-value').value = '';
+    document.getElementById('import-json-textarea').value = '';
+    document.getElementById('cookie-list').replaceChildren();
+    cancelEdit();
+    closeImportModal();
+    status.textContent = site ? 'Allow access to view or edit cookies for this site.' : 'Open an HTTP or HTTPS page to manage cookies.';
+    return;
   }
-
+  status.textContent = '';
   try {
-    const response = await chrome.runtime.sendMessage({
-      action: 'getCookies',
-      url: state.currentUrl
-    });
-
-    if (!Array.isArray(response?.cookies)) throw new Error('Cookie load failed');
+    const response = await chrome.runtime.sendMessage({ action: 'getCookies', url: site.href });
+    if (read !== cookieRead) return;
+    if (!Array.isArray(response?.cookies)) {
+      if (!await WGAccess.contains('cookies', site.href)) {
+        if (read === cookieRead) await loadCookies();
+        return;
+      }
+      throw new Error('Cookie load failed');
+    }
     currentCookies = response.cookies;
     displayCookies(currentCookies);
-
   } catch {
-    showToast('❌ Failed to load cookies', 'error');
+    if (read === cookieRead) status.textContent = 'Could not load cookies for this page.';
   }
 }
 
@@ -1451,7 +1493,7 @@ async function deleteAllCookies() {
 function initializeRSSReader() {
   const feedSelect = document.getElementById('saved-feeds');
   document.getElementById('add-feed-btn')?.addEventListener('click', addRSSFeed);
-  document.getElementById('refresh-feed-btn')?.addEventListener('click', refreshCurrentFeed);
+  document.getElementById('refresh-feed-btn')?.addEventListener('click', () => refreshCurrentFeed(true));
   document.getElementById('delete-feed-btn')?.addEventListener('click', deleteCurrentFeed);
   document.getElementById('rss-feed-url')?.addEventListener('input', () => {
     pendingDiscoveredFeed = undefined;
@@ -1459,7 +1501,7 @@ function initializeRSSReader() {
     cancelBackgroundRequest('rss');
     showRSSMessage('Select a saved feed or add a feed URL.');
   });
-  feedSelect?.addEventListener('change', refreshCurrentFeed);
+  feedSelect?.addEventListener('change', () => refreshCurrentFeed(false));
 }
 
 async function storedFeeds() {
@@ -1510,7 +1552,15 @@ async function addRSSFeed() {
     return;
   }
 
+  const saved = document.getElementById('saved-feeds');
+  if (Array.from(saved.options).some(option => option.value === target.href)) {
+    saved.value = target.href;
+    showRSSMessage('Feed already saved. Use Refresh to load it.');
+    return;
+  }
+
   const signal = rssRequest.start();
+  const granted = requestFeatureAccess('rss', target.href);
   showRSSMessage('Looking for a feed...');
   try {
     const existing = await storedFeeds();
@@ -1521,6 +1571,8 @@ async function addRSSFeed() {
       return;
     }
 
+    if (!await granted) throw new WGExternal.ServiceError('ACCESS_REQUIRED');
+    if (signal.aborted) return;
     const direct = pendingDiscoveredFeed === target.href;
     pendingDiscoveredFeed = undefined;
     let text = await readFeedResponse(direct ? 'fetchRSS' : 'fetchHTML', target, signal);
@@ -1560,10 +1612,10 @@ async function addRSSFeed() {
   }
 }
 
-function refreshCurrentFeed() {
+function refreshCurrentFeed(requestAccess) {
   const url = WGUrls.feed(document.getElementById('saved-feeds').value);
   if (url) {
-    fetchRSSFeed(url);
+    fetchRSSFeed(url, requestAccess);
   } else {
     rssRequest.cancel();
     cancelBackgroundRequest('rss');
@@ -1581,10 +1633,19 @@ async function deleteCurrentFeed() {
   showRSSMessage('Feed deleted. Select a saved feed to view items.');
 }
 
-async function fetchRSSFeed(url) {
+async function fetchRSSFeed(url, requestAccess) {
   const signal = rssRequest.start();
   showRSSMessage('Loading feed...');
   try {
+    const granted = requestAccess
+      ? await requestFeatureAccess('rss', url.href)
+      : await WGAccess.contains('rss', url.href);
+    if (signal.aborted) return;
+    if (!granted) {
+      showRSSMessage(requestAccess ? WGExternal.message({ code: 'ACCESS_REQUIRED' }) :
+        'Select Refresh to allow this feed’s site.');
+      return;
+    }
     const text = await readFeedResponse('fetchRSS', url, signal);
     if (signal.aborted) return;
     const items = WGFeed.read(text, url.href);
@@ -1651,7 +1712,7 @@ function displayRSSItems(items) {
 async function detectMediaMetadataForLyrics() {
   if (!isInjectableUrl(state.currentUrl)) return;
   try {
-    const response = await chrome.tabs.sendMessage(state.currentTab.id, { action: 'getMediaMeta' });
+    const response = await sendToPage(state.currentTab?.id, { action: 'getMediaMeta' });
     if (!response || state.activeModule !== 'lyrics') return;
 
     const artistInput = document.getElementById('lyrics-artist-input');
@@ -1702,6 +1763,8 @@ function initializeGeniusLyrics() {
   });
 }
 
+let latestLyrics;
+
 async function fetchLyrics() {
   const signal = lyricsRequest.start();
   cancelBackgroundRequest('lyrics');
@@ -1715,7 +1778,7 @@ async function fetchLyrics() {
 
   try {
     const cacheId = normalizeLyricsQuery(artist, song);
-    const cached = await getCachedLyrics();
+    const cached = latestLyrics;
     if (signal.aborted) return;
     if (cached?.cacheId === cacheId) {
       renderLyrics(cached.lyricsText);
@@ -1723,6 +1786,8 @@ async function fetchLyrics() {
       return;
     }
 
+    if (!await requestFeatureAccess('lyrics')) throw new WGExternal.ServiceError('ACCESS_REQUIRED');
+    if (signal.aborted) return;
     status.textContent = '🔍 Searching Genius...';
     document.getElementById('lyrics-output-wrapper').style.display = 'none';
     const match = await chrome.runtime.sendMessage({ action: 'searchGenius', query: [artist, song].filter(Boolean).join(' ') });
@@ -1744,7 +1809,8 @@ async function fetchLyrics() {
 
     renderLyrics(lyricsText);
     status.textContent = '';
-    await setCachedLyrics({ cacheId, artist, song, lyricsText, savedAt: Date.now() });
+    latestLyrics = { cacheId, artist, song, lyricsText, savedAt: Date.now() };
+    await setCachedLyrics(latestLyrics);
   } catch (error) {
     if (!signal.aborted) status.textContent = WGExternal.message(error);
   }
@@ -1782,7 +1848,7 @@ function initializeUtilities() {
       return;
     }
     try {
-      await chrome.tabs.sendMessage(state.currentTab.id, {
+      await sendToPage(state.currentTab?.id, {
         action: enabled ? 'enablePopupBlocker' : 'disablePopupBlocker'
       });
       showToast(`🚫 Popup Blocker ${enabled ? 'ON' : 'OFF'}`, enabled ? 'success' : 'info');
@@ -1875,22 +1941,19 @@ async function toggleUtility(name, enabled) {
     }
   }
 
-  // Inject script based on utility
-  if (name === 'rightClickUnlocker') {
+  const tool = {
+    rightClickUnlocker: [disableRightClick, enableRightClick],
+    popupKiller: [disablePopupKiller, enableAggressivePopupKiller],
+    pageCleaner: [disablePageCleaner, enablePageCleaner]
+  }[name];
+  try {
     await chrome.scripting.executeScript({
       target: { tabId: state.currentTab.id },
-      func: enabled ? enableRightClick : disableRightClick
+      func: tool[Number(enabled)]
     });
-  } else if (name === 'popupKiller') {
-    await chrome.scripting.executeScript({
-      target: { tabId: state.currentTab.id },
-      func: enabled ? enableAggressivePopupKiller : disablePopupKiller
-    });
-  } else if (name === 'pageCleaner') {
-    await chrome.scripting.executeScript({
-      target: { tabId: state.currentTab.id },
-      func: enabled ? enablePageCleaner : disablePageCleaner
-    });
+  } catch {
+    showToast('This page does not allow extension tools. Try a supported tab from the toolbar.', 'warning');
+    return;
   }
 
   showToast(`${name} ${enabled ? 'enabled' : 'disabled'}`, 'success');
@@ -2072,21 +2135,7 @@ async function updateBlockedCountBadge() {
 }
 
 function isInjectableUrl(url) {
-  if (!url) return false;
-
-  // List of non-injectable URL schemes
-  const restrictedSchemes = [
-    'chrome://',
-    'chrome-extension://',
-    'edge://',
-    'about:',
-    'view-source:',
-    'data:',
-    'file://',
-    'devtools://'
-  ];
-
-  return !restrictedSchemes.some(scheme => url.startsWith(scheme));
+  return Boolean(WGUrls.web(url));
 }
 
 async function sendMessageToAllFrames(tabId, payload) {
@@ -2110,7 +2159,7 @@ async function sendMessageToAllFrames(tabId, payload) {
 
   for (const frameId of frameIds) {
     try {
-      const response = await chrome.tabs.sendMessage(tabId, payload, { frameId });
+      const response = await sendToPage(tabId, payload, frameId);
       if (response) responses.push(response);
     } catch (_) {
       // Frame may not host content script or may be restricted.
@@ -2155,7 +2204,7 @@ function renderLyrics(lyricsText) {
 }
 
 async function restoreCachedLyrics() {
-  const cache = await getCachedLyrics();
+  const cache = latestLyrics = await getCachedLyrics();
   if (!cache || !cache.lyricsText) return;
 
   renderLyrics(cache.lyricsText);
@@ -2550,49 +2599,12 @@ const darkModeToggle = document.getElementById('toggle-dark-mode');
       return;
     }
     try {
-      await chrome.tabs.sendMessage(state.currentTab.id, {
+      await sendToPage(state.currentTab?.id, {
         action: enabled ? 'enableDarkMode' : 'disableDarkMode'
       });
       showToast(`🌙 Dark Mode ${enabled ? 'ON' : 'OFF'}`, enabled ? 'success' : 'info');
-    } catch (_) {
-      // Content script may not have loaded (e.g. extension freshly installed) — inject via scripting
-      await chrome.scripting.executeScript({
-        target: { tabId: state.currentTab.id },
-        func: (on) => {
-          const id = 'wg-dark-mode';
-          if (on) {
-            if (!document.getElementById(id)) {
-              const s = document.createElement('style');
-              s.id = id;
-              s.textContent = 'html{filter:invert(1) hue-rotate(180deg)!important}img,video,picture,canvas,svg,iframe{filter:invert(1) hue-rotate(180deg)!important}';
-              (document.head || document.documentElement).appendChild(s);
-            }
-          } else {
-            const el = document.getElementById(id);
-            if (el) el.remove();
-          }
-        },
-        args: [enabled]
-      });
-      showToast(`🌙 Dark Mode ${enabled ? 'ON' : 'OFF'}`, enabled ? 'success' : 'info');
-    }
-  });
-const volSlider = document.getElementById('volume-boost-slider');
-  const volLabel = document.getElementById('volume-boost-value');
-  volSlider?.addEventListener('input', () => {
-    if (volLabel) volLabel.textContent = volSlider.value + '%';
-  });
-  volSlider?.addEventListener('change', async () => {
-    const level = parseInt(volSlider.value, 10);
-    if (!isInjectableUrl(state.currentUrl)) {
-      showToast('⚠️ Cannot inject on this page', 'warning');
-      return;
-    }
-    try {
-      await sendMessageToAllFrames(state.currentTab.id, { action: 'setVolume', level });
-      showToast(`🔊 Volume set to ${level}%`, 'success');
-    } catch (_) {
-      showToast('⚠️ Reload the page to apply volume boost', 'warning');
+    } catch {
+      showToast('This page does not allow extension tools. Try a supported tab from the toolbar.', 'warning');
     }
   });
 const nukeBtn = document.getElementById('nuke-history-btn');
@@ -2606,6 +2618,10 @@ const nukeBtn = document.getElementById('nuke-history-btn');
     nukeBtn.disabled = true;
     nukeBtn.textContent = '⏳ Nuking...';
     try {
+      if (!await requestFeatureAccess('history')) {
+        showToast(WGExternal.message({ code: 'ACCESS_REQUIRED' }), 'warning');
+        return;
+      }
       const resp = await chrome.runtime.sendMessage({ action: 'nukeHistory', query });
       if (resp && resp.success) {
         showToast(`💣 Nuked ${resp.count} history entr${resp.count === 1 ? 'y' : 'ies'} matching "${query}"`, 'success');
@@ -2880,7 +2896,7 @@ function initializeFakeFiller() {
         throw new Error('No active tab found. Please open a webpage.');
       }
       
-      const response = await chrome.tabs.sendMessage(state.currentTab.id, {
+      const response = await sendToPage(state.currentTab?.id, {
         action: 'fillFakeData'
       });
       

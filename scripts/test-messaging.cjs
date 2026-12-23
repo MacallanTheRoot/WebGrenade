@@ -37,7 +37,8 @@ function fixture(distribution = 'chrome') {
   const popup = { id, url: root + 'popup.html', origin: root.slice(0, -1) };
   const content = { id, url, tab: { id: 1 }, frameId: 0, origin: 'http://fixture.test' };
   const background = { id, url: root + (gecko ? '_generated_background_page.html' : 'background.js') };
-  const storage = {};
+  const storage = { wgGrantedPageSites: { pages: [], ua: "" } };
+  let userAgentRule;
   const writes = [];
   const calls = [];
   const log = [];
@@ -53,9 +54,16 @@ function fixture(distribution = 'chrome') {
   const api = {
     contextMenus: { onClicked: { addListener() {} } },
     runtime: {
-      id, getURL: path => root + path, onInstalled: { addListener() {} },
+      id, getURL: path => root + path,
+      getManifest: () => gecko ? { browser_specific_settings: { gecko: {} } } : {},
+      onInstalled: { addListener() {} },
       onMessage: { addListener(fn) { assert.equal(listener, undefined); listener = fn; } }
     },
+    permissions: {
+      contains: async () => true,
+      getAll: async () => ({ data_collection: [] })
+    },
+    scripting: { executeScript: traced('scripting.executeScript') },
     history: {
       search: traced('history.search', () => [{ url }, { url: 'http://other.test/' }]),
       deleteUrl: traced('history.deleteUrl')
@@ -72,13 +80,18 @@ function fixture(distribution = 'chrome') {
       sendMessage: traced('tabs.sendMessage', () => ({ success: true, color: '#123456' }))
     },
     storage: { local: {
-      get: traced('storage.get', key => ({ [key]: storage[key] })),
+      get: key => Array.isArray(key)
+        ? Promise.resolve(structuredClone(Object.fromEntries(key.map(name => [name, storage[name]]))))
+        : traced('storage.get', name => ({ [name]: storage[name] }))(key),
       set: traced('storage.set', changes => {
         writes.push(changes);
         Object.assign(storage, changes);
       })
     } },
-    declarativeNetRequest: { updateDynamicRules: traced('dnr.updateDynamicRules') }
+    declarativeNetRequest: {
+      getDynamicRules: async () => userAgentRule ? [userAgentRule] : [],
+      updateDynamicRules: traced('dnr.updateDynamicRules', changes => { userAgentRule = changes.addRules[0]; })
+    }
   };
   if (gecko) api.tabs.captureTab = traced('tabs.captureTab', () => 'data:image/png;base64,AA==');
   const context = vm.createContext({
@@ -98,6 +111,8 @@ function fixture(distribution = 'chrome') {
   context.importScripts = (...names) => names.forEach(name => name === 'focus-background.js' ? stubFocus() : load(name));
   if (gecko) {
     load('url-policy.js');
+    load('permissions.js');
+    load('page-access.js');
     load('external-services.js');
     load('messaging.js');
     stubFocus();
@@ -207,7 +222,7 @@ test('M10 sender ID, document and frame are each checked', async () => {
 test('M11 popup can change its User-Agent rule', async () => {
   const f = fixture();
   assert.equal((await f.send({ action: 'setUserAgent', ua: 'Synthetic' })).success, true);
-  assert.equal(f.calls[0][1].addRules[0].id, 2001);
+  assert.equal(f.calls.find(([name]) => name === 'dnr.updateDynamicRules')[1].addRules[0].id, 2001);
 });
 
 test('M12 native options routes to the exact Settings UI document', async () => {
@@ -216,7 +231,7 @@ test('M12 native options routes to the exact Settings UI document', async () => 
   const request = { action: 'setUserAgent', ua: 'default' };
   await rejects(f, request, 'UNAUTHORIZED_SENDER', options);
   assert.equal((await f.send(request, { ...f.popup, url: f.popup.url + '?view=full&module=settings' })).success, true);
-  assert.deepEqual(f.calls[0][1].addRules, []);
+  assert.equal(f.calls.some(([name]) => name === 'dnr.updateDynamicRules'), false);
 });
 
 test('M13 authenticated content reporting derives the domain from browser metadata', async () => {
@@ -267,7 +282,7 @@ test('M18 background listener keeps the asynchronous response channel open', asy
   const call = f.start({ action: 'getCookies', url });
   assert.equal(call.keepOpen, true);
   assert.equal(call.responses.length, 0);
-  await Promise.resolve();
+  await new Promise(resolve => setImmediate(resolve));
   complete([]);
   assert.deepEqual(await call.completed, { cookies: [] });
 });

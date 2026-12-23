@@ -1,6 +1,6 @@
 /**
  * WebGrenade — Content Script
- * Runs at document_start on all URLs.
+ * Runs on selected sites at document_start or on request in permitted frames.
  * Handles: Dark Mode, Volume Booster (+ Firefox AudioContext fix), Popup Blocker
  *          (CSP-safe via inject.js), User-Agent Override, Video Sniffer,
  *          Genius Lyrics metadata detection, EyeDropper polyfill (Firefox).
@@ -9,6 +9,8 @@
 
 (function () {
     'use strict';
+    if (globalThis.wgContentReady) return;
+    globalThis.wgContentReady = true;
 
     // globals
     let popupBlockerActive = false;
@@ -707,37 +709,43 @@
         }
     }
 
-    // boot state from local storage
-    try {
-        chrome.storage.local.get(
-            ['darkModeEnabled', 'popupBlockerEnabled', 'customUA'],
-            (result) => {
-                if (result.darkModeEnabled) {
-                    let el = document.getElementById('wg-dark-mode');
-                    if (!el) {
-                        el = document.createElement('style');
-                        el.id = 'wg-dark-mode';
-                        el.textContent = getDarkModeCssText();
-                        (document.head || document.documentElement).appendChild(el);
-                    }
-                }
+    const page = WGUrls.feed(window.location.href);
+    const hostPattern = page && `${page.protocol}//${page.hostname}/*`;
+    const automaticKey = 'wgGrantedPageSites';
+    let automatic = false;
+    let stateVersion = 0;
 
-                if (result.popupBlockerEnabled) {
-                    popupBlockerActive = true;
-                    injectViaScriptSrc();   // CSP-safe main-world injection
-                    startOverlayObserver(); // isolated-world CSS overlay blocker
-                }
-
-                if (result.customUA && result.customUA !== 'default') {
-                    try {
-                        setContentUA(result.customUA);
-                    } catch (_) { }
-                }
-            }
-        );
-    } catch (_) {
-        // Storage not available (e.g., incognito without permission)
+    function syncAutomatic(settings) {
+        const access = settings[automaticKey];
+        const allowed = Boolean(page && (access?.pages?.includes(hostPattern) ||
+            access?.pages?.includes(`${page.protocol}//*/*`)));
+        if (allowed && !automatic) {
+            if (settings.darkModeEnabled) handleTabMessage({ action: 'enableDarkMode' });
+            if (settings.popupBlockerEnabled) handleTabMessage({ action: 'enablePopupBlocker' });
+        } else if (!allowed && automatic) {
+            handleTabMessage({ action: 'disableDarkMode' });
+            handleTabMessage({ action: 'disablePopupBlocker' });
+            if (volumeBoosterEnabled) handleTabMessage({ action: 'resetVolume' });
+            stopPicker?.();
+        }
+        automatic = allowed;
+        if (access?.ua || customUAGetter) setContentUA(access?.ua || 'default');
     }
+
+    async function readAutomatic() {
+        const version = ++stateVersion;
+        try {
+            const snapshot = await WGMessages.api.storage.local.get([automaticKey, 'darkModeEnabled', 'popupBlockerEnabled']);
+            if (version === stateVersion) syncAutomatic(snapshot);
+        } catch {
+            // The document or extension may have closed.
+        }
+    }
+
+    WGMessages.api.storage.onChanged?.addListener((changes, area) => {
+        if (area === 'local' && Object.hasOwn(changes, automaticKey)) readAutomatic();
+    });
+    readAutomatic();
 
     // interactive toast for blocked popups
 

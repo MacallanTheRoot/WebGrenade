@@ -23,12 +23,18 @@ function fixture(initial = {}) {
   let listeners;
   let context;
   let failUpdate = false;
+  let notificationsGranted = true;
 
   function boot() {
     listeners = {};
     const event = name => ({ addListener: listener => {
-      assert.ok(!listeners[name], `Duplicate ${name} listener`);
-      listeners[name] = listener;
+      if (name === 'installed' || name === 'startup') {
+        const previous = listeners[name];
+        listeners[name] = (...args) => { previous?.(...args); listener(...args); };
+      } else {
+        assert.ok(!listeners[name], `Duplicate ${name} listener`);
+        listeners[name] = listener;
+      }
     } });
     const update = (rules, { removeRuleIds = [], addRules = [] }) => {
       for (const id of removeRuleIds) rules.delete(id);
@@ -42,6 +48,7 @@ function fixture(initial = {}) {
           Object.assign(storage, structuredClone(changes));
         }
       } },
+      permissions: { contains: async rule => rule.permissions ? notificationsGranted : true },
       alarms: {
         get: async name => alarms.get(name),
         create: async (name, { when }) => {
@@ -110,6 +117,7 @@ function fixture(initial = {}) {
     boot, command, fire, storage, dynamic, session, alarms, notifications, counts, warnings,
     time: () => now,
     failNextUpdate: () => { failUpdate = true; },
+    setNotifications: value => { notificationsGranted = value; },
     invoke
   };
 }
@@ -163,8 +171,12 @@ test('real persisted state transitions remain idempotent across clock jumps and 
 });
 
 test('pausing, resuming and resetting isolate Focus rules and retain preferences', async () => {
-  const f = fixture({ focusBlockedSites: ['site.example'], selectedUA: 'synthetic' });
-  const unrelated = { id: 2001, priority: 2, action: { type: 'allow' } };
+  const f = fixture({
+    focusBlockedSites: ['site.example'], selectedUA: 'synthetic', wgUAEnabled: true, customUA: 'Synthetic UA'
+  });
+  const unrelated = { id: 2001, priority: 2,
+    action: { type: 'modifyHeaders', requestHeaders: [{ header: 'User-Agent', operation: 'set', value: 'Synthetic UA' }] }
+  };
   f.dynamic.set(2001, unrelated);
   f.session.set(42, { id: 42, action: { type: 'allow' } });
   f.boot();
@@ -233,4 +245,22 @@ test('an interrupted blocking update is reconciled by the one named recovery ala
   assert.equal(f.alarms.size, 0);
   assert.equal(f.session.size, 0);
   assert.deepEqual(f.warnings, ['Synthetic DNR failure']);
+});
+
+test('Focus keeps its alarm and blocking when notifications are revoked', async () => {
+  const f = fixture();
+  f.boot();
+  await f.command('saveSites', { sites: 'site.example' });
+  const { state } = await f.command('start', { focusMinutes: 1, breakMinutes: 1 });
+  f.setNotifications(false);
+  f.fire(state.deadline);
+  const { state: breakState } = await f.command();
+  assert.equal(breakState.phase, 'break');
+  assert.equal(f.notifications.length, 0);
+  assert.equal(f.alarms.size, 1);
+  f.fire(breakState.deadline);
+  await f.command();
+  assert.equal(f.session.has(3000), true);
+  assert.equal(f.notifications.length, 0);
+  assert.deepEqual(f.warnings, []);
 });
