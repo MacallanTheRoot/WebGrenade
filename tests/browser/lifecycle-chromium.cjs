@@ -25,6 +25,21 @@ async function inspect(extension) {
       const timeouts = new Set();
       const intervals = new Set();
       const frames = new Set();
+      const observedMutations = new WeakSet();
+      let observingMutations = 0;
+      const observe = MutationObserver.prototype.observe;
+      const disconnect = MutationObserver.prototype.disconnect;
+      MutationObserver.prototype.observe = function (...args) {
+        observe.apply(this, args);
+        if (!observedMutations.has(this)) {
+          observedMutations.add(this);
+          observingMutations++;
+        }
+      };
+      MutationObserver.prototype.disconnect = function () {
+        disconnect.call(this);
+        if (observedMutations.delete(this)) observingMutations--;
+      };
       const counts = { timeoutCallbacks: 0, intervalCallbacks: 0, frameCallbacks: 0, visibility: [] };
       for (const [start, cancel, active, counter] of [
         ['setTimeout', 'clearTimeout', timeouts, 'timeoutCallbacks'],
@@ -50,6 +65,7 @@ async function inspect(extension) {
       document.addEventListener('visibilitychange', () => counts.visibility.push(document.visibilityState));
       globalThis.inspectWork = () => ({ ...counts, timeouts: timeouts.size, frames: frames.size,
         intervals: intervals.size, nodes: document.querySelectorAll('*').length,
+        observingMutations,
         childFrames: window.frames.length, retainedAnimations: document.getAnimations().length,
         activeAnimations: document.getAnimations().filter(a => ['running', 'pending'].includes(a.playState)).length,
         visibilityState: document.visibilityState });
@@ -108,7 +124,12 @@ async function inspect(extension) {
           await waitForModal('wg-customize-dialog', true);
           const order = document.querySelector('#wg-customize-widgets button:not(:disabled)');
           if (!order) throw new Error('Customize has no widget movement button');
+          const list = document.getElementById('wg-customize-widgets');
+          const before = Array.from(list.children, item => item.dataset.widgetRow).join();
           order.click();
+          if (Array.from(list.children, item => item.dataset.widgetRow).join() === before) {
+            throw new Error('Customize did not move the selected widget');
+          }
           click('wg-customize-close');
           await waitForModal('wg-customize-dialog', false);
           await frame();
@@ -127,6 +148,7 @@ async function inspect(extension) {
       assert.equal(snapshot.work.intervals, 0);
       assert.equal(snapshot.work.timeouts, 0);
       assert.equal(snapshot.work.frames, 0);
+      assert.equal(snapshot.work.observingMutations, snapshots[0].work.observingMutations);
     }
     async function idle(label) {
       const before = await page.evaluate(() => inspectWork());
