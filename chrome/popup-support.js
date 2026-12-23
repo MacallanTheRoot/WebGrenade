@@ -139,97 +139,134 @@ function initializeFocusTimer() {
   const sites = document.getElementById('focus-blocked-sites');
   const save = document.getElementById('focus-save-sites-btn');
   let current;
+  let savedSites = '';
+  let submittedSites;
   let tick;
   let busy = false;
-  let sitesLoaded = false;
+  let active = false;
+  let revision = 0;
+  let refreshPending = false;
+  let retried = false;
+  let unavailable = false;
 
-  function render(schedule = true) {
+  function visible() {
+    return active && !document.hidden;
+  }
+
+  function render() {
     clearTimeout(tick);
-    if (!current) return;
-
-    const idle = current.status === 'idle';
-    const running = current.status === 'running';
-    const paused = current.status === 'paused';
-    focus.disabled = rest.disabled = start.disabled = busy || !idle;
-    pause.disabled = reset.disabled = busy || idle;
-    sites.disabled = save.disabled = busy;
+    const idle = current?.status === 'idle';
+    const running = current?.status === 'running';
+    const paused = current?.status === 'paused';
+    const disabled = busy || !current || unavailable;
+    focus.disabled = rest.disabled = start.disabled = disabled || !idle;
+    pause.disabled = reset.disabled = disabled || idle;
+    sites.disabled = save.disabled = disabled;
     pause.textContent = paused ? 'Resume' : 'Pause';
 
-    const remaining = running ? Math.max(0, current.deadline - Date.now())
-      : paused ? current.remainingMs : current.focusMinutes * 60_000;
-    const totalSeconds = Math.ceil(remaining / 1000);
+    if (unavailable) {
+      display.textContent = 'Focus Timer unavailable. Switch back or reopen to retry.';
+      if (visible() && !busy && !retried) {
+        retried = true;
+        tick = setTimeout(() => send('getState'), 1000);
+      }
+      return;
+    }
+    if (!current) return;
+
+    const phase = current.phase === 'break' ? 'Break' : 'Focus';
+    const now = Date.now();
+    const limit = running ? current.deadline - current.startedAt
+      : (phase === 'Break' ? current.breakMinutes : current.focusMinutes) * 60_000;
+    const remaining = running ? Math.min(limit, current.deadline - now)
+      : paused ? current.remainingMs : limit;
+    const totalSeconds = Number.isFinite(remaining) ? Math.ceil(Math.max(0, remaining) / 1000) : 0;
     const time = [Math.floor(totalSeconds / 60), totalSeconds % 60]
       .map(value => String(value).padStart(2, '0')).join(':');
-    const phase = current.phase === 'break' ? 'Break' : 'Focus';
     display.textContent = `${phase}${paused ? ' (paused)' : ''} · ${time}`;
 
-    if (!schedule || !running || busy || document.hidden) return;
-    if (remaining > 0) {
-      tick = setTimeout(render, remaining % 1000 || 1000);
-    } else {
-      // Reconcile once when the visible clock reaches the deadline. The alarm
-      // independently handles transitions when the popup is closed.
+    if (!visible() || !running || busy) return;
+    if (now < current.startedAt || remaining <= 0) {
       send('getState');
+    } else {
+      tick = setTimeout(render, remaining % 1000 || 1000);
     }
   }
 
-  function update(next) {
+  function update(response) {
+    const next = response.state;
     if (!current || next.focusMinutes !== current.focusMinutes) focus.value = next.focusMinutes;
     if (!current || next.breakMinutes !== current.breakMinutes) rest.value = next.breakMinutes;
     current = next;
+    const nextSites = response.sites.join('\n');
+    if (sites.value === savedSites || sites.value === submittedSites) sites.value = nextSites;
+    savedSites = nextSites;
+    submittedSites = undefined;
   }
 
   async function send(command, payload) {
-    if (busy) return;
+    if (busy || !visible()) return;
     busy = true;
+    const requestedRevision = revision;
     render();
-    let failed = false;
     try {
       const response = await chrome.runtime.sendMessage({ action: 'focusTimerCommand', command, payload });
-      if (!response?.success) throw new Error(response?.error || 'Focus Timer could not be reached.');
-      if (!sitesLoaded || command === 'saveSites') {
-        sites.value = response.sites.join('\n');
-        sitesLoaded = true;
+      if (!response?.state || !Array.isArray(response.sites)) {
+        throw new Error(response?.error || 'Focus Timer could not be reached.');
       }
-      update(response.state);
-      if (command === 'saveSites') showToast('Focus block list saved.', 'success');
+      const saved = command === 'saveSites' &&
+        (response.success || response.code === 'FOCUS_EFFECTS_PENDING');
+      if (saved) submittedSites = payload.sites;
+      if (requestedRevision === revision) update(response);
+      unavailable = false;
+      retried = false;
+      if (visible()) {
+        if (!response.success) showToast(response.error, 'error');
+        else if (saved) showToast(response.ignoredSites
+          ? 'Focus block list saved. Invalid lines were skipped.' : 'Focus block list saved.', 'success');
+      }
     } catch (error) {
-      failed = true;
-      showToast(error.message, 'error');
+      unavailable = true;
+      if (visible() && !retried) showToast(error.message, 'error');
     } finally {
       busy = false;
-      const expired = failed && command === 'getState' && current?.status === 'running' &&
-        current.deadline <= Date.now();
-      render(!expired);
-      if (failed && (!current || expired)) {
-        display.textContent = 'Focus Timer unavailable. Reopen to retry.';
+      if (refreshPending && visible()) {
+        refreshPending = false;
+        send('getState');
+      } else {
+        render();
       }
     }
+  }
+
+  function refresh() {
+    revision++;
+    if (!visible()) {
+      refreshPending = false;
+      clearTimeout(tick);
+      return;
+    }
+    retried = false;
+    if (busy) refreshPending = true;
+    else send('getState');
   }
 
   start.addEventListener('click', () => {
     if (!focus.reportValidity() || !rest.reportValidity() || !focus.value || !rest.value) return;
     send('start', { focusMinutes: focus.valueAsNumber, breakMinutes: rest.valueAsNumber });
   });
-  pause.addEventListener('click', () => send(current.status === 'paused' ? 'resume' : 'pause'));
+  pause.addEventListener('click', () => send(current?.status === 'paused' ? 'resume' : 'pause'));
   reset.addEventListener('click', () => send('reset'));
   save.addEventListener('click', () => send('saveSites', { sites: sites.value }));
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
-    const next = changes.focusTimerState?.newValue;
-    if (next?.version === 1) {
-      update(next);
-      render();
-    }
-    const updatedSites = changes.focusBlockedSites;
-    if (updatedSites && Array.isArray(updatedSites.newValue) &&
-        sites.value === (Array.isArray(updatedSites.oldValue) ? updatedSites.oldValue.join('\n') : '')) {
-      sites.value = updatedSites.newValue.join('\n');
-    }
+    if (area === 'local' && (changes.focusTimerState || changes.focusBlockedSites)) refresh();
   });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) clearTimeout(tick);
-    else send('getState');
-  });
-  send('getState');
+  document.addEventListener('visibilitychange', refresh);
+  window.addEventListener('pagehide', () => clearTimeout(tick));
+
+  return value => {
+    if (active === value) return;
+    active = value;
+    refresh();
+  };
 }

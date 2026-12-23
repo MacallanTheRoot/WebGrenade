@@ -26,6 +26,7 @@ const rssRequest = WGExternal.requestSlot();
 const lyricsRequest = WGExternal.requestSlot();
 let thumbnailObjectUrl;
 let pendingDiscoveredFeed;
+let setFocusActive;
 
 function cancelBackgroundRequest(group) {
   chrome.runtime.sendMessage({ action: 'cancelExternalRequest', group }).catch(() => {});
@@ -93,7 +94,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeRSSReader();
     initializeUtilities();
     initializeUtilitiesButtons();
-    initializeFocusTimer();
+    setFocusActive = initializeFocusTimer();
     initializeSettings();
     await initializePermissionSettings();
     initializeUserAgentSettings();
@@ -192,6 +193,7 @@ function showModule(name) {
 
   if (state.activeModule !== name) cancelModuleRequests(state.activeModule);
   state.activeModule = name;
+  setFocusActive?.(name === 'utils');
 
   // reset classes
   document.querySelectorAll('.module-content').forEach(m => {
