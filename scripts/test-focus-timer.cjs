@@ -634,7 +634,8 @@ function popupFixture() {
   loadShared('popup-support.js', context);
   return {
     activate: vm.runInContext('initializeFocusTimer()', context), fields, timers, events, requests, toasts, document,
-    text: () => fields.get('focus-timer-display').textContent,
+    text: () => fields.get('focus-phase-label').textContent +
+      (fields.get('focus-time').hidden ? '' : fields.get('focus-time').textContent),
     progress: () => nativeProgress.value,
     runTimer() {
       assert.equal(timers.size, 1);
@@ -666,6 +667,7 @@ for (const distribution of ['chrome', 'firefox']) {
     first.requests.shift().resolve(first.snapshot('running', 1001));
     await settlePopup();
     assert.equal(first.text(), 'Focus · 00:02');
+    assert.equal(first.fields.get('focus-time').dateTime, 'PT2S');
     assert.equal(first.timers.size, 1);
     first.runTimer();
     assert.equal(first.text(), 'Focus · 00:01');
@@ -734,6 +736,7 @@ for (const distribution of ['chrome', 'firefox']) {
     f.requests.shift().reject(new Error('Synthetic disconnection'));
     await settlePopup();
     assert.match(f.text(), /unavailable/);
+    assert.equal(f.fields.get('focus-time').hidden, true);
     assert.equal(f.fields.get('focus-start-btn').disabled, true);
     f.runTimer();
     f.requests.shift().reject(new Error('Still unavailable'));

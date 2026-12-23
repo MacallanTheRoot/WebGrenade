@@ -23,8 +23,8 @@ async function settingsCapture(page, name) {
   console.log('PASS Settings screenshot', JSON.stringify({ geometry, pixels: JSON.parse(pixels) }));
 }
 
-async function rejectEmptySettings(page) {
-  const fixture = await page.context().newPage();
+async function rejectEmptySettings(browser) {
+  const fixture = await browser.newPage();
   try {
     await fixture.setContent(`
       <button class="sidebar-btn" aria-current="page" data-module="settings">Settings</button>
@@ -150,7 +150,7 @@ async function showcase(work) {
     assert.equal(await page.locator('.wg-ruler').first().evaluate(el => getComputedStyle(el).forcedColorAdjust), 'none');
     await screenshot(page, 'forced-colors');
     assert.deepEqual(errors, []);
-    await rejectEmptySettings(page);
+    await rejectEmptySettings(browser);
     console.log('PASS Chromium offline showcase: layout, semantics, interaction, fonts, media modes', JSON.stringify(desktop));
   } finally {
     await browser.close();
