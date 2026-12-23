@@ -20,8 +20,8 @@ test('explicit Settings wins, valid legacy identifiers restore, and modes recove
   assert.equal(routes.initial(false, null, 'color'), 'color');
   assert.equal(routes.initial(true, '__proto__', 'rss'), 'rss');
   assert.equal(routes.initial(true, 'missing', { id: 'settings' }), 'overview');
-  assert.equal(routes.initial(false, null, 'overview'), 'media');
-  assert.equal(routes.initial(false, null, undefined), 'media');
+  assert.equal(routes.initial(false, null, 'overview'), 'compact-home');
+  assert.equal(routes.initial(false, null, undefined), 'compact-home');
 });
 
 test('commands resolve aliases to known panels and static, non-action focus targets', () => {
@@ -56,4 +56,16 @@ test('only a validated explicit collapse is restored', () => {
   for (const value of ['expanded', 'COLLAPSED', undefined, null, true, { collapsed: true }]) {
     assert.equal(routes.sidebarPreference(value), 'expanded');
   }
+});
+
+test('compact inventory excludes Overview and provides all established modules and subtools', () => {
+  assert.deepEqual(routes.compactRoutes.map(route => route.id),
+    routes.routes.filter(route => route.id !== 'overview').map(route => route.id));
+  assert.deepEqual(routes.favorites.map(tool => tool.label), ['QR Code', 'Color Picker', 'Password Generator', 'Quick Notes']);
+  for (const entry of routes.tools) assert.ok(routes.compactSearch.includes(entry));
+  assert.equal(routes.search('overview', routes.compactSearch).length, 0);
+  assert.equal(routes.search('eyedropper', routes.compactSearch)[0].id, 'color');
+  assert.equal(routes.search('qr barcode', routes.compactSearch)[0].target, 'current-url');
+  assert.equal(routes.initial(true, 'compact-home', 'compact-tools'), 'overview');
+  assert.equal(routes.initial(false, 'overview', 'compact-tools'), 'compact-home');
 });

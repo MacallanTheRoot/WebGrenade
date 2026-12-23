@@ -155,7 +155,8 @@ async function initializeNotes(renderPreview) {
   });
 }
 
-function initializeFocusTimer(overview = false) {
+function initializeFocusTimer(overview = false, compact = false) {
+  const summary = overview || compact;
   const phaseLabel = document.getElementById('focus-phase-label');
   const timeDisplay = document.getElementById('focus-time');
   const ruler = document.getElementById('focus-progress-ruler');
@@ -164,9 +165,9 @@ function initializeFocusTimer(overview = false) {
   const start = document.getElementById('focus-start-btn');
   const pause = document.getElementById('focus-pause-btn');
   const reset = document.getElementById('focus-reset-btn');
-  const primary = overview && document.getElementById('wg-focus-primary');
+  const primary = summary && document.getElementById(compact ? 'wg-compact-focus-primary' : 'wg-focus-primary');
   const overviewReset = overview && document.getElementById('wg-focus-reset');
-  const overviewStatus = overview && document.getElementById('wg-focus-overview-status');
+  const overviewStatus = summary && document.getElementById('wg-focus-overview-status');
   const primaryLabel = primary && primary.querySelector('span');
   const primaryIcon = primary && primary.querySelector('use');
   const sites = document.getElementById('focus-blocked-sites');
@@ -196,11 +197,13 @@ function initializeFocusTimer(overview = false) {
     pause.disabled = reset.disabled = disabled || idle;
     sites.disabled = save.disabled = disabled;
     pause.textContent = paused ? 'Resume' : 'Pause';
-    if (overview) {
+    if (summary) {
       primary.disabled = !current || unavailable;
       primary.setAttribute('aria-disabled', String(busy));
-      overviewReset.disabled = !current || idle || unavailable;
-      overviewReset.setAttribute('aria-disabled', String(busy));
+      if (overviewReset) {
+        overviewReset.disabled = !current || idle || unavailable;
+        overviewReset.setAttribute('aria-disabled', String(busy));
+      }
       const action = running ? 'Pause' : paused ? 'Resume' : 'Start';
       if (primaryLabel.textContent !== action) {
         primaryLabel.textContent = action;
@@ -211,7 +214,7 @@ function initializeFocusTimer(overview = false) {
     ruler.hidden = unavailable || !current;
     if (unavailable) {
       phaseLabel.textContent = 'Focus Timer unavailable. Switch back or reopen to retry.';
-      if (overview) overviewStatus.textContent = phaseLabel.textContent;
+      if (summary) overviewStatus.textContent = phaseLabel.textContent;
       timeDisplay.hidden = true;
       if (visible() && !busy && !retried) {
         retried = true;
@@ -232,8 +235,9 @@ function initializeFocusTimer(overview = false) {
       .map(value => String(value).padStart(2, '0')).join(':');
     const label = `${phase}${paused ? ' (paused)' : ''} `;
     if (phaseLabel.textContent !== label) phaseLabel.textContent = label;
-    if (overview) {
-      const status = `${phase} · ${paused ? 'Paused' : running ? 'Running' : 'Ready'}`;
+    if (summary) {
+      const phaseStatus = paused ? 'Paused' : running ? 'Running' : 'Ready';
+      const status = compact && phase === 'Focus' ? phaseStatus : `${phase} · ${phaseStatus}`;
       if (overviewStatus.textContent !== status) overviewStatus.textContent = status;
     }
     timeDisplay.textContent = time;
@@ -315,13 +319,14 @@ function initializeFocusTimer(overview = false) {
   const togglePhase = () => send(current?.status === 'paused' ? 'resume' : 'pause');
   start.addEventListener('click', startPhase);
   pause.addEventListener('click', togglePhase);
-  if (overview) {
+  if (summary) {
     primary.addEventListener('click', () => {
       if (busy || !current) return;
-      if (current.status === 'idle') startPhase();
-      else togglePhase();
+      if (current.status !== 'idle') togglePhase();
+      else if (compact) send('start', { focusMinutes: current.focusMinutes, breakMinutes: current.breakMinutes });
+      else startPhase();
     });
-    overviewReset.addEventListener('click', () => send('reset'));
+    if (overviewReset) overviewReset.addEventListener('click', () => send('reset'));
   }
   reset.addEventListener('click', () => send('reset'));
   save.addEventListener('click', () => send('saveSites', { sites: sites.value }));

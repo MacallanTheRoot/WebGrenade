@@ -20,6 +20,7 @@
     "dashboard-shell.js",
     "dashboard-layout.js",
     "dashboard-overview.js",
+    "compact-popup.js",
     "design-primitives.js",
     "external-services.js",
     "feed-content.js",
@@ -63,7 +64,8 @@
         "fragments/style/components.css",
         "fragments/style/focus-visuals.css",
         "fragments/style/foundations.css",
-        "fragments/style/dashboard.css"
+        "fragments/style/dashboard.css",
+        "fragments/style/compact-popup.css"
       ]
     },
     "firefox": {
@@ -84,7 +86,8 @@
         "fragments/style/components.css",
         "fragments/style/focus-visuals.css",
         "fragments/style/foundations.css",
-        "fragments/style/dashboard.css"
+        "fragments/style/dashboard.css",
+        "fragments/style/compact-popup.css"
       ]
     }
   }

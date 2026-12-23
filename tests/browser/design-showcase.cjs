@@ -171,7 +171,7 @@ async function installed(work) {
     const page = context.pages()[0];
     const errors = checkPage(page);
     for (const [label, route, module, width, height] of [
-      ['popup', '', 'media', 600, 560], ['dashboard', '?view=full', 'media', 1440, 900],
+      ['popup', '', 'compact-home', 380, 560], ['dashboard', '?view=full', 'media', 1440, 900],
       ['settings', '?view=full&module=settings', 'settings', 1440, 900],
       ['utilities', '?view=full', 'utils', 1440, 900], ['dense', '?view=full', 'password', 1280, 800],
       ['dashboard-1024', '?view=full', 'media', 1024, 768],
@@ -179,7 +179,7 @@ async function installed(work) {
       await page.setViewportSize({ width, height });
       await page.goto(url + route);
       await page.locator('.module-content.active').waitFor();
-      if (module !== 'media' || label === 'dashboard-1024') {
+      if (label !== 'popup' && (module !== 'media' || label === 'dashboard-1024')) {
         await page.locator(`.sidebar-btn[data-module="${module}"]`).click();
       }
       if (module === 'utils') {
@@ -189,7 +189,13 @@ async function installed(work) {
       assert.equal(data.scrollWidth, width);
       if (stage === 'after') {
         assert.ok(data.loaded.includes('WG Inter') && data.loaded.includes('WG Space Grotesk'));
-        assert.equal(await page.locator('.sidebar-btn[aria-current=page]').getAttribute('data-module'), module);
+        if (label === 'popup') {
+          await page.getByRole('combobox', { name: 'Find a tool' }).waitFor();
+          await page.locator('#focus-time').waitFor();
+          assert.equal(await page.locator('.module-content.active').getAttribute('data-module'), module);
+        } else {
+          assert.equal(await page.locator('.sidebar-btn[aria-current=page]').getAttribute('data-module'), module);
+        }
         if (module === 'utils') {
           const ruler = page.locator('#focus-progress-ruler');
           await ruler.waitFor({ state: 'visible' });

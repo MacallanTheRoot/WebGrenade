@@ -25,6 +25,15 @@
     { id: 'utils', label: 'Fake Input Filler', icon: 'wand', target: 'fake-filler-heading', keywords: 'dummy sample test form fill autofill' }
   ].map(Object.freeze);
 
+  const compactHome = Object.freeze({ id: 'compact-home', label: 'Home', icon: 'overview' });
+  const compactTools = Object.freeze({ id: 'compact-tools', label: 'All tools', icon: 'utilities' });
+  const favorites = Object.freeze([
+    tools.find(tool => tool.label === 'QR Code'),
+    Object.freeze({ ...routes.find(route => route.id === 'color'), label: 'Color Picker', target: 'eyedropper-btn' }),
+    Object.freeze({ ...routes.find(route => route.id === 'password'), label: 'Password Generator', target: 'generate-password-btn' }),
+    Object.freeze({ ...routes.find(route => route.id === 'quicknotes'), target: 'quick-notes-textarea' })
+  ]);
+
   function get(id) {
     return routes.find(route => route.id === id);
   }
@@ -32,12 +41,12 @@
   function initial(full, explicit, saved) {
     if (full && get(explicit)) return explicit;
     if (get(saved) && (full || saved !== 'overview')) return saved;
-    return full ? 'overview' : 'media';
+    return full ? 'overview' : compactHome.id;
   }
 
-  function search(query) {
+  function search(query, entries = [...routes, ...tools]) {
     const words = query.toLowerCase().trim().split(/\s+/).filter(Boolean);
-    return [...routes, ...tools].filter(entry => {
+    return entries.filter(entry => {
       const terms = `${entry.label.toLowerCase()} ${entry.keywords}`;
       return words.every(word => terms.includes(word));
     });
@@ -51,7 +60,12 @@
 
   const preferenceKey = 'wg.dashboard.sidebar';
   const sidebarPreference = value => value === 'collapsed' ? 'collapsed' : 'expanded';
-  const api = Object.freeze({ routes: Object.freeze(routes), tools: Object.freeze(tools), get, initial, search, move, preferenceKey, sidebarPreference });
+  const compactRoutes = Object.freeze(routes.filter(route => route.id !== 'overview'));
+  const compactSearch = Object.freeze([...favorites, ...compactRoutes.filter(route =>
+    !favorites.some(favorite => favorite.id === route.id && favorite.label === route.label)),
+    ...tools.filter(tool => !favorites.includes(tool))]);
+  const api = Object.freeze({ routes: Object.freeze(routes), tools: Object.freeze(tools), compactHome, compactTools,
+    compactRoutes, compactSearch, favorites, get, initial, search, move, preferenceKey, sidebarPreference });
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
   } else {

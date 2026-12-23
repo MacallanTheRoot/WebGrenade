@@ -27,6 +27,7 @@ const lyricsRequest = WGExternal.requestSlot();
 let thumbnailObjectUrl;
 let pendingDiscoveredFeed;
 let setFocusActive;
+let updatePageSwitches;
 const dashboardInitializers = new Map([
   ['media', initializeMediaCenter],
   ['link', initializeLinkStation],
@@ -59,11 +60,19 @@ function isFullViewMode() {
   return new URLSearchParams(window.location.search).get('view') === 'full';
 }
 
-function openFullViewDashboard() {
+let dashboardOpening = false;
+
+async function openFullViewDashboard() {
+  if (dashboardOpening) return;
+  dashboardOpening = true;
   const url = chrome.runtime.getURL('popup.html?view=full');
-  chrome.tabs.create({ url }).catch(() => {
-    showToast('⚠️ Could not open full view', 'warning');
-  });
+  try {
+    await chrome.tabs.create({ url });
+  } catch {
+    showToast('Could not open dashboard', 'warning');
+  } finally {
+    dashboardOpening = false;
+  }
 }
 
 // ============================================================================
@@ -85,27 +94,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     const saved = stored[LAST_ACTIVE_MODULE_KEY];
     const initialModule = WGRoutes.initial(full, explicit, saved);
 
-    if (!full) {
-      initializeMediaCenter();
-      initializeLinkStation();
-      initializeColorStudio();
-      initializeSecurityHub();
-    }
     initializeCookieManager();
-    if (!full) initializeRSSReader();
     initializeUtilities();
     initializeUtilitiesButtons();
-    setFocusActive = initializeFocusTimer(full);
+    setFocusActive = initializeFocusTimer(full, !full);
+    updatePageSwitches = initializePageSwitches();
     initializeSettings();
     await initializePermissionSettings();
     initializeUserAgentSettings();
     initializeNotes(full ? WGOverview.renderNotes : undefined);
     initializeProFeatures();  // v3.0 Pro Features
-    if (!full) initializeGeniusLyrics();
     initializeFakeFiller();   // Fake Input Filler module
 
     WGDashboard.initialize(showModule, stored[WGRoutes.preferenceKey]);
-    showModule(initialModule, { persist: full || saved !== 'overview', initial: true });
+    showModule(initialModule, { initial: true });
     WGDashboard.ready(initialModule);
   } catch (error) {
     console.error('Initialization error:', error);
@@ -118,13 +120,38 @@ document.addEventListener('DOMContentLoaded', async () => {
 // ============================================================================
 
 async function loadCurrentTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  renderCurrentTab(tab);
+  if (!Number.isInteger(tab?.id)) return;
+  // Keep the original action target. Do not follow changes to which tab is selected.
+  const onUpdated = (tabId, changes, updated) => {
+    if (tabId !== tab.id) return;
+    if (changes.status === 'loading' && !changes.url) {
+      renderCurrentTab({ id: tabId });
+    } else if (changes.url || changes.title || changes.status === 'complete') {
+      renderCurrentTab(updated);
+    }
+  };
+  const onRemoved = tabId => { if (tabId === tab.id) renderCurrentTab(undefined); };
+  chrome.tabs.onUpdated.addListener(onUpdated);
+  chrome.tabs.onRemoved.addListener(onRemoved);
+  window.addEventListener('pagehide', () => {
+    chrome.tabs.onUpdated.removeListener(onUpdated);
+    chrome.tabs.onRemoved.removeListener(onRemoved);
+  }, { once: true });
+}
+
+function renderCurrentTab(tab) {
+  const previousUrl = state.currentUrl;
   state.currentTab = tab;
   state.currentUrl = tab?.url || '';
-
-  // Update URL displays
-  const urlInputs = document.querySelectorAll('#current-url');
-  urlInputs.forEach(input => input.value = state.currentUrl);
+  if (state.currentUrl !== previousUrl) {
+    document.getElementById('current-url').value = state.currentUrl;
+    if (state.activeModule === 'link') updateLinkPreview();
+    permissionSettingsRefresh?.();
+  }
+  WGCompact.showContext(tab);
+  updatePageSwitches?.();
 }
 
 async function loadApiConfig() {
@@ -174,11 +201,13 @@ function initializeUtilitiesButtons() {
 }
 
 function showModule(name, { persist = true, initial = false } = {}) {
-  if (!WGRoutes.get(name) || (!isFullViewMode() && name === 'overview')) return;
+  const full = isFullViewMode();
+  const compactOnly = name === WGRoutes.compactHome.id || name === WGRoutes.compactTools.id;
+  if (full ? !WGRoutes.get(name) : name === 'overview' || (!compactOnly && !WGRoutes.get(name))) return;
   const target = document.querySelector(`.module-content[data-module="${name}"]`);
   if (!target || state.activeModule === name) return target;
 
-  if (isFullViewMode() && dashboardInitializers.has(name)) {
+  if (dashboardInitializers.has(name)) {
     dashboardInitializers.get(name)();
     dashboardInitializers.delete(name);
   }
@@ -188,11 +217,12 @@ function showModule(name, { persist = true, initial = false } = {}) {
   state.activeModule = name;
 
   WGDashboard.show(name);
+  if (!full) WGCompact.show(name);
   target.classList.add('active');
   document.getElementById('wg-main').scrollTop = 0;
-  setFocusActive?.(name === 'utils' || name === 'overview');
+  setFocusActive?.(name === 'utils' || name === 'overview' || name === WGRoutes.compactHome.id);
 
-  if (persist) chrome.storage.local.set({ [LAST_ACTIVE_MODULE_KEY]: name }).catch(() => {});
+  if (persist && !compactOnly) chrome.storage.local.set({ [LAST_ACTIVE_MODULE_KEY]: name }).catch(() => {});
 
   switch (name) {
     case 'overview':
@@ -1819,27 +1849,6 @@ function initializeUtilities() {
     await toggleUtility('rightClickUnlocker', e.target.checked);
   });
 
-  // Popup Killer — v3.0: wired to content.js via tabs.sendMessage
-  const popupToggle = document.getElementById('toggle-popup-killer');
-  popupToggle?.addEventListener('change', async (e) => {
-    const enabled = e.target.checked;
-    await chrome.storage.local.set({ popupBlockerEnabled: enabled });
-    if (!isInjectableUrl(state.currentUrl)) {
-      showToast('⚠️ Cannot inject on this page', 'warning');
-      e.target.checked = !enabled;
-      return;
-    }
-    try {
-      await sendToPage(state.currentTab?.id, {
-        action: enabled ? 'enablePopupBlocker' : 'disablePopupBlocker'
-      });
-      showToast(`🚫 Popup Blocker ${enabled ? 'ON' : 'OFF'}`, enabled ? 'success' : 'info');
-    } catch (e) {
-      // Content script not yet loaded — use scripting.executeScript fallback
-      await toggleUtility('popupKiller', enabled);
-    }
-  });
-
   // Page Cleaner
   const pageCleanerToggle = document.getElementById('toggle-page-cleaner');
   pageCleanerToggle?.addEventListener('change', async (e) => {
@@ -1884,9 +1893,6 @@ async function loadUtilityStates() {
   if (utilityStates.rightClickUnlocker) {
     document.getElementById('toggle-right-click').checked = true;
   }
-  if (utilityStates.popupKiller) {
-    document.getElementById('toggle-popup-killer').checked = true;
-  }
   if (utilityStates.pageCleaner) {
     document.getElementById('toggle-page-cleaner').checked = true;
   }
@@ -1902,9 +1908,7 @@ async function toggleUtility(name, enabled) {
     showToast(`⚠️ Cannot use ${name} on this page`, 'warning');
     // Revert toggle
     const toggleElement = document.getElementById(
-      name === 'rightClickUnlocker' ? 'toggle-right-click' :
-        name === 'popupKiller' ? 'toggle-popup-killer' :
-          'toggle-page-cleaner'
+      name === 'rightClickUnlocker' ? 'toggle-right-click' : 'toggle-page-cleaner'
     );
     if (toggleElement) toggleElement.checked = !enabled;
     utilityStates[name] = !enabled;
@@ -1912,20 +1916,8 @@ async function toggleUtility(name, enabled) {
     return;
   }
 
-  // Check whitelist before injecting popup killer
-  if (name === 'popupKiller') {
-    const domain = getDomainFromUrl(state.currentUrl);
-    const isWhitelisted = await checkIfWhitelisted(domain);
-
-    if (isWhitelisted && enabled) {
-      showToast('⚠️ Site is whitelisted - popup killer not applied', 'info');
-      return;
-    }
-  }
-
   const tool = {
     rightClickUnlocker: [disableRightClick, enableRightClick],
-    popupKiller: [disablePopupKiller, enableAggressivePopupKiller],
     pageCleaner: [disablePageCleaner, enablePageCleaner]
   }[name];
   try {
@@ -1983,12 +1975,10 @@ async function addCurrentSiteToWhitelist() {
     await updateWhitelistContent();
   }
 
-  // Disable popup killer if currently enabled
-  const { utilityStates = {} } = await chrome.storage.local.get('utilityStates');
-  if (utilityStates.popupKiller) {
-    document.getElementById('toggle-popup-killer').checked = false;
-    utilityStates.popupKiller = false;
-    await chrome.storage.local.set({ utilityStates });
+  if (isInjectableUrl(state.currentUrl)) {
+    await sendToPage(state.currentTab?.id, { action: 'disablePopupBlocker' }).catch(() => {
+      showToast('Site saved. Reload the page to stop blocking popups.', 'info');
+    });
   }
 }
 
@@ -2571,24 +2561,6 @@ async function activatePiP() {
 // ============================================================================
 
 function initializeProFeatures() {
-const darkModeToggle = document.getElementById('toggle-dark-mode');
-  darkModeToggle?.addEventListener('change', async (e) => {
-    const enabled = e.target.checked;
-    await chrome.storage.local.set({ darkModeEnabled: enabled });
-    if (!isInjectableUrl(state.currentUrl)) {
-      showToast('⚠️ Cannot inject on this page', 'warning');
-      e.target.checked = !enabled;
-      return;
-    }
-    try {
-      await sendToPage(state.currentTab?.id, {
-        action: enabled ? 'enableDarkMode' : 'disableDarkMode'
-      });
-      showToast(`🌙 Dark Mode ${enabled ? 'ON' : 'OFF'}`, enabled ? 'success' : 'info');
-    } catch {
-      showToast('This page does not allow extension tools. Try a supported tab from the toolbar.', 'warning');
-    }
-  });
 const nukeBtn = document.getElementById('nuke-history-btn');
   nukeBtn?.addEventListener('click', async () => {
     const input = document.getElementById('history-cleaner-input');
@@ -2618,15 +2590,7 @@ const nukeBtn = document.getElementById('nuke-history-btn');
       nukeBtn.textContent = '💣 Nuke';
     }
   });
-chrome.storage.local.get(['darkModeEnabled', 'popupBlockerEnabled', 'volumeLevel'], (r) => {
-    if (r.darkModeEnabled) {
-      const el = document.getElementById('toggle-dark-mode');
-      if (el) el.checked = true;
-    }
-    if (r.popupBlockerEnabled) {
-      const el = document.getElementById('toggle-popup-killer');
-      if (el) el.checked = true;
-    }
+chrome.storage.local.get(['volumeLevel'], (r) => {
     if (r.volumeLevel !== undefined) {
       const slider = document.getElementById('volume-boost-slider');
       const label = document.getElementById('volume-boost-value');
@@ -2901,7 +2865,7 @@ function initializeFakeFiller() {
 // RESIZER LOGIC
 // ============================================================================
 
-const POPUP_MIN_HEIGHT = 520;
+const POPUP_MIN_HEIGHT = 400;
 const POPUP_DEFAULT_HEIGHT = 560;
 const POPUP_MAX_HEIGHT_LIMIT = 600;
 
@@ -2910,15 +2874,15 @@ function getPopupMaxHeight() {
 }
 
 async function restorePopupHeight() {
-  const data = await chrome.storage.local.get('dashboardHeight');
-  applyPopupHeight(data.dashboardHeight || POPUP_DEFAULT_HEIGHT);
+  const { dashboardHeight } = await chrome.storage.local.get('dashboardHeight').catch(() => ({}));
+  applyPopupHeight(Number.isFinite(dashboardHeight) ? dashboardHeight : POPUP_DEFAULT_HEIGHT);
 }
 
 function applyPopupHeight(height) {
   const minHeight = POPUP_MIN_HEIGHT;
   const maxHeight = getPopupMaxHeight();
   // Ensure within bounds
-  let finalHeight = Math.max(minHeight, Math.min(height, maxHeight));
+  const finalHeight = Math.round(Math.max(minHeight, Math.min(height, maxHeight)));
   document.body.style.height = `${finalHeight}px`;
   document.documentElement.style.height = `${finalHeight}px`;
   document.getElementById('wg-resize-handle').setAttribute('aria-valuenow', String(finalHeight));
@@ -2929,6 +2893,8 @@ function initResizer() {
   if (!handle) return;
 
   document.getElementById('wg-open-dashboard').addEventListener('click', openFullViewDashboard);
+  const saveSize = () => chrome.storage.local.set({ dashboardHeight: Number(handle.getAttribute('aria-valuenow')) })
+    .catch(() => showToast('Could not save popup size', 'warning'));
   handle.addEventListener('keydown', event => {
     const height = Number(handle.getAttribute('aria-valuenow'));
     const next = {
@@ -2940,7 +2906,7 @@ function initResizer() {
     if (!Number.isFinite(next)) return;
     event.preventDefault();
     applyPopupHeight(next);
-    chrome.storage.local.set({ dashboardHeight: Number(handle.getAttribute('aria-valuenow')) }).catch(() => {});
+    saveSize();
   });
 
   let isResizing = false;
@@ -2968,8 +2934,8 @@ function initResizer() {
     document.body.style.cursor = '';
     handle.classList.remove('is-resizing');
 
-    const finalHeight = document.documentElement.clientHeight || document.body.clientHeight;
-    await chrome.storage.local.set({ dashboardHeight: finalHeight });
+    saveSize();
+
   };
 
   const pointerSupported = typeof window.PointerEvent !== 'undefined';

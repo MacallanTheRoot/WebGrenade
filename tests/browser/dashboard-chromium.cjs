@@ -306,17 +306,20 @@ async function main() {
     await reopened.setViewportSize(size);
 
     const popup = await context.newPage();
-    await popup.setViewportSize({ width: 600, height: 560 });
+    await popup.setViewportSize({ width: 380, height: 560 });
     await popup.goto(url);
     await popup.locator(ready).waitFor();
     assert.equal(await popup.locator('html').evaluate(el => el.classList.contains('wg-fullview')), false);
     assert.equal(await popup.locator(searchButton).isVisible(), false);
-    assert.equal(await popup.locator('.module-content.active').getAttribute('data-module'), 'media');
+    await popup.getByRole('combobox', { name: 'Find a tool' }).waitFor();
+    assert.equal(await popup.locator('.module-content.active').getAttribute('data-module'), 'compact-home');
     await capture(popup, '25-popup-compatibility');
     const resizer = popup.getByRole('separator', { name: 'Resize popup' });
     await resizer.focus();
     await popup.keyboard.press('Home');
-    assert.equal(await resizer.getAttribute('aria-valuenow'), '520');
+    assert.equal(await resizer.getAttribute('aria-valuenow'), '400');
+    await popup.getByRole('button', { name: 'All tools' }).focus();
+    await popup.keyboard.press('Enter');
     await popup.locator(selector('settings')).focus();
     await popup.keyboard.press('Enter');
     assert.equal(await popup.locator('.module-content.active').getAttribute('data-module'), 'settings');
@@ -343,11 +346,11 @@ async function main() {
         return {
           width: view.innerWidth,
           full: view.document.documentElement.classList.contains('wg-fullview'),
-          route: view.document.querySelector('[aria-current]').dataset.module,
-          button: view.document.getElementById('wg-open-dashboard').textContent,
+          route: view.document.querySelector('.module-content.active').dataset.module,
+          button: view.document.getElementById('wg-open-dashboard').getAttribute('aria-label'),
         };
       });
-      assert.deepEqual(data, { width: 600, full: false, route: 'media', button: 'Open dashboard' });
+      assert.deepEqual(data, { width: 380, full: false, route: 'compact-home', button: 'Open dashboard' });
       const nativeOpened = context.waitForEvent('page');
       await reopened.evaluate(() =>
         chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('wg-open-dashboard').click());

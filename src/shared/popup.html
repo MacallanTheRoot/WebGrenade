@@ -12,6 +12,15 @@
 
 <body class="wg-obsidian">
   <div class="popup-container" id="wg-workspace">
+    <header class="wg-compact-only wg-compact-header" id="wg-compact-header" inert>
+      <button type="button" id="wg-compact-back" aria-label="Back to Home" title="Back to Home" hidden>
+        <svg class="wg-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#previous"></use></svg>
+      </button>
+      <img src="assets/brand/wordmark.svg" width="204" height="31" alt="WebGrenade">
+      <button type="button" id="wg-open-dashboard" aria-label="Open dashboard" title="Open dashboard">
+        <svg class="wg-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#external"></use></svg>
+      </button>
+    </header>
     <div class="popup-body">
       <a class="wg-dashboard-only wg-skip-link" href="#wg-main">Skip to content</a>
       <aside class="sidebar" id="wg-sidebar" inert>
@@ -49,6 +58,57 @@
           <p role="status">Loading WebGrenade…</p>
           <button type="button" class="wg-button" id="wg-shell-retry" hidden>Reload</button>
         </div>
+
+        <section class="module-content wg-compact-only" data-module="compact-home" aria-labelledby="wg-compact-home-title">
+          <h1 class="wg-visually-hidden" id="wg-compact-home-title" tabindex="-1">Home</h1>
+          <div class="wg-compact-search">
+            <label for="wg-compact-query" class="wg-visually-hidden">Find a tool</label>
+            <div class="wg-compact-field">
+              <svg class="wg-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#search"></use></svg>
+              <input id="wg-compact-query" name="tool" type="text" role="combobox" aria-autocomplete="list"
+                aria-controls="wg-compact-results" aria-expanded="false" autocomplete="off" spellcheck="false" placeholder="Find a tool">
+            </div>
+            <ul id="wg-compact-results" role="listbox" aria-label="Matching tools" hidden></ul>
+            <p id="wg-compact-search-status" role="status" class="wg-visually-hidden"></p>
+          </div>
+          <button type="button" class="wg-compact-context" id="wg-compact-context" disabled>
+            <span class="wg-compact-site-icon" id="wg-compact-site-icon" aria-hidden="true"><svg class="wg-icon" viewBox="0 0 24 24"><use href="assets/icons/line.svg#links"></use></svg></span>
+            <span class="wg-compact-page"><strong id="wg-compact-page-title" dir="auto">Checking current page…</strong><small id="wg-compact-host" dir="ltr"></small></span>
+            <svg class="wg-icon wg-compact-chevron" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#next"></use></svg>
+          </button>
+          <nav class="wg-compact-favorites" id="wg-compact-favorites" aria-label="Quick tools"></nav>
+          <section class="wg-compact-switches" aria-label="Page controls">
+            <label>
+              <svg class="wg-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#dark"></use></svg>
+              <span>Dark Mode</span><input type="checkbox" role="switch" data-page-switch="darkModeEnabled" aria-describedby="wg-compact-switch-status" disabled>
+            </label>
+            <label>
+              <svg class="wg-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#blocker"></use></svg>
+              <span>Popup Blocker</span><input type="checkbox" role="switch" data-page-switch="popupBlockerEnabled" aria-describedby="wg-compact-switch-status" disabled>
+            </label>
+            <p id="wg-compact-switch-status" role="status"></p>
+          </section>
+          <section id="wg-compact-focus" aria-labelledby="wg-focus-session-heading">
+            <div class="wg-compact-focus-actions" id="wg-compact-focus-actions">
+              <button type="button" id="wg-compact-focus-primary" disabled>
+                <svg class="wg-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#play"></use></svg><span>Start</span>
+              </button>
+            </div>
+            <button type="button" class="wg-compact-text-action" id="wg-compact-focus-settings" data-popup-route="utils" data-popup-target="focus-heading">
+              Focus settings
+              <svg class="wg-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#next"></use></svg>
+            </button>
+          </section>
+          <nav class="wg-compact-bottom" aria-label="More destinations">
+            <button type="button" class="wg-compact-text-action" data-popup-route="compact-tools">All tools</button>
+            <button type="button" class="wg-compact-text-action" data-popup-route="settings">Settings</button>
+          </nav>
+        </section>
+
+        <section class="module-content wg-compact-only" data-module="compact-tools">
+          <div class="module-header"><h1 tabindex="-1">All tools</h1></div>
+          <nav id="wg-compact-directory" aria-label="All tools"></nav>
+        </section>
 
         <div class="module-content" data-module="overview">
           <div class="module-header">
@@ -783,11 +843,10 @@
     </div>
     <div class="wg-popup-footer">
       <div class="wg-resize-handle" id="wg-resize-handle" role="separator" tabindex="0" aria-label="Resize popup" aria-orientation="horizontal"
-        aria-controls="wg-main" aria-valuemin="520" aria-valuemax="600" aria-valuenow="560"
+        aria-controls="wg-main" aria-valuemin="400" aria-valuemax="600" aria-valuenow="560"
         title="Drag to resize · Double-click for full view">
-        <span class="wg-resize-handle-label">Drag to resize · Double-click for full view</span>
+        <span class="wg-visually-hidden">Drag or use the arrow keys to resize. Double-click for full view.</span>
       </div>
-      <button type="button" class="btn btn-secondary btn-sm" id="wg-open-dashboard">Open dashboard</button>
     </div>
   </div>
 
@@ -884,6 +943,7 @@
   <script src="dashboard-shell.js"></script>
   <script src="dashboard-layout.js"></script>
   <script src="dashboard-overview.js"></script>
+  <script src="compact-popup.js"></script>
   <script src="popup.js"></script>
 </body>
 

@@ -23,25 +23,18 @@ const WGDashboard = (() => {
   }
 
   function populateNavigation() {
-    const routes = full() ? WGRoutes.routes : WGRoutes.routes.filter(route => route.popup)
-      .sort((a, b) => a.popup[0] - b.popup[0]);
-    for (const route of routes) {
-      const control = document.createElement(full() ? 'a' : 'button');
+    for (const route of WGRoutes.routes) {
+      const control = document.createElement('a');
       const label = document.createElement('span');
       control.className = 'sidebar-btn wg-nav-item';
       control.dataset.module = route.id;
-      control.setAttribute('aria-label', full() ? route.label : route.popup[1]);
-      if (full()) {
-        control.href = href(route.id);
-        control.dataset.route = route.id;
-      } else {
-        control.type = 'button';
-        control.title = route.popup[1];
-      }
+      control.setAttribute('aria-label', route.label);
+      control.href = href(route.id);
+      control.dataset.route = route.id;
       label.className = 'wg-nav-label';
       label.textContent = route.label;
       control.append(icon(route.icon), label);
-      byId(full() && route.id === 'settings' ? 'wg-nav-system' : 'wg-nav-tools').append(control);
+      byId(route.id === 'settings' ? 'wg-nav-system' : 'wg-nav-tools').append(control);
     }
   }
 
@@ -115,8 +108,8 @@ const WGDashboard = (() => {
       history.pushState(null, '', href(route));
     }
     const panel = activate(route);
-    if (!full() || !panel) return;
-    const heading = panel.querySelector('.module-header h1');
+    if (!panel) return;
+    const heading = panel.querySelector('h1');
     const destination = target && byId(target);
     const focus = destination && panel.contains(destination) ? destination : heading;
     focus?.focus({ preventScroll: true });
@@ -236,14 +229,11 @@ const WGDashboard = (() => {
   function initialize(onRoute, saved) {
     if (activate) return;
     activate = onRoute;
-    populateNavigation();
     if (!full()) {
-      byId('wg-module-nav').addEventListener('click', event => {
-        const button = event.target.closest('.sidebar-btn');
-        if (button) activate(button.dataset.module);
-      });
+      WGCompact.initialize();
       return;
     }
+    populateNavigation();
     setupSidebar(saved);
     setupCommandPalette();
     document.addEventListener('click', event => {
@@ -264,6 +254,7 @@ const WGDashboard = (() => {
     byId('wg-shell-loading').hidden = true;
     byId('wg-main').removeAttribute('aria-busy');
     for (const id of ['wg-sidebar', 'wg-toolbar']) byId(id).removeAttribute('inert');
+    byId('wg-compact-header').removeAttribute('inert');
     byId('wg-workspace').dataset.ready = 'true';
   }
 

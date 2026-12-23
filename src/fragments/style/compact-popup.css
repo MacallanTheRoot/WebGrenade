@@ -1,0 +1,399 @@
+/* Toolbar action shell. Shared module panels keep their existing component styles. */
+.wg-fullview .wg-compact-only,
+.wg-fullview .module-content.wg-compact-only.active {
+  display: none !important;
+}
+
+html:not(.wg-fullview) {
+  inline-size: 380px;
+  max-inline-size: 100%;
+  block-size: 560px;
+  min-block-size: 0;
+}
+
+html:not(.wg-fullview) body {
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  max-block-size: 100vh;
+  background: var(--wg-canvas);
+}
+
+html:not(.wg-fullview) :is(.sidebar, #wg-open-dashboard[hidden], #wg-compact-back[hidden]) {
+  display: none;
+}
+
+html:not(.wg-fullview) .popup-container {
+  inline-size: 100%;
+  padding-block-end: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) 16px;
+}
+
+html:not(.wg-fullview) .main-content {
+  min-inline-size: 0;
+  background: var(--wg-canvas);
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
+
+html:not(.wg-fullview) .module-content {
+  padding: 12px 16px 16px;
+  overflow-wrap: anywhere;
+}
+
+html:not(.wg-fullview) .module-content.active { animation: none; }
+html:not(.wg-fullview) .module-header h1 { font-size: 1.375rem; line-height: 1.2; }
+html:not(.wg-fullview) .module-header h1 .wg-icon { inline-size: 20px; block-size: 20px; }
+html:not(.wg-fullview) .wg-popup-footer {
+  position: static;
+  block-size: auto;
+  background: var(--wg-sidebar);
+}
+
+html:not(.wg-fullview) .wg-resize-handle { background: transparent; }
+html:not(.wg-fullview) .wg-resize-handle:hover { background: var(--wg-hover); }
+html:not(.wg-fullview) .wg-resize-handle::before { inline-size: 24px; inset-block-start: 7px; }
+html:not(.wg-fullview) .wg-resize-handle::after { content: none; }
+
+.wg-compact-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 48px;
+  padding-inline: 12px;
+  background: var(--wg-sidebar);
+  border-block-end: 1px solid var(--wg-line);
+}
+
+.wg-compact-header img { max-inline-size: min(58%, 204px); block-size: auto; }
+.wg-compact-header button,
+.wg-compact-text-action,
+.wg-compact-context,
+.wg-compact-favorites button,
+#wg-compact-directory button,
+#wg-compact-focus-primary {
+  border: 0;
+  background: transparent;
+  color: var(--wg-text);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.wg-compact-header button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  inline-size: 44px;
+  block-size: 44px;
+  margin: 0;
+}
+
+.wg-compact-header #wg-open-dashboard { margin-inline: auto 0; }
+.wg-compact-header button:hover,
+.wg-compact-text-action:hover { background: var(--wg-hover); }
+
+html:not(.wg-fullview) .module-content[data-module="compact-home"].active {
+  display: grid !important;
+  align-content: start;
+  gap: 10px;
+  padding-block: 0 4px;
+}
+
+.wg-compact-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 40px;
+  border-block-end: 1px solid var(--wg-line-strong);
+  padding-inline: 8px;
+  color: var(--wg-secondary);
+}
+
+.wg-compact-field input {
+  align-self: stretch;
+  flex: 1;
+  min-inline-size: 0;
+  border: 0;
+  background: transparent;
+  color: var(--wg-text);
+  font: inherit;
+}
+
+.wg-compact-field:focus-within { box-shadow: inset 0 -2px var(--wg-focus); }
+.wg-compact-field input::placeholder { color: var(--wg-secondary); }
+.wg-compact-field input:focus-visible { outline: 2px solid var(--wg-focus); outline-offset: -2px; }
+
+#wg-compact-results,
+#wg-compact-search-status:not(.wg-visually-hidden) {
+  padding: 4px;
+  background: var(--wg-surface);
+  border: 1px solid var(--wg-line);
+  color: var(--wg-secondary);
+}
+
+#wg-compact-results li {
+  display: flex;
+  align-items: center;
+  min-block-size: 40px;
+  gap: 10px;
+  padding: 4px 8px;
+  cursor: pointer;
+  color: var(--wg-text);
+}
+
+#wg-compact-results li:is(:hover, [aria-selected="true"]) {
+  background: var(--wg-hover);
+  box-shadow: inset 2px 0 var(--wg-accent);
+}
+
+#wg-compact-search-status:not(.wg-visually-hidden) { padding: 8px; }
+
+.wg-compact-context,
+.wg-compact-favorites button,
+#wg-compact-focus .wg-focus-face {
+  --cut: 8px;
+  clip-path: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut),
+    100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%,
+    0 calc(100% - var(--cut)), 0 var(--cut));
+}
+
+.wg-compact-context,
+.wg-compact-favorites button {
+  background: var(--wg-surface);
+}
+
+.wg-compact-context {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-inline-size: 0;
+  min-block-size: 52px;
+  padding: 4px 12px;
+  text-align: start;
+}
+
+.wg-compact-context:disabled { cursor: default; }
+.wg-compact-context:disabled .wg-compact-chevron { visibility: hidden; }
+.wg-compact-context:disabled strong { color: var(--wg-secondary); }
+.wg-compact-site-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 4px;
+  background: var(--wg-hover);
+  color: var(--wg-secondary);
+}
+.wg-compact-page {
+  flex: 1;
+  min-inline-size: 0;
+  border-inline-start: 1px solid var(--wg-line-strong);
+  padding-inline-start: 12px;
+}
+.wg-compact-page :is(strong, small) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wg-compact-page strong { font-weight: 600; }
+.wg-compact-page small { color: var(--wg-secondary); font-size: var(--wg-type-small); }
+.wg-compact-page small:empty { display: none; }
+
+.wg-compact-favorites {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wg-compact-favorites button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-block-size: 66px;
+  gap: 4px;
+  padding: 4px 8px;
+  line-height: 1.2;
+}
+
+.wg-compact-favorites .wg-icon { inline-size: 24px; block-size: 24px; }
+.wg-compact-context:enabled:hover,
+.wg-compact-favorites button:hover { background: var(--wg-hover); }
+.wg-compact-context:enabled:active,
+.wg-compact-favorites button:active { background: var(--wg-line-strong); }
+
+.wg-compact-context:focus-visible,
+.wg-compact-favorites button:focus-visible,
+#wg-compact-focus-primary:focus-visible {
+  outline: 2px solid var(--wg-focus);
+  outline-offset: -4px;
+}
+
+.wg-compact-switches {
+  border-block: 1px solid var(--wg-line);
+  padding-inline: 8px;
+}
+
+.wg-compact-switches label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  min-block-size: 38px;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.wg-compact-switches label + label { border-block-start: 1px solid var(--wg-line); }
+.wg-compact-switches label:has(input:disabled) { color: var(--wg-muted); cursor: default; }
+.wg-compact-switches input {
+  appearance: none;
+  display: grid;
+  align-items: center;
+  inline-size: 44px;
+  block-size: 24px;
+  padding: 2px;
+  border: 1px solid var(--wg-control-line);
+  border-radius: 12px;
+  background: var(--wg-hover);
+  color: var(--wg-text);
+  cursor: inherit;
+}
+.wg-compact-switches input::before {
+  content: "";
+  inline-size: 16px;
+  block-size: 16px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.wg-compact-switches input:checked {
+  justify-items: end;
+  border-color: var(--wg-accent);
+  background: var(--wg-accent);
+  color: var(--wg-on-accent);
+}
+.wg-compact-switches input:disabled { opacity: .58; }
+#wg-compact-switch-status { color: var(--wg-warning); padding-block: 4px; }
+#wg-compact-switch-status:empty { display: none; }
+
+#wg-compact-focus .wg-focus-face {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  padding: 8px 12px;
+  min-block-size: 91px;
+  --wg-type-timer: 2.625rem;
+  background-size: auto, auto, auto 150%;
+  background-position: center, center, right 44%;
+}
+
+#wg-compact-focus #wg-focus-session-heading {
+  grid-column: 1;
+  display: block;
+  color: var(--wg-secondary);
+  font: 500 var(--wg-type-small)/1.2 var(--wg-sans);
+}
+
+#wg-compact-focus :is(#focus-heading, #focus-phase-label) { display: none; }
+#wg-compact-focus #wg-focus-overview-status {
+  display: block;
+  color: var(--wg-secondary);
+  font-size: var(--wg-type-small);
+  line-height: 1.2;
+}
+#wg-compact-focus .wg-focus-readout {
+  grid-column: 1;
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  flex-direction: row-reverse;
+  justify-content: flex-end;
+  gap: 2px 8px;
+}
+#wg-compact-focus #focus-time { line-height: 1; }
+.wg-compact-focus-actions {
+  grid-column: 2;
+  grid-row: 2;
+  align-self: center;
+}
+#wg-compact-focus-primary {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 1px;
+  min-inline-size: 60px;
+  min-block-size: 44px;
+  padding: 2px 8px;
+  background: var(--wg-accent);
+  color: var(--wg-on-accent);
+  font-size: var(--wg-type-small);
+  font-weight: 600;
+  clip-path: polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px),
+    calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px);
+}
+#wg-compact-focus-primary:enabled:hover { background: var(--wg-accent-hover); }
+#wg-compact-focus-primary:enabled:active { background: var(--wg-accent-pressed); }
+#wg-compact-focus-primary:disabled { background: var(--wg-hover); color: var(--wg-muted); cursor: default; }
+#wg-compact-focus-primary:focus-visible { outline-color: var(--wg-on-accent); }
+#wg-compact-focus .wg-ruler { grid-column: 1 / -1; block-size: 16px; }
+#wg-compact-focus .wg-ruler-ticks {
+  mask: repeating-linear-gradient(to right, #000 0 1px, transparent 1px 6px) center / 100% 5px no-repeat,
+    repeating-linear-gradient(to right, #000 0 1px, transparent 1px 30px);
+}
+#wg-compact-focus .wg-ruler::after { border-inline-width: 4px; border-block-start-width: 4px; }
+
+.wg-compact-text-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  min-block-size: 32px;
+  color: var(--wg-secondary);
+}
+#wg-compact-focus-settings {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  padding-inline: 4px;
+  margin-block: -4px 0;
+  min-block-size: 24px;
+  font-size: var(--wg-type-small);
+}
+#wg-compact-focus .wg-compact-focus-actions { justify-self: end; }
+.wg-compact-text-action .wg-icon { inline-size: 14px; block-size: 14px; }
+.wg-compact-bottom {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-block-start: 1px solid var(--wg-line);
+}
+
+#wg-compact-directory {
+  display: grid;
+  gap: 4px;
+}
+#wg-compact-directory button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  min-block-size: 40px;
+  gap: 12px;
+  padding: 4px 8px;
+  text-align: start;
+  border-block-end: 1px solid var(--wg-line);
+}
+#wg-compact-directory button:hover { background: var(--wg-hover); }
+#wg-compact-directory .wg-icon { inline-size: 20px; block-size: 20px; }
+
+@media (forced-colors: active) {
+  .wg-compact-switches input,
+  .wg-compact-context,
+  .wg-compact-favorites button,
+  #wg-compact-focus-primary { border: 1px solid ButtonText; }
+  .wg-compact-switches input:checked { border-color: Highlight; color: Highlight; }
+  .wg-compact-context:focus-visible,
+  .wg-compact-favorites button:focus-visible,
+  #wg-compact-focus-primary:focus-visible { outline-color: Highlight; }
+}

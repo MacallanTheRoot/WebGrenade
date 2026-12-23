@@ -15,9 +15,6 @@ async function initializePermissionSettings() {
   const addSite = document.getElementById('permission-current-site');
   const allPages = document.getElementById('permission-all-pages');
   const stopPages = document.getElementById('permission-stop-pages');
-  const selectedSite = WGAccess.sitePattern(state.currentUrl);
-  addSite.disabled = !selectedSite;
-  if (selectedSite) addSite.textContent = `Enable automatic tools on ${new URL(state.currentUrl).host}`;
   let revision = 0;
 
   const capabilities = [
@@ -67,6 +64,8 @@ async function initializePermissionSettings() {
 
   async function refresh() {
     const current = ++revision;
+    const pageUrl = state.currentUrl;
+    const selectedSite = WGAccess.sitePattern(pageUrl);
     const { api } = WGAccess;
     const [mode, stored, granted] = await Promise.all([
       WGAccess.dataMode(),
@@ -88,7 +87,7 @@ async function initializePermissionSettings() {
       const has = names.includes(feature);
       const change = has ? () => WGAccess.remove(feature) :
         () => feature === 'cookies'
-          ? selectedSite && requestFeatureAccess(feature, state.currentUrl)
+          ? selectedSite && state.currentUrl === pageUrl && requestFeatureAccess(feature, pageUrl)
           : requestFeatureAccess(feature);
       row(capabilityList, label, description, has, change);
     }
@@ -114,6 +113,8 @@ async function initializePermissionSettings() {
     }
     allPages.disabled = !supported;
     addSite.disabled = !supported || !selectedSite;
+    addSite.textContent = selectedSite ? `Enable automatic tools on ${new URL(pageUrl).host}` :
+      'Enable automatic tools on this site';
     stopPages.disabled = !selected.length;
     const uaGranted = stored.wgUAEnabled && await WGAccess.contains('ua');
     if (current !== revision) return;
@@ -124,8 +125,11 @@ async function initializePermissionSettings() {
   }
 
   async function enablePages(all) {
+    const pageUrl = state.currentUrl;
+    const selectedSite = WGAccess.sitePattern(pageUrl);
+    if (!all && !selectedSite) return false;
     const desired = all ? WGAccess.webSites : [selectedSite];
-    if (!await requestFeatureAccess(all ? 'allPages' : 'site', state.currentUrl)) return false;
+    if (!await requestFeatureAccess(all ? 'allPages' : 'site', pageUrl)) return false;
     const stored = await WGAccess.api.storage.local.get(WGAccess.pagePreference);
     const prior = Array.isArray(stored[WGAccess.pagePreference]) ? stored[WGAccess.pagePreference] : [];
     const next = [...new Set([...prior, ...desired])];

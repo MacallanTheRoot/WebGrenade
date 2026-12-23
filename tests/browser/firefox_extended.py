@@ -22,6 +22,13 @@ def active(driver, tab):
 
 
 def route(driver, name):
+    if not evaluate(driver, "() => document.documentElement.classList.contains('wg-fullview')"):
+        active_panel = evaluate(driver, "() => document.querySelector('.module-content.active').dataset.module")
+        if active_panel == name:
+            return
+        if active_panel != 'compact-home':
+            click(driver, '#wg-compact-back')
+        click(driver, '[data-popup-route="compact-tools"]')
     click(driver, f'.sidebar-btn[data-module="{name}"]')
 
 
