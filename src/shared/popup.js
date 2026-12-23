@@ -122,7 +122,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 async function loadCurrentTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
   renderCurrentTab(tab);
-  if (!Number.isInteger(tab?.id)) return;
+  if (!Number.isInteger(tab?.id) || tab.url?.startsWith(chrome.runtime.getURL(''))) return;
   // Keep the original action target. Do not follow changes to which tab is selected.
   const onUpdated = (tabId, changes, updated) => {
     if (tabId !== tab.id) return;
@@ -148,7 +148,7 @@ function renderCurrentTab(tab) {
   if (state.currentUrl !== previousUrl) {
     document.getElementById('current-url').value = state.currentUrl;
     if (state.activeModule === 'link') updateLinkPreview();
-    permissionSettingsRefresh?.();
+    if (state.activeModule === 'settings') permissionSettingsRefresh?.();
   }
   WGCompact.showContext(tab);
   updatePageSwitches?.();
