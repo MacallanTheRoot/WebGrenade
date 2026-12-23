@@ -62,10 +62,10 @@
       const startedAt = legacy ? saved.deadline - maxRemaining : saved.startedAt;
       const recognized = legacy ? saved.deadline <= now + maxRemaining + 24 * 60 * minute
         : typeof saved.runId === 'string' && runIdPattern.test(saved.runId);
-      const length = saved.deadline - startedAt;
-      if (recognized && timestamp(startedAt) && length > 0 && length <= maxRemaining) {
+      if (recognized && timestamp(startedAt) && startedAt < saved.deadline &&
+          saved.deadline - startedAt <= maxRemaining) {
         const runId = legacy ? crypto.randomUUID() : saved.runId;
-        return running({ ...state, phase: saved.phase, runId }, startedAt, length);
+        return running({ ...state, phase: saved.phase, runId }, startedAt, saved.deadline - startedAt);
       }
     }
 

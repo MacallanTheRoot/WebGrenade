@@ -552,6 +552,41 @@ for (const distribution of ['chrome', 'firefox']) {
     assert.equal(f.operations.notifications, 1);
   });
 
+  run('deadline arithmetic crosses DST boundaries using elapsed milliseconds', async () => {
+    const f = setup();
+    f.setTime(Date.UTC(2026, 2, 8, 6, 59, 45));
+    f.boot();
+    const { state } = await f.command('start', { focusMinutes: 1 });
+    assert.equal(state.deadline, Date.UTC(2026, 2, 8, 7, 0, 45));
+    f.setTime(Date.UTC(2026, 2, 8, 7, 0, 15));
+    assert.equal((await f.command('pause')).state.remainingMs, 30_000);
+  });
+
+  run('a replacement background can clean up DNR after reset commits but its effects are interrupted', async () => {
+    const original = setup({ focusBlockedSites: ['localhost'] });
+    original.boot();
+    await original.command('start');
+    const held = original.hold('dnr');
+    const reset = original.command('reset');
+    await held.waiting;
+    assert.equal(original.storage.focusTimerState.status, 'idle');
+    assert.ok(original.session.has(3000));
+    const recovery = original.alarms.get(recoveryName);
+    assert.ok(recovery, 'Recovery alarm must precede the durable write');
+
+    // A new context adopts the persisted snapshot and surviving browser effects.
+    const restarted = setup(original.storage);
+    restarted.session.set(3000, original.session.get(3000));
+    restarted.alarms.set(recoveryName, recovery);
+    restarted.boot();
+    await restarted.fire(recovery.scheduledTime, recovery);
+    assert.equal(restarted.storage.focusTimerState.status, 'idle');
+    assert.equal(restarted.session.size, 0);
+    assert.equal(restarted.alarms.size, 0);
+    held.release();
+    await reset;
+  });
+
   run('elapsed-time reads do not persist or mutate browser effects during an unchanged phase', async () => {
     const f = setup({ focusBlockedSites: ['localhost'] });
     f.boot();
