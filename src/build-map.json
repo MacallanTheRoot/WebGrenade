@@ -16,6 +16,8 @@
     "assets/icons/LUCIDE-LICENSE.txt",
     "assets/icons/line.svg",
     "content.js",
+    "dashboard-routes.js",
+    "dashboard-shell.js",
     "design-primitives.js",
     "external-services.js",
     "feed-content.js",
@@ -58,7 +60,8 @@
         "fragments/style/permissions.css",
         "fragments/style/components.css",
         "fragments/style/focus-visuals.css",
-        "fragments/style/foundations.css"
+        "fragments/style/foundations.css",
+        "fragments/style/dashboard.css"
       ]
     },
     "firefox": {
@@ -78,7 +81,8 @@
         "fragments/style/permissions.css",
         "fragments/style/components.css",
         "fragments/style/focus-visuals.css",
-        "fragments/style/foundations.css"
+        "fragments/style/foundations.css",
+        "fragments/style/dashboard.css"
       ]
     }
   }

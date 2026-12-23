@@ -7,55 +7,69 @@
   <meta http-equiv="x-dns-prefetch-control" content="off">
   <title>WebGrenade - Dashboard</title>
   <link rel="stylesheet" href="style.css">
+  <script src="dashboard-routes.js"></script>
 </head>
 
 <body class="wg-obsidian">
-  <div class="popup-container">
+  <div class="popup-container" id="wg-workspace">
     <div class="popup-body">
-      <aside class="sidebar">
-      <div class="sidebar-header">
-        <img class="wg-sidebar-mark" src="assets/brand/monogram.svg" width="44" height="23" alt="WebGrenade">
-      </div>
+      <a class="wg-dashboard-only wg-skip-link" href="#wg-main">Skip to content</a>
+      <aside class="sidebar" id="wg-sidebar" inert>
+        <div class="sidebar-header">
+          <img class="wg-sidebar-mark" src="assets/brand/monogram.svg" width="44" height="23" alt="WebGrenade">
+          <img class="wg-dashboard-only wg-sidebar-wordmark" src="assets/brand/wordmark.svg" width="216" height="32" alt="WebGrenade">
+        </div>
+        <nav class="sidebar-nav" id="wg-module-nav" aria-label="Modules">
+          <div id="wg-nav-tools"></div>
+          <div class="wg-dashboard-only" id="wg-nav-system"></div>
+        </nav>
+        <div class="wg-dashboard-only wg-sidebar-controls">
+          <button type="button" class="wg-icon-button" id="wg-sidebar-toggle" aria-controls="wg-module-nav"
+            aria-expanded="true" aria-label="Collapse navigation"></button>
+          <span id="wg-shell-version"></span>
+        </div>
+      </aside>
 
-      <nav class="sidebar-nav" aria-label="Modules">
-        <button class="sidebar-btn active" data-module="media" title="Media Center" aria-label="Media Center" aria-current="page">
-          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#media"></use></svg>
+      <header class="wg-dashboard-only wg-app-toolbar" id="wg-toolbar" inert>
+        <button type="button" class="wg-tool-search" id="wg-tool-search" aria-haspopup="dialog"
+          aria-controls="wg-command-palette" aria-expanded="false">
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#search"></use></svg>
+          <span>Search tools</span>
+          <kbd class="wg-keycap" id="wg-search-key" aria-hidden="true">Ctrl K</kbd>
         </button>
-        <button class="sidebar-btn" data-module="lyrics" title="Genius Lyrics" aria-label="Genius Lyrics">
-          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#music"></use></svg>
-        </button>
-        <button class="sidebar-btn" data-module="link" title="Link Station" aria-label="Link Station">
-          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#links"></use></svg>
-        </button>
-        <button class="sidebar-btn" data-module="quicknotes" title="Quick Notes" aria-label="Quick Notes">
-          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#notes"></use></svg>
-        </button>
-        <button class="sidebar-btn" data-module="password" title="Security Hub" aria-label="Security Hub">
-          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#password"></use></svg>
-        </button>
-        <button class="sidebar-btn" data-module="cookies" title="Cookie Manager" aria-label="Cookie Manager">
-          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#cookies"></use></svg>
-        </button>
-        <button class="sidebar-btn" data-module="rss" title="RSS Reader" aria-label="RSS Reader">
-          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#feeds"></use></svg>
-        </button>
-        <button class="sidebar-btn" data-module="utils" title="Utilities" aria-label="Utilities">
-          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#utilities"></use></svg>
-        </button>
-        <button class="sidebar-btn" data-module="settings" title="Settings" aria-label="Settings">
-          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#settings"></use></svg>
-        </button>
-      </nav>
-    </aside>
+      </header>
 
-    <main class="main-content">
+      <main class="main-content" id="wg-main" tabindex="-1" aria-busy="true">
+        <div id="wg-shell-loading" class="wg-shell-loading">
+          <p role="status">Loading WebGrenade…</p>
+          <button type="button" class="wg-button" id="wg-shell-retry" hidden>Reload</button>
+        </div>
+
+        <div class="module-content" data-module="overview">
+          <div class="module-header">
+            <h1 tabindex="-1">Overview</h1>
+          </div>
+          <section id="wg-overview-focus" class="wg-overview-focus" aria-labelledby="focus-heading">
+            <a href="?view=full&amp;module=utils" class="wg-button" data-route="utils" data-target="focus-heading">Open Focus controls</a>
+          </section>
+          <section class="wg-overview-tools" aria-labelledby="wg-quick-tools-heading">
+            <h3 id="wg-quick-tools-heading">Quick tools</h3>
+            <div class="wg-surface wg-quick-tools">
+              <a href="?view=full&amp;module=color" data-route="color"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#picker"></use></svg> Color Studio</a>
+              <a href="?view=full&amp;module=password" data-route="password"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#password"></use></svg> Password Generator</a>
+              <a href="?view=full&amp;module=quicknotes" data-route="quicknotes"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#notes"></use></svg> Quick Notes</a>
+              <a href="?view=full&amp;module=link" data-route="link" data-target="current-url"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#qr"></use></svg> QR Code</a>
+            </div>
+          </section>
+          <p class="wg-overview-context">To use tools on a website, open WebGrenade from the browser toolbar on that page.</p>
+        </div>
 
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: MEDIA CENTER                                               -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content active" data-module="media">
+      <div class="module-content" data-module="media">
         <div class="module-header">
-          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#media"></use></svg> Media Center</h2>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#media"></use></svg> Media Center</h1>
           <p class="module-subtitle">Download videos from YouTube</p>
         </div>
         <div class="status-message" id="media-status"></div>
@@ -95,7 +109,7 @@
         <!-- Volume Booster Card -->
         <div class="util-card" style="margin-bottom: 12px;">
           <div class="util-header">
-            <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#volume"></use></svg> Volume Booster</h3>
+            <h3 id="volume-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#volume"></use></svg> Volume Booster</h3>
             <div style="display:flex;align-items:center;gap:10px;">
               <span id="volume-boost-value" class="slider-value-label">100%</span>
               <!-- Master ON/OFF toggle for Volume Booster -->
@@ -132,7 +146,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="lyrics">
         <div class="module-header">
-          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#music"></use></svg> Genius Lyrics</h2>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#music"></use></svg> Genius Lyrics</h1>
           <p class="module-subtitle">Find lyrics for any song</p>
         </div>
 
@@ -188,7 +202,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="link">
         <div class="module-header">
-          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#links"></use></svg> Link Station</h2>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#links"></use></svg> Link Station</h1>
           <p class="module-subtitle">Shorten URLs &amp; generate QR codes</p>
         </div>
         <div class="link-controls">
@@ -237,7 +251,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="quicknotes">
         <div class="module-header">
-          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#notes"></use></svg> Quick Notes / Scratchpad</h2>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#notes"></use></svg> Quick Notes / Scratchpad</h1>
           <p class="module-subtitle">Persistent local notes with markdown append</p>
         </div>
         <div class="form-group">
@@ -255,7 +269,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="password">
         <div class="module-header">
-          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#password"></use></svg> Security Hub</h2>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#password"></use></svg> Security Hub</h1>
           <p class="module-subtitle">Generate secure passwords</p>
         </div>
         <div class="password-display">
@@ -323,7 +337,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="cookies">
         <div class="module-header">
-          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#cookies"></use></svg> Cookie Manager</h2>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#cookies"></use></svg> Cookie Manager</h1>
           <p class="module-subtitle">View and edit cookies for <span id="cookie-domain-display">current site</span></p>
         </div>
         <p id="cookie-access-status" role="status"></p>
@@ -391,7 +405,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="rss">
         <div class="module-header">
-          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#feeds"></use></svg> RSS Feed Reader</h2>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#feeds"></use></svg> RSS Feed Reader</h1>
           <p class="module-subtitle">Add, select or refresh a feed to request it from its website.</p>
         </div>
         <div class="rss-controls">
@@ -424,7 +438,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="utils">
         <div class="module-header">
-          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#utilities"></use></svg> Utilities</h2>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#utilities"></use></svg> Utilities</h1>
           <p class="module-subtitle">Advanced page manipulation tools</p>
         </div>
         <div class="utils-grid">
@@ -499,12 +513,14 @@
 
           <!-- Focus Mode + Site Blocker -->
           <div class="util-card">
-            <div class="wg-focus-face">
-              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#focus"></use></svg> Focus Mode &amp; Site Blocker</h3>
-              <div id="focus-timer-display" class="wg-focus-readout"><span id="focus-phase-label">Loading Focus Timer…</span><time id="focus-time" class="wg-timer" hidden></time></div>
-              <div class="wg-ruler" id="focus-progress-ruler" hidden>
-                <span class="wg-ruler-ticks" aria-hidden="true"></span>
-                <progress class="wg-visually-hidden" aria-label="Focus phase elapsed" max="1" value="0"></progress>
+            <div id="wg-utilities-focus">
+              <div class="wg-focus-face" id="wg-focus-face">
+                <h3 id="focus-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#focus"></use></svg> Focus Mode &amp; Site Blocker</h3>
+                <div id="focus-timer-display" class="wg-focus-readout"><span id="focus-phase-label">Loading Focus Timer…</span><time id="focus-time" class="wg-timer" hidden></time></div>
+                <div class="wg-ruler" id="focus-progress-ruler" hidden>
+                  <span class="wg-ruler-ticks" aria-hidden="true"></span>
+                  <progress class="wg-visually-hidden" aria-label="Focus phase elapsed" max="1" value="0"></progress>
+                </div>
               </div>
             </div>
             <div class="control-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
@@ -546,7 +562,7 @@
           <!-- History Cleaner (NEW) -->
           <div class="util-card">
             <div class="util-header">
-              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#history"></use></svg> History Cleaner</h3>
+              <h3 id="history-cleaner-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#history"></use></svg> History Cleaner</h3>
             </div>
             <p>Wipe all browser history entries matching a domain or URL</p>
             <div class="nuke-row">
@@ -559,7 +575,7 @@
           <!-- Fake Input Filler (Relocated) -->
           <div class="util-card">
             <div class="util-header">
-              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#wand"></use></svg> Fake Input Filler</h3>
+              <h3 id="fake-filler-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#wand"></use></svg> Fake Input Filler</h3>
             </div>
             <p style="margin-bottom: 8px;">Auto-fill forms with random dummy data.</p>
             <button id="fill-forms-btn" class="btn btn-primary btn-block">⚡ Fill All Forms</button>
@@ -574,7 +590,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="color">
         <div class="module-header">
-          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#picker"></use></svg> Color Studio</h2>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#picker"></use></svg> Color Studio</h1>
           <p class="module-subtitle">Pick colors from any webpage</p>
         </div>
         <div class="color-display">
@@ -610,12 +626,12 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="settings">
         <div class="module-header">
-          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#settings"></use></svg> Settings</h2>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#settings"></use></svg> Settings</h1>
           <p class="module-subtitle">Configure API, UA, and extension preferences</p>
         </div>
 
         <section class="settings-section permission-settings" id="permission-settings" aria-labelledby="permission-heading">
-          <h3 class="section-title" id="permission-heading">Permissions</h3>
+          <h3 class="section-title" id="permission-heading" tabindex="-1">Permissions</h3>
           <div class="util-card" id="permission-legacy" hidden>
             <h4>External data sharing</h4>
             <p>Optional services can receive visited page or feed URLs, an image URL or video ID, song search terms, and the key you enter for your RapidAPI provider. Disabling sharing keeps the local tools available and pauses external lookups.</p>
@@ -717,11 +733,30 @@
       </div>
     </main>
     </div>
-    <!-- Drag-to-resize handle -->
-    <div class="wg-resize-handle" id="wg-resize-handle" role="separator" aria-label="Drag to resize popup" title="Drag to resize • Double-click for full view">
-      <span class="wg-resize-handle-label">Drag to resize • Double-click for full view</span>
+    <div class="wg-popup-footer">
+      <div class="wg-resize-handle" id="wg-resize-handle" role="separator" aria-label="Drag to resize popup"
+        title="Drag to resize · Double-click for full view">
+        <span class="wg-resize-handle-label">Drag to resize · Double-click for full view</span>
+      </div>
+      <button type="button" class="btn btn-secondary btn-sm" id="wg-open-dashboard">Open dashboard</button>
     </div>
   </div>
+
+  <div class="wg-sidebar-tooltip" id="wg-sidebar-tooltip" aria-hidden="true" hidden></div>
+  <dialog class="wg-command-palette" id="wg-command-palette" aria-labelledby="wg-command-heading">
+    <div class="wg-command-heading">
+      <h2 id="wg-command-heading">Search tools</h2>
+      <button type="button" class="wg-button" id="wg-command-close" aria-label="Close tool search">Close</button>
+    </div>
+    <label class="wg-command-field">
+      <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#search"></use></svg>
+      <span class="wg-visually-hidden">Tool name or keyword</span>
+      <input type="text" role="combobox" id="wg-command-input" aria-autocomplete="list"
+        aria-controls="wg-command-results" aria-expanded="false" placeholder="Find a tool" autocomplete="off" autofocus>
+    </label>
+    <ul id="wg-command-results" class="wg-command-results" role="listbox" aria-label="Tools" hidden></ul>
+    <p class="wg-command-status" id="wg-command-status" role="status"></p>
+  </dialog>
 
   <div id="toast-container" role="status" aria-live="polite" class="toast-container"></div>
 
@@ -770,6 +805,7 @@
   <script src="design-primitives.js"></script>
   <script src="popup-support.js"></script>
   <script src="permission-settings.js"></script>
+  <script src="dashboard-shell.js"></script>
   <script src="popup.js"></script>
 </body>
 

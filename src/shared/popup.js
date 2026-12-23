@@ -12,7 +12,7 @@
 const state = {
   currentUrl: '',
   currentTab: null,
-  activeModule: 'media',
+  activeModule: null,
   videoData: null,
   apiConfig: null
 };
@@ -34,6 +34,7 @@ function cancelBackgroundRequest(group) {
 
 function cancelModuleRequests(module) {
   if (module === 'link') shortenRequest.cancel();
+  if (module === 'cookies') cookieRead++;
   if (module === 'media') {
     mediaRequest.cancel();
     clearThumbnail();
@@ -50,12 +51,6 @@ function isFullViewMode() {
   return new URLSearchParams(window.location.search).get('view') === 'full';
 }
 
-function initializeLayoutMode() {
-  if (!isFullViewMode()) return;
-  document.documentElement.classList.add('wg-fullview');
-  document.body.classList.add('wg-fullview');
-}
-
 function openFullViewDashboard() {
   const url = chrome.runtime.getURL('popup.html?view=full');
   chrome.tabs.create({ url }).catch(() => {
@@ -69,23 +64,19 @@ function openFullViewDashboard() {
 
 document.addEventListener('DOMContentLoaded', async () => {
   try {
-    initializeLayoutMode();
+    const full = isFullViewMode();
+    const keys = full ? [LAST_ACTIVE_MODULE_KEY, WGRoutes.preferenceKey] : [LAST_ACTIVE_MODULE_KEY];
+    const [stored] = await Promise.all([
+      chrome.storage.local.get(keys).catch(() => ({})),
+      loadApiConfig(),
+      full ? undefined : loadCurrentTab(),
+      full ? undefined : restorePopupHeight()
+    ]);
+    if (!full) initResizer();
+    const explicit = new URLSearchParams(location.search).get('module');
+    const saved = stored[LAST_ACTIVE_MODULE_KEY];
+    const initialModule = WGRoutes.initial(full, explicit, saved);
 
-    // Restore saved custom popup height
-    await restorePopupHeight();
-    
-    // Initialize resize handle listener
-    initResizer();
-
-    // Load current tab info
-    await loadCurrentTab();
-
-    // Load API configuration
-    await loadApiConfig();
-    const initialModule = await getInitialModule();
-
-    // Initialize all modules
-    initializeSidebar();
     initializeMediaCenter();
     initializeLinkStation();
     initializeColorStudio();
@@ -103,10 +94,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeGeniusLyrics(); // Genius Lyrics module
     initializeFakeFiller();   // Fake Input Filler module
 
-    // Show the last visited module (fallback to media)
-    showModule(initialModule);
+    WGDashboard.initialize(showModule, stored[WGRoutes.preferenceKey]);
+    showModule(initialModule, { persist: full || saved !== 'overview', initial: true });
+    WGDashboard.ready(initialModule);
   } catch (error) {
     console.error('Initialization error:', error);
+    WGDashboard.fail();
   }
 });
 
@@ -166,86 +159,53 @@ function hideStatus(elementId) {
 // ============================================================================
 // SIDEBAR NAVIGATION
 // ============================================================================
-function initializeSidebar() {
-  const navBtns = document.querySelectorAll('.sidebar-btn');
-  if (!navBtns.length) return;
-
-  navBtns.forEach(btn => {
-    btn.addEventListener('click', () => {
-      showModule(btn.dataset.module);
-    });
-  });
-}
-
 function initializeUtilitiesButtons() {
-  // Open Color Studio from Utilities card
-  const openColorBtn = document.getElementById('open-color-studio-btn');
-  if (openColorBtn) {
-    openColorBtn.addEventListener('click', () => {
-      showModule('color');
-    });
-  }
+  document.getElementById('open-color-studio-btn').addEventListener('click', () => WGDashboard.navigate('color'));
 }
 
-function showModule(name) {
-  const target = Array.from(document.querySelectorAll('.module-content')).find(panel => panel.dataset.module === name);
-  if (!target) return;
+function showModule(name, { persist = true, initial = false } = {}) {
+  if (!WGRoutes.get(name) || (!isFullViewMode() && name === 'overview')) return;
+  const target = document.querySelector(`.module-content[data-module="${name}"]`);
+  if (!target || state.activeModule === name) return target;
 
-  if (state.activeModule !== name) cancelModuleRequests(state.activeModule);
+  cancelModuleRequests(state.activeModule);
+  const previous = document.querySelector('.module-content.active');
+  previous?.classList.remove('active');
   state.activeModule = name;
-  setFocusActive?.(name === 'utils');
 
-  // reset classes
-  document.querySelectorAll('.module-content').forEach(m => {
-    m.classList.remove('active');
-    m.style.display = 'none';
-  });
-
-  target.style.animation = 'none';
+  WGDashboard.show(name);
   target.classList.add('active');
-  target.style.display = 'block';
-  target.style.opacity = '1';
-  target.style.visibility = 'visible';
-  setTimeout(() => target.style.animation = '', 10);
+  document.getElementById('wg-main').scrollTop = 0;
+  setFocusActive?.(name === 'utils' || name === 'overview');
 
-  // Keep sidebar state aligned even when modules are opened programmatically.
-  document.querySelectorAll('.sidebar-btn').forEach(btn => {
-    const selected = btn.dataset.module === name;
-    btn.classList.toggle('active', selected);
-    if (selected) btn.setAttribute('aria-current', 'page');
-    else btn.removeAttribute('aria-current');
-  });
+  if (persist) chrome.storage.local.set({ [LAST_ACTIVE_MODULE_KEY]: name }).catch(() => {});
 
-  chrome.storage.local.set({ [LAST_ACTIVE_MODULE_KEY]: name }).catch(() => {});
-
-  // Module-specific initializers
-  const routes = {
-    media: () => { updateMediaPanel(); sniffPageVideos(); },
-    link: updateLinkPreview,
-    cookies: loadCookies,
-    rss: () => {
+  switch (name) {
+    case 'media':
+      updateMediaPanel();
+      sniffPageVideos();
+      break;
+    case 'link':
+      updateLinkPreview();
+      break;
+    case 'cookies':
+      loadCookies();
+      break;
+    case 'rss':
       showRSSMessage('Select or refresh a saved feed, or add a feed URL.');
       loadSavedFeeds();
-    },
-    lyrics: detectMediaMetadataForLyrics,
-    utils: updateBlockedCountBadge,
-    settings: () => permissionSettingsRefresh?.()
-  };
-  
-  if (routes[name]) routes[name]();
-}
-
-async function getInitialModule() {
-  const params = new URLSearchParams(window.location.search);
-  if (params.get('view') === 'full' && params.get('module') === 'settings') return 'settings';
-
-  const fallback = 'media';
-  const stored = await chrome.storage.local.get(LAST_ACTIVE_MODULE_KEY);
-  const saved = stored[LAST_ACTIVE_MODULE_KEY];
-
-  if (!saved || typeof saved !== 'string') return fallback;
-  const exists = Array.from(document.querySelectorAll('.module-content')).some(panel => panel.dataset.module === saved);
-  return exists ? saved : fallback;
+      break;
+    case 'lyrics':
+      detectMediaMetadataForLyrics();
+      break;
+    case 'utils':
+      updateBlockedCountBadge();
+      break;
+    case 'settings':
+      if (!initial) permissionSettingsRefresh?.();
+      break;
+  }
+  return target;
 }
 
 async function sendToPage(tabId, message, frameId = 0) {
@@ -2933,14 +2893,6 @@ function getPopupMaxHeight() {
 }
 
 async function restorePopupHeight() {
-  if (isFullViewMode()) {
-    document.body.style.height = '100vh';
-    document.documentElement.style.height = '100vh';
-    document.body.style.width = '100%';
-    document.documentElement.style.width = '100%';
-    return;
-  }
-
   const data = await chrome.storage.local.get('dashboardHeight');
   applyPopupHeight(data.dashboardHeight || POPUP_DEFAULT_HEIGHT);
 }
@@ -2958,10 +2910,7 @@ function initResizer() {
   const handle = document.getElementById('wg-resize-handle');
   if (!handle) return;
 
-  if (isFullViewMode()) {
-    handle.style.display = 'none';
-    return;
-  }
+  document.getElementById('wg-open-dashboard').addEventListener('click', openFullViewDashboard);
 
   let isResizing = false;
   let startY;

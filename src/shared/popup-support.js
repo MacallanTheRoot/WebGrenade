@@ -187,7 +187,7 @@ function initializeFocusTimer() {
     const totalSeconds = Number.isFinite(remaining) ? Math.ceil(Math.max(0, remaining) / 1000) : 0;
     const time = [Math.floor(totalSeconds / 60), totalSeconds % 60]
       .map(value => String(value).padStart(2, '0')).join(':');
-    phaseLabel.textContent = `${phase}${paused ? ' (paused)' : ''} · `;
+    phaseLabel.textContent = `${phase}${paused ? ' (paused)' : ''} `;
     timeDisplay.textContent = time;
     timeDisplay.dateTime = `PT${totalSeconds}S`;
     timeDisplay.hidden = false;

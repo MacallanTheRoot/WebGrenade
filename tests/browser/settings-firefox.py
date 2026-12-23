@@ -79,7 +79,7 @@ def scenarios(fx, visual, driver, output, edition, index, size):
     )
     if index in (2, 4):
         fx.load(driver, full)
-        # The HTML already marks Media current before listeners are installed.
+        select('media')
         fx.wait(driver, lambda d: fx.evaluate(d, """async () =>
           (await chrome.storage.local.get('lastActiveModule')).lastActiveModule === 'media'"""))
         fx.wait(driver, lambda d: d.find_element('css selector', '[aria-current=page]').get_attribute('data-module') == 'media')

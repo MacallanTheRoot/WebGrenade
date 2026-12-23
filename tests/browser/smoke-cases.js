@@ -106,7 +106,7 @@ async ({ name, origin }) => {
     },
     async 'focus-reopen-break'() {
       await route('utils');
-      await wait(() => select('#focus-timer-display').textContent.startsWith('Break ·'),
+      await wait(() => select('#focus-timer-display').textContent.startsWith('Break '),
         'Reopened Focus display: ' + select('#focus-timer-display').textContent);
     },
     async routes() {

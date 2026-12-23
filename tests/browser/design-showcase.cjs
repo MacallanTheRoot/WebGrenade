@@ -179,7 +179,7 @@ async function installed(work) {
       await page.goto(url + route);
       await page.locator('.module-content.active').waitFor();
       if (module !== 'media' || label === 'dashboard-1024') {
-        await page.locator(`button[data-module="${module}"]`).click();
+        await page.locator(`.sidebar-btn[data-module="${module}"]`).click();
       }
       if (module === 'utils') {
         await page.locator('#focus-timer-display').evaluate(el => el.scrollIntoView({ block: 'center' }));
@@ -188,7 +188,7 @@ async function installed(work) {
       assert.equal(data.scrollWidth, width);
       if (stage === 'after') {
         assert.ok(data.loaded.includes('WG Inter') && data.loaded.includes('WG Space Grotesk'));
-        assert.equal(await page.locator('button[aria-current=page]').getAttribute('data-module'), module);
+        assert.equal(await page.locator('.sidebar-btn[aria-current=page]').getAttribute('data-module'), module);
         if (module === 'utils') {
           const ruler = page.locator('#focus-progress-ruler');
           await ruler.waitFor({ state: 'visible' });

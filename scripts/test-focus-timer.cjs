@@ -669,11 +669,11 @@ for (const distribution of ['chrome', 'firefox']) {
     first.activate(true);
     first.requests.shift().resolve(first.snapshot('running', 1001));
     await settlePopup();
-    assert.equal(first.text(), 'Focus · 00:02');
+    assert.equal(first.text(), 'Focus 00:02');
     assert.equal(first.fields.get('focus-time').dateTime, 'PT2S');
     assert.equal(first.timers.size, 1);
     first.runTimer();
-    assert.equal(first.text(), 'Focus · 00:01');
+    assert.equal(first.text(), 'Focus 00:01');
     first.activate(false);
     assert.equal(first.timers.size, 0);
     first.activate(true);
@@ -686,7 +686,7 @@ for (const distribution of ['chrome', 'firefox']) {
     reopened.activate(true);
     reopened.requests.shift().resolve(reopened.snapshot('paused', 850));
     await settlePopup();
-    assert.equal(reopened.text(), 'Focus (paused) · 00:01');
+    assert.equal(reopened.text(), 'Focus (paused) 00:01');
     assert.equal(reopened.fields.get('focus-pause-btn').textContent, 'Resume');
     assert.equal(reopened.timers.size, 0);
     first.document.hidden = false;
@@ -708,7 +708,7 @@ for (const distribution of ['chrome', 'firefox']) {
     reply.state.startedAt = reply.state.deadline - halfPhase;
     resumed.requests.shift().resolve(reply);
     await settlePopup();
-    assert.equal(resumed.text(), 'Focus · 12:30');
+    assert.equal(resumed.text(), 'Focus 12:30');
     assert.equal(resumed.progress(), .5);
   });
 
@@ -728,7 +728,7 @@ for (const distribution of ['chrome', 'firefox']) {
     f.events.get('storage')({ focusBlockedSites: { newValue: ['other.example'] } }, 'local');
     f.requests.shift().resolve({ ...f.snapshot('paused', 501), sites: ['other.example'] });
     await settlePopup();
-    assert.equal(f.text(), 'Focus (paused) · 00:01');
+    assert.equal(f.text(), 'Focus (paused) 00:01');
     assert.equal(sites.value, 'unfinished draft');
     assert.equal(f.timers.size, 0);
   });
@@ -749,7 +749,7 @@ for (const distribution of ['chrome', 'firefox']) {
     f.activate(true);
     f.requests.shift().resolve(f.snapshot('idle'));
     await settlePopup();
-    assert.equal(f.text(), 'Focus · 25:00');
+    assert.equal(f.text(), 'Focus 25:00');
     assert.equal(f.fields.get('focus-start-btn').disabled, false);
   });
 }

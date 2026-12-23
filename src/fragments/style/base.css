@@ -259,7 +259,7 @@ body {
   padding-bottom: var(--spacing-md);
 }
 
-.module-header h2 {
+.module-header h1 {
   font-size: 20px;
   font-weight: 600;
   margin-bottom: var(--spacing-xs);

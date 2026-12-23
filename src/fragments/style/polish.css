@@ -63,7 +63,7 @@ body {
   padding-bottom: var(--wg-space-3);
 }
 
-.module-header h2 {
+.module-header h1 {
   font-family: var(--wg-display);
   font-weight: 600;
   font-size: 1.75rem;
@@ -125,52 +125,4 @@ body {
 .wg-resize-handle:active .wg-resize-handle-label,
 .wg-resize-handle.is-resizing .wg-resize-handle-label {
   color: #ffb27a;
-}
-
-html.wg-fullview,
-body.wg-fullview {
-  width: 100%;
-  max-height: none;
-  min-height: 100vh;
-  overflow: hidden;
-}
-
-body.wg-fullview {
-  padding: 14px;
-}
-
-body.wg-fullview .popup-container {
-  width: min(1280px, 100%);
-  height: calc(100vh - 28px);
-  margin: 0 auto;
-  padding-bottom: 0;
-  border-radius: 5px;
-}
-
-body.wg-fullview .popup-body {
-  min-height: 0;
-}
-
-body.wg-fullview .sidebar {
-  width: 82px;
-}
-
-body.wg-fullview .module-content {
-  padding: 24px 28px;
-}
-
-body.wg-fullview .module-header h2 {
-  font-size: var(--wg-type-heading);
-}
-
-body.wg-fullview .module-subtitle {
-  font-size: var(--wg-type-body);
-}
-
-body.wg-fullview .main-content {
-  overflow-y: auto;
-}
-
-body.wg-fullview .wg-resize-handle {
-  display: none;
 }

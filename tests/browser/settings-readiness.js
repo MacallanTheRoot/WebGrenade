@@ -2,7 +2,7 @@
 async (timeout = 5000) => {
   const deadline = performance.now() + timeout;
   const selectors = {
-    heading: '.module-header h2',
+    heading: '.module-header :is(h1, h2)',
     permission: '#permission-capabilities button',
     userAgent: '#ua-switcher',
     provider: '#provider-preset',
