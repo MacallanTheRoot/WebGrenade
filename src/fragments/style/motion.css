@@ -28,6 +28,17 @@
   /* The grid has one real rail. Only explicit user toggles interpolate its width. */
   .wg-fullview .sidebar[data-motion-resize] {
     transition: inline-size var(--wg-motion-standard) var(--wg-motion-mechanical);
+    overflow: clip;
+  }
+
+  /* Keep sidebar content at the target size while the rail and main grid resize. */
+  .wg-fullview .sidebar[data-motion-resize] > * {
+    inline-size: calc(var(--wg-sidebar-width) - 1px);
+  }
+
+  .wg-fullview .sidebar[data-motion-resize][data-collapsed="true"] > * {
+    inline-size: calc(var(--wg-rail-compact) - 1px);
+    justify-self: center;
   }
 
   .wg-fullview .sidebar[data-motion-resize] .wg-nav-label {

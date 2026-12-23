@@ -1,7 +1,7 @@
 @property --wg-progress {
-  syntax: "<percentage>";
+  syntax: "<number>";
   inherits: true;
-  initial-value: 0%;
+  initial-value: 0;
 }
 
 .wg-focus-face {
@@ -38,8 +38,9 @@
 }
 
 .wg-ruler {
-  --wg-progress: 0%;
+  --wg-progress: 0;
   position: relative;
+  container-type: inline-size;
   display: block;
   min-inline-size: 0;
   height: 27px;
@@ -50,8 +51,9 @@
 .wg-ruler-ticks {
   position: absolute;
   inset: 7px 0 0;
-  background: linear-gradient(to right, var(--wg-accent) var(--wg-progress),
-    var(--wg-progress-remaining) var(--wg-progress));
+  --wg-tick-edge: calc(var(--wg-progress) * 100%);
+  background: linear-gradient(to right, var(--wg-accent) var(--wg-tick-edge),
+    var(--wg-progress-remaining) var(--wg-tick-edge));
   -webkit-mask: repeating-linear-gradient(to right, #000 0 1px, transparent 1px 12px) center / 100% 8px no-repeat,
     repeating-linear-gradient(to right, #000 0 1.5px, transparent 1.5px 72px);
   mask: repeating-linear-gradient(to right, #000 0 1px, transparent 1px 12px) center / 100% 8px no-repeat,
@@ -62,8 +64,9 @@
   content: "";
   position: absolute;
   inset: 7px 0 0;
-  background: linear-gradient(to right, var(--wg-accent) var(--wg-progress),
-    var(--wg-progress-remaining) var(--wg-progress));
+  --wg-tick-edge: calc(var(--wg-progress) * 100%);
+  background: linear-gradient(to right, var(--wg-accent) var(--wg-tick-edge),
+    var(--wg-progress-remaining) var(--wg-tick-edge));
   clip-path: inset(0 0 0 calc(100% - 1px));
 }
 
@@ -71,8 +74,8 @@
   content: "";
   position: absolute;
   inset-block-start: 0;
-  left: var(--wg-progress);
-  transform: translateX(-50%);
+  left: 0;
+  transform: translateX(calc(var(--wg-progress) * 100cqi - 50%));
   border-inline: 5px solid transparent;
   border-block-start: 6px solid var(--wg-accent);
 }

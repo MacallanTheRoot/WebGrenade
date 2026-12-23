@@ -29,6 +29,6 @@ test('Focus ruler keeps semantic progress and visual fill in sync', () => {
   for (const [input, percentage] of [[.25, 25], [3, 100], [NaN, 0]]) {
     setRulerProgress(ruler, input);
     assert.equal(native.value, percentage / 100);
-    assert.equal(properties.get('--wg-progress'), percentage + '%');
+    assert.equal(properties.get('--wg-progress'), String(percentage / 100));
   }
 });

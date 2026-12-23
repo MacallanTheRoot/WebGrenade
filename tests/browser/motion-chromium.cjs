@@ -47,6 +47,16 @@ async function run() {
     assert.deepEqual(tokens, ['0ms', '90ms', '140ms', '170ms', '220ms', '280ms']);
     assert.equal(await page.locator('.module-content.active').evaluate(panel => panel.getAnimations().length), 0);
 
+    const rulerPosition = await page.locator('#focus-progress-ruler').evaluate(ruler => {
+      WGDesign.setRulerProgress(ruler, .5);
+      const pointer = getComputedStyle(ruler, '::after');
+      const offset = new DOMMatrixReadOnly(pointer.transform).m41 + parseFloat(pointer.width) / 2;
+      const expected = ruler.clientWidth / 2;
+      WGDesign.setRulerProgress(ruler, 0);
+      return { offset, expected };
+    });
+    assert.ok(Math.abs(rulerPosition.offset - rulerPosition.expected) < 1, JSON.stringify(rulerPosition));
+
     const slider = await page.evaluate(async () => {
       const rail = document.querySelector('#wg-sidebar');
       const toggle = document.querySelector('#wg-sidebar-toggle');

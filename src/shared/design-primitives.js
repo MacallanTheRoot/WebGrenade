@@ -8,7 +8,7 @@
 
   function setRulerProgress(ruler, value) {
     const progress = normalizeProgress(value);
-    ruler.style.setProperty('--wg-progress', `${progress * 100}%`);
+    ruler.style.setProperty('--wg-progress', String(progress));
     ruler.querySelector('progress').value = progress;
   }
 
