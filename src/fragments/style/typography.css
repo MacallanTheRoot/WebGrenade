@@ -1,0 +1,53 @@
+@font-face {
+  font-family: "WG Inter";
+  src: url("assets/fonts/inter.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "WG Space Grotesk";
+  src: url("assets/fonts/space-grotesk.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "WG JetBrains Mono";
+  src: url("assets/fonts/jetbrains-mono.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+.wg-obsidian {
+  font-family: var(--wg-sans);
+}
+
+.wg-brand,
+.wg-heading,
+.wg-timer {
+  font-family: var(--wg-display);
+  font-weight: 600;
+}
+
+.wg-brand { font-size: var(--wg-type-brand); }
+.wg-heading { font-size: var(--wg-type-heading); line-height: 1.16; }
+.wg-section-heading { font-size: var(--wg-type-section); line-height: 1.25; }
+.wg-widget-heading { font-size: var(--wg-type-widget); line-height: 1.35; }
+.wg-small { font-size: var(--wg-type-small); }
+
+.wg-technical,
+.wg-keycap {
+  font-family: var(--wg-mono);
+}
+
+.wg-timer {
+  color: var(--wg-text);
+  font-size: var(--wg-type-timer);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+  line-height: 1;
+}

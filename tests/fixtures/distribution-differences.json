@@ -4,14 +4,9 @@
     "chrome": "3b21eac0f595852d4f15cf43298fdec00b73e8f8e24fa4f900261109fff25d5b",
     "firefox": "d223eff64d220afbff6861edb683fc7869b27bcc34d1c9a30d492e80bd598225"
   },
-  "icons/icon-128.png": {
-    "reason": "Existing Firefox and Chromium artwork variants.",
-    "chrome": "5258e5f4f6960988229059f440574ad58415cc27b74229904b01c6f609b971a4",
-    "firefox": "f4a6fe6b23d1712018713b266f61aeb23cfb68350132cff38370f1ecfb1a71d3"
-  },
   "style.css": {
     "reason": "Existing ordering difference for the inline checkbox group and small button styles.",
-    "chrome": "644d7c70801949b476c03d621827e9a89dfd15dbe393fe65a355ffbe65d9e33d",
-    "firefox": "bd821e71ff8289fed83c2c70d0f93367eca703c8fe67d18cf1f36922a74f0e59"
+    "chrome": "5c3e7d66cf40167596b072e54856a422caf618c42a4073fba833eb501d8c6864",
+    "firefox": "4abea2748dd8145aad097ac95725691e51fbd311d564db5639c4799724c8c87c"
   }
 }

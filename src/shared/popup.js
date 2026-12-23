@@ -210,7 +210,10 @@ function showModule(name) {
 
   // Keep sidebar state aligned even when modules are opened programmatically.
   document.querySelectorAll('.sidebar-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.module === name);
+    const selected = btn.dataset.module === name;
+    btn.classList.toggle('active', selected);
+    if (selected) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
   });
 
   chrome.storage.local.set({ [LAST_ACTIVE_MODULE_KEY]: name }).catch(() => {});

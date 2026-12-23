@@ -9,75 +9,41 @@
   <link rel="stylesheet" href="style.css">
 </head>
 
-<body>
+<body class="wg-obsidian">
   <div class="popup-container">
     <div class="popup-body">
       <aside class="sidebar">
       <div class="sidebar-header">
-        <span class="logo">💣</span>
+        <img class="wg-sidebar-mark" src="assets/brand/monogram.svg" width="44" height="23" alt="WebGrenade">
       </div>
 
-      <nav class="sidebar-nav">
-        <button class="sidebar-btn active" data-module="media" title="Media Center">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <polygon points="5 3 19 12 5 21 5 3"></polygon>
-          </svg>
+      <nav class="sidebar-nav" aria-label="Modules">
+        <button class="sidebar-btn active" data-module="media" title="Media Center" aria-label="Media Center" aria-current="page">
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#media"></use></svg>
         </button>
-        <button class="sidebar-btn" data-module="lyrics" title="Genius Lyrics">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M9 18V5l12-2v13"></path>
-            <circle cx="6" cy="18" r="3"></circle>
-            <circle cx="18" cy="16" r="3"></circle>
-          </svg>
+        <button class="sidebar-btn" data-module="lyrics" title="Genius Lyrics" aria-label="Genius Lyrics">
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#music"></use></svg>
         </button>
-        <button class="sidebar-btn" data-module="link" title="Link Station">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
-            <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
-          </svg>
+        <button class="sidebar-btn" data-module="link" title="Link Station" aria-label="Link Station">
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#links"></use></svg>
         </button>
-        <button class="sidebar-btn" data-module="quicknotes" title="Quick Notes">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="12" y1="13" x2="16" y2="13"></line>
-            <line x1="12" y1="17" x2="16" y2="17"></line>
-          </svg>
+        <button class="sidebar-btn" data-module="quicknotes" title="Quick Notes" aria-label="Quick Notes">
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#notes"></use></svg>
         </button>
-        <button class="sidebar-btn" data-module="password" title="Security Hub">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
+        <button class="sidebar-btn" data-module="password" title="Security Hub" aria-label="Security Hub">
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#password"></use></svg>
         </button>
-        <button class="sidebar-btn" data-module="cookies" title="Cookie Manager">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="10"></circle>
-            <path d="M12 2a10 10 0 0 1 10 10"></path>
-          </svg>
+        <button class="sidebar-btn" data-module="cookies" title="Cookie Manager" aria-label="Cookie Manager">
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#cookies"></use></svg>
         </button>
-        <button class="sidebar-btn" data-module="rss" title="RSS Reader">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M4 11a9 9 0 0 1 9 9"></path>
-            <path d="M4 4a16 16 0 0 1 16 16"></path>
-            <circle cx="5" cy="19" r="1"></circle>
-          </svg>
+        <button class="sidebar-btn" data-module="rss" title="RSS Reader" aria-label="RSS Reader">
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#feeds"></use></svg>
         </button>
-        <button class="sidebar-btn" data-module="utils" title="Utilities">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="3" width="7" height="7"></rect>
-            <rect x="14" y="3" width="7" height="7"></rect>
-            <rect x="14" y="14" width="7" height="7"></rect>
-            <rect x="3" y="14" width="7" height="7"></rect>
-          </svg>
+        <button class="sidebar-btn" data-module="utils" title="Utilities" aria-label="Utilities">
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#utilities"></use></svg>
         </button>
-        <button class="sidebar-btn" data-module="settings" title="Settings">
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path
-              d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z">
-            </path>
-          </svg>
+        <button class="sidebar-btn" data-module="settings" title="Settings" aria-label="Settings">
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#settings"></use></svg>
         </button>
       </nav>
     </aside>
@@ -89,7 +55,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content active" data-module="media">
         <div class="module-header">
-          <h2>📥 Media Center</h2>
+          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#media"></use></svg> Media Center</h2>
           <p class="module-subtitle">Download videos from YouTube</p>
         </div>
         <div class="status-message" id="media-status"></div>
@@ -129,13 +95,13 @@
         <!-- Volume Booster Card -->
         <div class="util-card" style="margin-bottom: 12px;">
           <div class="util-header">
-            <h3>🔊 Volume Booster</h3>
+            <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#volume"></use></svg> Volume Booster</h3>
             <div style="display:flex;align-items:center;gap:10px;">
               <span id="volume-boost-value" class="slider-value-label">100%</span>
               <!-- Master ON/OFF toggle for Volume Booster -->
-              <label class="toggle-switch" title="Enable / Disable Volume Booster">
-                <input type="checkbox" id="toggle-volume-booster">
-                <span class="toggle-slider"></span>
+              <label class="wg-switch" title="Enable / Disable Volume Booster">
+                <input type="checkbox" role="switch" aria-label="Volume Booster" id="toggle-volume-booster">
+                <span class="wg-switch-track" aria-hidden="true"></span>
               </label>
             </div>
           </div>
@@ -154,7 +120,7 @@
         <!-- Native HTML5 Video Sniffer (v3.2) -->
         <div id="native-video-section" style="display:none;margin-top:8px;">
           <div class="history-header" style="margin-bottom:8px;">
-            <h3 class="section-title">📺 Found on Page</h3>
+            <h3 class="section-title"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#pip"></use></svg> Found on Page</h3>
           </div>
           <div id="native-video-list" class="history-list"></div>
         </div>
@@ -166,7 +132,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="lyrics">
         <div class="module-header">
-          <h2>🎵 Genius Lyrics</h2>
+          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#music"></use></svg> Genius Lyrics</h2>
           <p class="module-subtitle">Find lyrics for any song</p>
         </div>
 
@@ -222,7 +188,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="link">
         <div class="module-header">
-          <h2>🔗 Link Station</h2>
+          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#links"></use></svg> Link Station</h2>
           <p class="module-subtitle">Shorten URLs &amp; generate QR codes</p>
         </div>
         <div class="link-controls">
@@ -271,7 +237,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="quicknotes">
         <div class="module-header">
-          <h2>📒 Quick Notes / Scratchpad</h2>
+          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#notes"></use></svg> Quick Notes / Scratchpad</h2>
           <p class="module-subtitle">Persistent local notes with markdown append</p>
         </div>
         <div class="form-group">
@@ -289,7 +255,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="password">
         <div class="module-header">
-          <h2>🔐 Security Hub</h2>
+          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#password"></use></svg> Security Hub</h2>
           <p class="module-subtitle">Generate secure passwords</p>
         </div>
         <div class="password-display">
@@ -357,7 +323,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="cookies">
         <div class="module-header">
-          <h2>🍪 Cookie Manager</h2>
+          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#cookies"></use></svg> Cookie Manager</h2>
           <p class="module-subtitle">View and edit cookies for <span id="cookie-domain-display">current site</span></p>
         </div>
         <p id="cookie-access-status" role="status"></p>
@@ -425,7 +391,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="rss">
         <div class="module-header">
-          <h2>📰 RSS Feed Reader</h2>
+          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#feeds"></use></svg> RSS Feed Reader</h2>
           <p class="module-subtitle">Add, select or refresh a feed to request it from its website.</p>
         </div>
         <div class="rss-controls">
@@ -458,7 +424,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="utils">
         <div class="module-header">
-          <h2>🛠️ Utilities</h2>
+          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#utilities"></use></svg> Utilities</h2>
           <p class="module-subtitle">Advanced page manipulation tools</p>
         </div>
         <div class="utils-grid">
@@ -467,10 +433,10 @@
 
           <div class="util-card">
             <div class="util-header">
-              <h3>🌙 Dark Mode</h3>
-              <label class="toggle-switch">
-                <input type="checkbox" id="toggle-dark-mode">
-                <span class="toggle-slider"></span>
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#dark"></use></svg> Dark Mode</h3>
+              <label class="wg-switch">
+                <input type="checkbox" role="switch" aria-label="Dark Mode" id="toggle-dark-mode">
+                <span class="wg-switch-track" aria-hidden="true"></span>
               </label>
             </div>
             <p>Invert page colors intelligently while preserving images</p>
@@ -479,10 +445,10 @@
           <!-- Right Click Unlocker -->
           <div class="util-card">
             <div class="util-header">
-              <h3>🛡️ Right Click Unlocker</h3>
-              <label class="toggle-switch">
-                <input type="checkbox" id="toggle-right-click">
-                <span class="toggle-slider"></span>
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#permissions"></use></svg> Right Click Unlocker</h3>
+              <label class="wg-switch">
+                <input type="checkbox" role="switch" aria-label="Right Click Unlocker" id="toggle-right-click">
+                <span class="wg-switch-track" aria-hidden="true"></span>
               </label>
             </div>
             <p>Remove right-click blocking and copy protection</p>
@@ -491,7 +457,7 @@
           <!-- Picture-in-Picture -->
           <div class="util-card">
             <div class="util-header">
-              <h3>📺 Picture-in-Picture</h3>
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#pip"></use></svg> Picture-in-Picture</h3>
               <button id="pip-mode-btn" class="btn btn-secondary btn-sm">Enable PiP</button>
             </div>
             <p>Float video player on top of other windows</p>
@@ -500,7 +466,7 @@
           <!-- Markdown Copier -->
           <div class="util-card">
             <div class="util-header">
-              <h3>📝 Markdown Copier</h3>
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#file"></use></svg> Markdown Copier</h3>
               <button id="copy-markdown-btn" class="btn btn-secondary btn-sm">Copy</button>
             </div>
             <p>Copy page title and URL as markdown link</p>
@@ -509,7 +475,7 @@
           <!-- Color Studio -->
           <div class="util-card">
             <div class="util-header">
-              <h3>🎨 Color Studio</h3>
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#picker"></use></svg> Color Studio</h3>
               <button id="open-color-studio-btn" class="btn btn-secondary btn-sm">Open</button>
             </div>
             <p>Pick colors from any webpage and manage palette</p>
@@ -518,10 +484,10 @@
           <!-- Popup Blocker -->
           <div class="util-card">
             <div class="util-header">
-              <h3>🚫 Popup Blocker <span id="blocked-count-badge" class="badge">0</span></h3>
-              <label class="toggle-switch">
-                <input type="checkbox" id="toggle-popup-killer">
-                <span class="toggle-slider"></span>
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#blocker"></use></svg> Popup Blocker <span id="blocked-count-badge" class="badge">0</span></h3>
+              <label class="wg-switch">
+                <input type="checkbox" role="switch" aria-label="Popup Blocker" id="toggle-popup-killer">
+                <span class="wg-switch-track" aria-hidden="true"></span>
               </label>
             </div>
             <p>Block popups, overlays, and aggressive modals</p>
@@ -533,9 +499,13 @@
 
           <!-- Focus Mode + Site Blocker -->
           <div class="util-card">
-            <div class="util-header" style="align-items:flex-start;flex-direction:column;gap:6px;">
-              <h3>🍅 Focus Mode &amp; Site Blocker</h3>
-              <div id="focus-timer-display" class="strength-text">Loading Focus Timer…</div>
+            <div class="wg-focus-face">
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#focus"></use></svg> Focus Mode &amp; Site Blocker</h3>
+              <div id="focus-timer-display" class="wg-focus-readout">Loading Focus Timer…</div>
+              <div class="wg-ruler" id="focus-progress-ruler" hidden>
+                <span class="wg-ruler-ticks" aria-hidden="true"></span>
+                <progress class="wg-visually-hidden" aria-label="Focus phase elapsed" max="1" value="0"></progress>
+              </div>
             </div>
             <div class="control-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
               <div class="form-group" style="margin:0;">
@@ -564,10 +534,10 @@
           <!-- Page Cleaner -->
           <div class="util-card">
             <div class="util-header">
-              <h3>🗑️ Page Cleaner</h3>
-              <label class="toggle-switch">
-                <input type="checkbox" id="toggle-page-cleaner">
-                <span class="toggle-slider"></span>
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#trash"></use></svg> Page Cleaner</h3>
+              <label class="wg-switch">
+                <input type="checkbox" role="switch" aria-label="Page Cleaner" id="toggle-page-cleaner">
+                <span class="wg-switch-track" aria-hidden="true"></span>
               </label>
             </div>
             <p>Hide ads, sidebars, and distractions</p>
@@ -576,7 +546,7 @@
           <!-- History Cleaner (NEW) -->
           <div class="util-card">
             <div class="util-header">
-              <h3>💣 History Cleaner</h3>
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#history"></use></svg> History Cleaner</h3>
             </div>
             <p>Wipe all browser history entries matching a domain or URL</p>
             <div class="nuke-row">
@@ -589,7 +559,7 @@
           <!-- Fake Input Filler (Relocated) -->
           <div class="util-card">
             <div class="util-header">
-              <h3>🪄 Fake Input Filler</h3>
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#wand"></use></svg> Fake Input Filler</h3>
             </div>
             <p style="margin-bottom: 8px;">Auto-fill forms with random dummy data.</p>
             <button id="fill-forms-btn" class="btn btn-primary btn-block">⚡ Fill All Forms</button>
@@ -604,7 +574,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="color">
         <div class="module-header">
-          <h2>🎨 Color Studio</h2>
+          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#picker"></use></svg> Color Studio</h2>
           <p class="module-subtitle">Pick colors from any webpage</p>
         </div>
         <div class="color-display">
@@ -640,7 +610,7 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <div class="module-content" data-module="settings">
         <div class="module-header">
-          <h2>⚙️ Settings</h2>
+          <h2><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#settings"></use></svg> Settings</h2>
           <p class="module-subtitle">Configure API, UA, and extension preferences</p>
         </div>
 
@@ -671,7 +641,7 @@
 
         <!-- User-Agent Switcher (NEW) -->
         <div class="settings-section">
-          <h3 class="section-title">🎭 Browser Mask &amp; UA Switcher</h3>
+          <h3 class="section-title"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#eye"></use></svg> Browser Mask &amp; UA Switcher</h3>
           <div class="form-group">
             <label for="ua-switcher">User-Agent Profile</label>
             <select id="ua-switcher" class="control-select">
@@ -686,10 +656,10 @@
           </div>
           <div class="util-card" style="margin-top: 8px;">
             <div class="util-header">
-              <h3>🔄 Browser Mask</h3>
-              <label class="toggle-switch">
-                <input type="checkbox" id="toggle-browser-mask">
-                <span class="toggle-slider"></span>
+              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#reset"></use></svg> Browser Mask</h3>
+              <label class="wg-switch">
+                <input type="checkbox" role="switch" aria-label="Browser Mask" id="toggle-browser-mask">
+                <span class="wg-switch-track" aria-hidden="true"></span>
               </label>
             </div>
             <p>Automatically swap your Chrome UA to Firefox and vice-versa</p>
@@ -797,6 +767,7 @@
   <script src="vendor/qrcode-generator.js"></script>
   <script src="local-qr.js"></script>
   <script src="utils.js"></script>
+  <script src="design-primitives.js"></script>
   <script src="popup-support.js"></script>
   <script src="permission-settings.js"></script>
   <script src="popup.js"></script>

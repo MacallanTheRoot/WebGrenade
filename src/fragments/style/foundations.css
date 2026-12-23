@@ -1,0 +1,94 @@
+/* Existing extension markup and shared presentation tokens. */
+.wg-sidebar-mark { object-fit: contain; }
+
+.wg-obsidian .sidebar-btn .wg-icon {
+  width: 22px;
+  height: 22px;
+  stroke-width: 1.75;
+}
+
+.wg-obsidian .module-header .wg-icon {
+  width: 1em;
+  height: 1em;
+  color: var(--wg-icon-color);
+  margin-inline-end: var(--wg-space-1);
+}
+
+.wg-obsidian .util-header .wg-icon,
+.wg-focus-face h3 .wg-icon,
+.wg-obsidian .section-title .wg-icon {
+  width: 1rem;
+  height: 1rem;
+  color: var(--wg-icon-color);
+}
+
+.wg-obsidian .util-card:hover { border-color: var(--wg-line); }
+.wg-obsidian .history-item,
+.wg-obsidian .rss-item,
+.wg-obsidian .cookie-item { border-color: var(--wg-line); }
+
+.wg-obsidian .btn {
+  min-block-size: 28px;
+  min-inline-size: 24px;
+  box-shadow: none;
+}
+
+.wg-obsidian .btn-primary { color: var(--wg-on-accent); }
+
+.wg-obsidian .btn-primary:active {
+  background: var(--wg-accent-pressed);
+  border-color: var(--wg-accent-pressed);
+}
+
+.wg-obsidian .btn-danger {
+  background: var(--wg-danger);
+  border-color: var(--wg-danger);
+  color: var(--wg-on-accent);
+}
+
+.wg-obsidian .btn-danger:hover {
+  background: var(--wg-danger-hover);
+  border-color: var(--wg-danger-hover);
+}
+
+.wg-obsidian .btn:disabled {
+  background: var(--wg-surface);
+  border-color: var(--wg-line-strong);
+  color: var(--wg-disabled-text);
+  opacity: 1;
+  cursor: default;
+}
+
+.wg-obsidian :is(.btn, .input-field, .control-select):focus-visible { box-shadow: none; }
+.wg-obsidian :is(.input-field, .control-select)::placeholder { color: var(--wg-muted); }
+
+.wg-obsidian .wg-resize-handle {
+  background: var(--wg-sidebar);
+  border-color: var(--wg-line-strong);
+}
+
+.wg-obsidian .wg-resize-handle-label {
+  color: var(--wg-muted);
+  letter-spacing: 0;
+  font-size: .625rem;
+}
+
+.wg-obsidian .wg-focus-face h3 {
+  font-size: var(--wg-type-body);
+  margin: 0;
+}
+
+.wg-focus-readout {
+  font-family: var(--wg-display);
+  font-size: clamp(1.25rem, 3vw, 2rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.wg-ruler[hidden] { display: none; }
+
+@media (forced-colors: active) {
+  .wg-obsidian .sidebar-btn.active { border-inline-start-color: Highlight; }
+  .wg-obsidian :is(.btn, .input-field, .control-select):focus-visible { outline-color: Highlight; }
+}

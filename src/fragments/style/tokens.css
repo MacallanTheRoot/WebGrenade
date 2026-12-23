@@ -1,0 +1,99 @@
+/* Obsidian V4. This stylesheet belongs to extension documents and the local showcase. */
+.wg-obsidian {
+  color-scheme: dark;
+
+  --wg-carbon: #090b0e;
+  --wg-graphite-950: #0d1013;
+  --wg-graphite-900: #14171b;
+  --wg-graphite-850: #191c20;
+  --wg-graphite-800: #20242a;
+  --wg-orange: #ff761b;
+
+  --wg-canvas: var(--wg-carbon);
+  --wg-sidebar: var(--wg-graphite-950);
+  --wg-surface: var(--wg-graphite-900);
+  --wg-raised: var(--wg-graphite-850);
+  --wg-hover: var(--wg-graphite-800);
+  --wg-field: var(--wg-carbon);
+  --wg-line: #282d33;
+  --wg-line-strong: #393f47;
+  --wg-control-line: #656f7b;
+  --wg-text: #f4f2ed;
+  --wg-secondary: #b0b7c0;
+  --wg-muted: #949da9;
+  --wg-accent: var(--wg-orange);
+  --wg-accent-hover: #ff914d;
+  --wg-accent-pressed: #eb6610;
+  --wg-on-accent: #0b0d0f;
+  --wg-focus: #ffad75;
+  --wg-selected: #222427;
+  --wg-disabled-text: #929ba6;
+  --wg-danger: #ff9b9b;
+  --wg-danger-hover: #ffc1bd;
+  --wg-warning: #ffc477;
+  --wg-success: #8fdbad;
+  --wg-info: #9fcaff;
+  --wg-overlay: rgb(4 5 7 / 78%);
+  --wg-icon-color: var(--wg-secondary);
+  --wg-progress-remaining: var(--wg-muted);
+  --wg-shadow-dialog: 0 12px 36px rgb(0 0 0 / 48%);
+
+  --wg-space-1: 4px;
+  --wg-space-2: 8px;
+  --wg-space-3: 12px;
+  --wg-space-4: 16px;
+  --wg-space-5: 20px;
+  --wg-space-6: 24px;
+  --wg-space-8: 32px;
+  --wg-space-10: 40px;
+  --wg-space-12: 48px;
+  --wg-space-16: 64px;
+  --wg-popup-padding: var(--wg-space-4);
+  --wg-page-padding: var(--wg-space-6);
+  --wg-sidebar-width: 248px;
+  --wg-navigation-height: var(--wg-space-12);
+  --wg-icon-gap: var(--wg-space-2);
+  --wg-grid-gap: var(--wg-space-4);
+  --wg-widget-padding: var(--wg-space-5);
+  --wg-toolbar-padding: var(--wg-space-3);
+  --wg-cut-small: 5px;
+  --wg-cut-medium: 9px;
+  --wg-cut-large: 13px;
+
+  --wg-sans: "WG Inter", system-ui, sans-serif;
+  --wg-display: "WG Space Grotesk", var(--wg-sans);
+  --wg-mono: "WG JetBrains Mono", ui-monospace, monospace;
+  --wg-type-small: .75rem;
+  --wg-type-body: .875rem;
+  --wg-type-widget: 1.125rem;
+  --wg-type-section: 1.375rem;
+  --wg-type-heading: 2rem;
+  --wg-type-brand: 1.375rem;
+  --wg-type-timer: clamp(2.5rem, 7vw, 4.5rem);
+
+  --wg-ease: cubic-bezier(.22, 1, .36, 1);
+  --wg-instant: 80ms;
+  --wg-hover-time: 140ms;
+  --wg-control-time: 160ms;
+  --wg-navigation-time: 180ms;
+  --wg-panel-time: 200ms;
+  --wg-dialog-time: 220ms;
+  --wg-layer-tooltip: 2;
+  --wg-layer-toast: 50;
+}
+
+.wg-obsidian ::selection {
+  background: var(--wg-accent);
+  color: var(--wg-on-accent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wg-obsidian {
+    --wg-instant: 0ms;
+    --wg-hover-time: 0ms;
+    --wg-control-time: 0ms;
+    --wg-navigation-time: 0ms;
+    --wg-panel-time: 0ms;
+    --wg-dialog-time: 0ms;
+  }
+}

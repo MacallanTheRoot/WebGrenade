@@ -131,6 +131,7 @@ async function initializeNotes() {
 
 function initializeFocusTimer() {
   const display = document.getElementById('focus-timer-display');
+  const ruler = document.getElementById('focus-progress-ruler');
   const focus = document.getElementById('focus-minutes');
   const rest = document.getElementById('break-minutes');
   const start = document.getElementById('focus-start-btn');
@@ -164,6 +165,7 @@ function initializeFocusTimer() {
     sites.disabled = save.disabled = disabled;
     pause.textContent = paused ? 'Resume' : 'Pause';
 
+    ruler.hidden = unavailable || !current;
     if (unavailable) {
       display.textContent = 'Focus Timer unavailable. Switch back or reopen to retry.';
       if (visible() && !busy && !retried) {
@@ -184,6 +186,7 @@ function initializeFocusTimer() {
     const time = [Math.floor(totalSeconds / 60), totalSeconds % 60]
       .map(value => String(value).padStart(2, '0')).join(':');
     display.textContent = `${phase}${paused ? ' (paused)' : ''} · ${time}`;
+    WGDesign.setRulerProgress(ruler, limit > 0 ? 1 - remaining / limit : 0);
 
     if (!visible() || !running || busy) return;
     if (now < current.startedAt || remaining <= 0) {

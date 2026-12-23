@@ -1,0 +1,54 @@
+.wg-focus-face {
+  display: grid;
+  gap: var(--wg-space-3);
+  min-inline-size: 0;
+  padding: var(--wg-space-4);
+  color: var(--wg-text);
+  background: linear-gradient(0deg, #0a0c0e 0 21px, transparent 62px),
+    linear-gradient(90deg, #0a0c0e 8%, rgb(10 12 14 / 68%) 35%, transparent 68%),
+    url("assets/artwork/obsidian-relief.webp") center right / cover no-repeat, #0a0c0e;
+  border: 1px solid var(--wg-line);
+}
+
+.wg-focus-face--compact {
+  background-position: center, center, center right -24px;
+  background-size: auto, auto, auto 100%;
+  --wg-type-timer: 2.5rem;
+}
+
+.wg-ruler {
+  --wg-progress: 0%;
+  position: relative;
+  display: block;
+  min-inline-size: 0;
+  height: 27px;
+  margin-inline: 5px;
+  direction: ltr;
+}
+
+.wg-ruler-ticks {
+  position: absolute;
+  inset: 7px 0 0;
+  background: linear-gradient(to right, var(--wg-accent) var(--wg-progress),
+    var(--wg-progress-remaining) var(--wg-progress));
+  -webkit-mask: repeating-linear-gradient(to right, #000 0 1px, transparent 1px 12px) center / 100% 8px no-repeat,
+    repeating-linear-gradient(to right, #000 0 1.5px, transparent 1.5px 72px);
+  mask: repeating-linear-gradient(to right, #000 0 1px, transparent 1px 12px) center / 100% 8px no-repeat,
+    repeating-linear-gradient(to right, #000 0 1.5px, transparent 1.5px 72px);
+  border-right: 1px solid var(--wg-progress-remaining);
+}
+
+.wg-ruler::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  left: var(--wg-progress);
+  transform: translateX(-50%);
+  border-inline: 5px solid transparent;
+  border-block-start: 6px solid var(--wg-accent);
+}
+
+@media (forced-colors: active) {
+  .wg-focus-face { background: Canvas; }
+  .wg-ruler { --wg-accent: Highlight; --wg-progress-remaining: CanvasText; forced-color-adjust: none; }
+}

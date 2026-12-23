@@ -19,9 +19,15 @@ MAP = 'build-map.json'
 OWNER = '.webgrenade-build'
 RUNTIME_MTIME = 315532800  # 1980-01-01 UTC
 RUNTIME_TYPES = {'.css', '.html', '.js', '.json', '.png'}
+DESIGN_ASSET_TYPES = {
+    'artwork': {'.webp'},
+    'brand': {'.svg'},
+    'fonts': {'.woff2', '.txt'},
+    'icons': {'.svg', '.txt'},
+}
 DEVELOPMENT_NAMES = {'node_modules', 'tests', 'test', 'coverage', 'profiles', 'evidence',
                      'webgrenade-rollout', 'package.json', 'package-lock.json', 'secrets.json',
-                     'config.private.json'}
+                     'config.private.json', 'showcase', 'design'}
 
 
 def unique_object(pairs):
@@ -43,9 +49,13 @@ def validate_path(name):
 def runtime_path(name):
     validate_path(name)
     path = PurePosixPath(name)
+    design_asset = (len(path.parts) == 3 and path.parts[0] == 'assets'
+                    and path.suffix in DESIGN_ASSET_TYPES.get(path.parts[1], set())
+                    and (path.suffix != '.txt' or path.name.endswith('-LICENSE.txt')
+                         or path.name.endswith('-OFL.txt')))
     if (DEVELOPMENT_NAMES.intersection(part.lower() for part in path.parts)
             or re.search(r'(^test[-.]|[.-](?:test|spec)\.)', path.name, re.I)
-            or (name != 'LICENSE' and path.suffix not in RUNTIME_TYPES)):
+            or (name != 'LICENSE' and not design_asset and path.suffix not in RUNTIME_TYPES)):
         raise ValueError(f'unexpected runtime destination {name!r}')
 
 

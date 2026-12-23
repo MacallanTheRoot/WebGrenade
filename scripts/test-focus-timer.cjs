@@ -610,12 +610,15 @@ function popupFixture() {
     getElementById(id) {
       if (!fields.has(id)) fields.set(id, {
         value: '', disabled: true,
+        style: { setProperty() {} },
+        querySelector: () => ({}),
         addEventListener: (name, callback) => listen(id + ':' + name, callback)
       });
       return fields.get(id);
     }
   };
   const context = vm.createContext({
+    WGDesign: require('../src/shared/design-primitives.js'),
     chrome: {
       storage: { onChanged: { addListener: callback => listen('storage', callback) } },
       runtime: { sendMessage: message => new Promise((resolve, reject) => requests.push({ message, resolve, reject })) }

@@ -1,10 +1,26 @@
 {
   "shared": [
     "LICENSE",
+    "assets/artwork/obsidian-relief.webp",
+    "assets/brand/monogram-dark.svg",
+    "assets/brand/monogram-small.svg",
+    "assets/brand/monogram-white.svg",
+    "assets/brand/monogram.svg",
+    "assets/brand/wordmark.svg",
+    "assets/fonts/inter-OFL.txt",
+    "assets/fonts/inter.woff2",
+    "assets/fonts/jetbrains-mono-OFL.txt",
+    "assets/fonts/jetbrains-mono.woff2",
+    "assets/fonts/space-grotesk-OFL.txt",
+    "assets/fonts/space-grotesk.woff2",
+    "assets/icons/LUCIDE-LICENSE.txt",
+    "assets/icons/line.svg",
     "content.js",
+    "design-primitives.js",
     "external-services.js",
     "feed-content.js",
     "focus-background.js",
+    "icons/icon-128.png",
     "icons/icon-16.png",
     "icons/icon-48.png",
     "inject.js",
@@ -30,17 +46,19 @@
         "browsers/chrome/background-imports.js",
         "shared/background.js"
       ],
-      "icons/icon-128.png": [
-        "browsers/chrome/icons/icon-128.png"
-      ],
       "manifest.json": [
         "browsers/chrome/manifest.json"
       ],
       "style.css": [
+        "fragments/style/tokens.css",
+        "fragments/style/typography.css",
         "fragments/style/base.css",
         "fragments/style/polish.css",
         "fragments/style/controls.css",
-        "fragments/style/permissions.css"
+        "fragments/style/permissions.css",
+        "fragments/style/components.css",
+        "fragments/style/focus-visuals.css",
+        "fragments/style/foundations.css"
       ]
     },
     "firefox": {
@@ -48,17 +66,19 @@
         "fragments/background-header.txt",
         "shared/background.js"
       ],
-      "icons/icon-128.png": [
-        "browsers/firefox/icons/icon-128.png"
-      ],
       "manifest.json": [
         "browsers/firefox/manifest.json"
       ],
       "style.css": [
+        "fragments/style/tokens.css",
+        "fragments/style/typography.css",
         "fragments/style/base.css",
         "fragments/style/controls.css",
         "fragments/style/polish.css",
-        "fragments/style/permissions.css"
+        "fragments/style/permissions.css",
+        "fragments/style/components.css",
+        "fragments/style/focus-visuals.css",
+        "fragments/style/foundations.css"
       ]
     }
   }
