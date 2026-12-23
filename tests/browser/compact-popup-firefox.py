@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 from PIL import Image
 
@@ -54,11 +55,15 @@ class Fixture(BaseHTTPRequestHandler):
 
 def capture(output, name):
     path = output / f'{name}.png'
-    subprocess.run(['import', '-window', 'root', str(path)], check=True, timeout=8)
-    with Image.open(path) as image:
-        low, high = image.convert('L').resize((96, 96)).getextrema()
-        assert high - low > 64, f'Blank native X11 capture {name}'
-    return path
+    deadline = time.monotonic() + 3
+    while time.monotonic() < deadline:
+        subprocess.run(['import', '-window', 'root', str(path)], check=True, timeout=8)
+        with Image.open(path) as image:
+            low, high = image.convert('L').resize((96, 96)).getextrema()
+        if high - low > 64:
+            return path
+        time.sleep(0.08)
+    raise AssertionError(f'Blank native X11 capture {name}')
 
 
 def exercise(fx, driver, output, origin):
@@ -113,6 +118,29 @@ def exercise(fx, driver, output, origin):
     def popup_click(selector):
         fx.evaluate(driver, '''selector => chrome.extension.getViews({type:'popup'})[0].document
           .querySelector(selector).click()''', selector)
+
+    routes = ('media', 'lyrics', 'link', 'color', 'quicknotes', 'password', 'cookies', 'utils', 'rss', 'settings')
+    inventory = fx.evaluate(driver, '''async routes => {
+      const popup = chrome.extension.getViews({type:'popup'})[0];
+      const doc = popup.document;
+      const active = () => doc.querySelector('.module-content.active');
+      const rows = [];
+      for (const id of routes) {
+        doc.querySelector('[data-popup-route=compact-tools]').click();
+        doc.querySelector(`#wg-compact-directory button[data-module="${id}"]`).click();
+        await new Promise(resolve => popup.requestAnimationFrame(() => popup.requestAnimationFrame(resolve)));
+        const main = doc.querySelector('main');
+        rows.push({ route: active().dataset.module, heading: Boolean(active().querySelector('h1')),
+          width: main.clientWidth, scroll: main.scrollWidth });
+        doc.getElementById('wg-compact-back').click();
+        if (active().dataset.module !== 'compact-home') throw new Error('Back must return Home');
+      }
+      return rows;
+    }''', routes)
+    assert tuple(row['route'] for row in inventory) == routes, inventory
+    assert all(row['heading'] and row['scroll'] == row['width'] for row in inventory), inventory
+    (output / f'firefox-{fx.EDITION}-native-modules.json').write_text(json.dumps(inventory, indent=2) + '\n')
+    print('PASS all ten modules and Back through the native Firefox toolbar', flush=True)
 
     def stored(key, value):
         fx.wait(driver, lambda current: fx.evaluate(current, '''async (name, expected) => {
