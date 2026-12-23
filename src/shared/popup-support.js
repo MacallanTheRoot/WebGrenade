@@ -178,15 +178,16 @@ function initializeFocusTimer() {
 
     const phase = current.phase === 'break' ? 'Break' : 'Focus';
     const now = Date.now();
-    const limit = running ? current.deadline - current.startedAt
-      : (phase === 'Break' ? current.breakMinutes : current.focusMinutes) * 60_000;
+    const phaseDuration = (phase === 'Break' ? current.breakMinutes : current.focusMinutes) * 60_000;
+    const limit = running ? current.deadline - current.startedAt : phaseDuration;
     const remaining = running ? Math.min(limit, current.deadline - now)
       : paused ? current.remainingMs : limit;
     const totalSeconds = Number.isFinite(remaining) ? Math.ceil(Math.max(0, remaining) / 1000) : 0;
     const time = [Math.floor(totalSeconds / 60), totalSeconds % 60]
       .map(value => String(value).padStart(2, '0')).join(':');
     display.textContent = `${phase}${paused ? ' (paused)' : ''} · ${time}`;
-    WGDesign.setRulerProgress(ruler, limit > 0 ? 1 - remaining / limit : 0);
+    // Resuming starts a new run for the remaining time within the same phase.
+    WGDesign.setRulerProgress(ruler, phaseDuration > 0 ? 1 - remaining / phaseDuration : 0);
 
     if (!visible() || !running || busy) return;
     if (now < current.startedAt || remaining <= 0) {

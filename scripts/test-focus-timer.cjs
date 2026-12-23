@@ -598,6 +598,7 @@ function popupFixture() {
   const events = new Map();
   const requests = [];
   const toasts = [];
+  const nativeProgress = {};
   let now = 1_800_000_000_000;
   let nextTimer = 0;
   const listen = (name, callback) => {
@@ -611,7 +612,7 @@ function popupFixture() {
       if (!fields.has(id)) fields.set(id, {
         value: '', disabled: true,
         style: { setProperty() {} },
-        querySelector: () => ({}),
+        querySelector: () => nativeProgress,
         addEventListener: (name, callback) => listen(id + ':' + name, callback)
       });
       return fields.get(id);
@@ -634,6 +635,7 @@ function popupFixture() {
   return {
     activate: vm.runInContext('initializeFocusTimer()', context), fields, timers, events, requests, toasts, document,
     text: () => fields.get('focus-timer-display').textContent,
+    progress: () => nativeProgress.value,
     runTimer() {
       assert.equal(timers.size, 1);
       const [id, { callback, delay }] = [...timers][0];
@@ -688,6 +690,21 @@ for (const distribution of ['chrome', 'firefox']) {
     await settlePopup();
     first.events.get('pagehide')();
     assert.equal(first.timers.size, 0);
+
+    const resumed = popupFixture();
+    const halfPhase = 12.5 * 60_000;
+    resumed.activate(true);
+    resumed.requests.shift().resolve(resumed.snapshot('paused', halfPhase));
+    await settlePopup();
+    assert.equal(resumed.progress(), .5);
+    resumed.events.get('focus-pause-btn:click')();
+    const reply = resumed.snapshot('running', halfPhase);
+    // The authoritative background resumes with a new startedAt.
+    reply.state.startedAt = reply.state.deadline - halfPhase;
+    resumed.requests.shift().resolve(reply);
+    await settlePopup();
+    assert.equal(resumed.text(), 'Focus · 12:30');
+    assert.equal(resumed.progress(), .5);
   });
 
   test(`${distribution}: Focus popup discards outdated state replies and preserves a draft list`, async () => {
