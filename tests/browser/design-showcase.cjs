@@ -13,9 +13,9 @@ const settingsReadiness = readFile(join(__dirname, 'settings-readiness.js'), 'ut
 
 async function settingsCapture(page, name) {
   const ready = await settingsReadiness;
-  const geometry = await page.evaluate(ready);
+  const geometry = await page.evaluate('(' + ready + ')()');
   const png = await page.screenshot();
-  assert.deepEqual(await page.evaluate(ready), geometry, 'Settings changed during capture');
+  assert.deepEqual(await page.evaluate('(' + ready + ')()'), geometry, 'Settings changed during capture');
   const pixels = execFileSync('python3', ['-B', join(__dirname, 'check_settings_pixels.py'), JSON.stringify(geometry)], {
     input: png, encoding: 'utf8',
   });
@@ -32,7 +32,7 @@ async function rejectEmptySettings(browser) {
     `);
     assert.equal(await fixture.locator('.module-content.active').isVisible(), true);
     const source = await settingsReadiness;
-    const probe = '() => (' + source + ')(0)';
+    const probe = '(' + source + ')(0)';
     if (process.env.WG_VISUAL_NEGATIVE === '1') await fixture.evaluate(probe);
     await assert.rejects(fixture.evaluate(probe), /Missing Settings heading/);
     console.log('PASS empty active Settings fixture rejected');

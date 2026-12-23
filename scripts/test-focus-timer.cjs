@@ -634,8 +634,11 @@ function popupFixture() {
   loadShared('popup-support.js', context);
   return {
     activate: vm.runInContext('initializeFocusTimer()', context), fields, timers, events, requests, toasts, document,
-    text: () => fields.get('focus-phase-label').textContent +
-      (fields.get('focus-time').hidden ? '' : fields.get('focus-time').textContent),
+    text() {
+      const label = fields.get('focus-phase-label').textContent;
+      const time = fields.get('focus-time');
+      return label === undefined || time.hidden ? label : label + time.textContent;
+    },
     progress: () => nativeProgress.value,
     runTimer() {
       assert.equal(timers.size, 1);
