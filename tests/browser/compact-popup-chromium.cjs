@@ -123,6 +123,7 @@ async function main() {
     pass('four favorite destinations and their focus targets');
     await tools.click();
     await isRoute('compact-tools');
+    assert.equal(await page.locator('#wg-compact-directory').getByRole('button', { name: 'Quick Notes', exact: true }).count(), 1);
     await capture('all-tools');
     for (const [index, entry] of compactRoutes.entries()) {
       if (index) await tools.click();

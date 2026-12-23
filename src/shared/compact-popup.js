@@ -127,9 +127,11 @@ const WGCompact = (() => {
 
   function initialize() {
     byId('wg-compact-favorites').replaceChildren(...favorites.map(entry => button(entry)));
+    const subtools = compactSearch.filter(entry => entry.target &&
+      !compactRoutes.some(route => route.id === entry.id && route.label === entry.label));
     byId('wg-compact-directory').replaceChildren(
       ...compactRoutes.map(entry => button(entry, true)),
-      ...compactSearch.filter(entry => entry.target).map(entry => button(entry, true))
+      ...subtools.map(entry => button(entry, true))
     );
     setupSearch();
     byId('wg-compact-back').addEventListener('click', () => navigate(compactHome.id));
