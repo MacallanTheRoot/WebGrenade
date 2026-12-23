@@ -317,6 +317,7 @@ async function main() {
       await toggle('darkModeEnabled', false);
       await fixture.locator('#wg-dark-mode').waitFor({ state: 'detached' });
       await closeNative();
+      await storageSet({ lastActiveModule: 'overview' });
       await native(origin + '/normal', 'native-chromium-authorized');
       await page.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0].document
         .getElementById('wg-open-dashboard').focus());

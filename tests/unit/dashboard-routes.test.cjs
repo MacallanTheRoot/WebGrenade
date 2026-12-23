@@ -5,7 +5,7 @@ const routes = require('../../src/shared/dashboard-routes.js');
 
 test('each shared module has one stable registry entry and one production panel', () => {
   const markup = readFileSync('src/shared/popup.html', 'utf8');
-  const panels = [...markup.matchAll(/class="module-content" data-module="([^"]+)"/g)].map(match => match[1]);
+  const panels = [...markup.matchAll(/class="module-content(?: wg-module)?" data-module="([^"]+)"/g)].map(match => match[1]);
   assert.deepEqual([...panels].sort(), routes.routes.map(route => route.id).sort());
   assert.equal(new Set(panels).size, panels.length);
   const legacy = routes.routes.filter(route => route.popup).sort((a, b) => a.popup[0] - b.popup[0]);
@@ -36,7 +36,7 @@ test('commands resolve aliases to known panels and static, non-action focus targ
     const [match] = routes.search(query);
     assert.equal(match.id, id);
     assert.equal(match.target, target);
-    if (target) assert.match(markup, new RegExp('<(?:h3|input) [^>]*id="' + target + '"'));
+    if (target) assert.match(markup, new RegExp('<(?:h2|h3|input) [^>]*id="' + target + '"'));
   }
   assert.deepEqual(routes.search('no_such_tool'), []);
   assert.deepEqual(routes.search('').slice(0, routes.routes.length), routes.routes);

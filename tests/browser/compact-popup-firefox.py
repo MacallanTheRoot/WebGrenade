@@ -108,7 +108,7 @@ def exercise(fx, driver, output, origin):
     assert native['context'] != 'page', native
     capture(output, f'native-firefox-{fx.EDITION}-restricted')
     print('PASS native temporary installation, restricted context, dimensions and X11 paint', flush=True)
-    fx.evaluate(driver, "() => chrome.extension.getViews({type:'popup'})[0].close()")
+    fx.evaluate(driver, "() => chrome.extension.getViews({type:'popup'})[0]?.close()")
     fx.wait(driver, lambda current: fx.evaluate(current, "() => !chrome.extension.getViews({type:'popup'}).length"))
     authorized = open_action(origin + '/long')
     assert authorized['context'] == 'page' and '<b>literal</b>' in authorized['title'], authorized
