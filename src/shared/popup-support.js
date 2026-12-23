@@ -63,16 +63,8 @@ async function initializeUserAgentSettings() {
   apply.addEventListener('click', () => applyProfile(profile.value, mask.checked));
 }
 
-async function initializeNotes(renderPreview) {
-  const notes = document.getElementById('quick-notes-textarea');
-  const save = document.getElementById('quick-notes-save-btn');
-  const append = document.getElementById('quick-notes-append-md-btn');
-  const clear = document.getElementById('quick-notes-clear-btn');
-  const markdown = document.getElementById('copy-markdown-btn');
-  const status = document.getElementById('quick-notes-status');
-  const controls = [notes, save, append, clear];
-  controls.forEach(control => control.disabled = true);
-  markdown.addEventListener('click', async () => {
+function initializeMarkdownCopier() {
+  document.getElementById('copy-markdown-btn').addEventListener('click', async () => {
     const target = WGUrls.web(state.currentUrl);
     if (!state.currentTab?.title || !target) {
       showToast('Open a web page to copy a Markdown link.', 'warning');
@@ -87,7 +79,16 @@ async function initializeNotes(renderPreview) {
       showToast('Could not copy the Markdown link.', 'error');
     }
   });
+}
 
+async function initializeNotes(renderPreview) {
+  const notes = document.getElementById('quick-notes-textarea');
+  const save = document.getElementById('quick-notes-save-btn');
+  const append = document.getElementById('quick-notes-append-md-btn');
+  const clear = document.getElementById('quick-notes-clear-btn');
+  const status = document.getElementById('quick-notes-status');
+  const controls = [notes, save, append, clear];
+  controls.forEach(control => control.disabled = true);
   let writeTail = Promise.resolve();
   let pending = 0;
   let unsaved = false;

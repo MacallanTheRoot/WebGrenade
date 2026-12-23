@@ -6,7 +6,16 @@ async function requestFeatureAccess(feature, value) {
   return permissionAccessReady && WGAccess.request(feature, value, permissionDataMode);
 }
 
-async function initializePermissionSettings() {
+async function checkPermissionAccess() {
+  try {
+    const result = await WGAccess.api.runtime.sendMessage({ action: 'getAccessState' });
+    permissionAccessReady = result?.success === true;
+  } catch {
+    permissionAccessReady = false;
+  }
+}
+
+async function initializePermissionSettings(access, initiallyVisible) {
   const panel = document.getElementById('permission-settings');
   const capabilityList = document.getElementById('permission-capabilities');
   const scopeList = document.getElementById('permission-origins');
@@ -16,6 +25,8 @@ async function initializePermissionSettings() {
   const allPages = document.getElementById('permission-all-pages');
   const stopPages = document.getElementById('permission-stop-pages');
   let revision = 0;
+  let capabilitySignature;
+  let scopeSignature;
 
   const capabilities = [
     ['cookies', 'Cookie Manager', 'Read or change cookies on sites you allow.'],
@@ -50,13 +61,16 @@ async function initializePermissionSettings() {
   }
 
   async function execute(action, button, label) {
+    const restoreFocus = document.activeElement === button;
     button.disabled = true;
     try {
       status.textContent = await action() ? `${label} updated.` :
         `${label} could not be changed. Check access in your browser’s extension settings.`;
+      if (state.activeModule !== 'settings') return;
       await refresh();
       // Rows are regenerated from browser state. Return focus to their replacement.
-      if (!button.isConnected) {
+      if (restoreFocus && !button.isConnected && state.activeModule === 'settings' &&
+          document.activeElement === document.body) {
         const replacement = [...panel.querySelectorAll('button[aria-label]')]
           .find(control => ['Enable', 'Revoke'].some(verb => control.getAttribute('aria-label') === `${verb} ${label}`));
         (replacement ?? status).focus();
@@ -68,19 +82,36 @@ async function initializePermissionSettings() {
     }
   }
 
+  function updateDataMode(granted, legacyAllowed) {
+    const mode = !WGAccess.firefox ? 'none' :
+      !granted ? 'unavailable' : Array.isArray(granted.data_collection) ? 'native' : 'legacy';
+    permissionDataMode = mode === 'legacy' && legacyAllowed ? 'legacy-allowed' : mode;
+    return mode;
+  }
+
+  const getGrants = () => WGAccess.api.permissions?.getAll?.().catch(() => null);
+
+  async function refreshDataMode() {
+    if (!WGAccess.firefox) return;
+    const current = ++revision;
+    const granted = await getGrants();
+    const stored = granted && !Array.isArray(granted.data_collection)
+      ? await WGAccess.api.storage.local.get(WGAccess.legacyPreference) : {};
+    if (current === revision) updateDataMode(granted, stored[WGAccess.legacyPreference] === true);
+  }
+
   async function refresh() {
     const current = ++revision;
     const pageUrl = state.currentUrl;
     const selectedSite = WGAccess.sitePattern(pageUrl);
     const { api } = WGAccess;
-    const [mode, stored, granted] = await Promise.all([
-      WGAccess.dataMode(),
+    const [stored, granted] = await Promise.all([
       api.storage.local.get([WGAccess.pagePreference, WGAccess.legacyPreference, 'wgUAEnabled']),
-      api.permissions?.getAll?.().catch(() => null)
+      getGrants()
     ]);
     if (current !== revision) return;
     const legacyAllowed = stored[WGAccess.legacyPreference] === true;
-    permissionDataMode = mode === 'legacy' && legacyAllowed ? 'legacy-allowed' : mode;
+    const mode = updateDataMode(granted, legacyAllowed);
     legacyPanel.hidden = mode !== 'legacy';
     document.getElementById('permission-legacy-status').textContent = legacyAllowed ?
       'External data sharing is enabled.' : 'External data sharing is off.';
@@ -88,34 +119,44 @@ async function initializePermissionSettings() {
 
     const names = granted?.permissions ?? [];
     const origins = granted?.origins ?? [];
-    capabilityList.replaceChildren();
-    for (const [feature, label, description] of capabilities) {
-      const has = names.includes(feature);
-      const change = has ? () => WGAccess.remove(feature) :
-        () => feature === 'cookies'
-          ? selectedSite && state.currentUrl === pageUrl && requestFeatureAccess(feature, pageUrl)
-          : requestFeatureAccess(feature);
-      row(capabilityList, label, description, has, change);
-    }
-    if (mode === 'native') {
-      WGAccess.dataTypes.forEach((name, index) => {
-        const has = granted?.data_collection?.includes(name) === true;
-        row(capabilityList, dataLabels[index], 'Firefox external service consent.', has,
-          () => has ? WGAccess.remove('data', name) : requestFeatureAccess('data', name));
-      });
+    const consent = granted?.data_collection ?? [];
+    const capabilitiesKey = JSON.stringify([pageUrl, mode, capabilities.map(([name]) => names.includes(name)),
+      WGAccess.dataTypes.map(name => consent.includes(name))]);
+    if (capabilitiesKey !== capabilitySignature) {
+      capabilitySignature = capabilitiesKey;
+      capabilityList.replaceChildren();
+      for (const [feature, label, description] of capabilities) {
+        const has = names.includes(feature);
+        const change = has ? () => WGAccess.remove(feature) :
+          () => feature === 'cookies'
+            ? selectedSite && state.currentUrl === pageUrl && requestFeatureAccess(feature, pageUrl)
+            : requestFeatureAccess(feature);
+        row(capabilityList, label, description, has, change);
+      }
+      if (mode === 'native') {
+        WGAccess.dataTypes.forEach((name, index) => {
+          const has = consent.includes(name);
+          row(capabilityList, dataLabels[index], 'Firefox external service consent.', has,
+            () => has ? WGAccess.remove('data', name) : requestFeatureAccess('data', name));
+        });
+      }
     }
 
     const supported = typeof api.scripting?.registerContentScripts === 'function';
     const selected = Array.isArray(stored[WGAccess.pagePreference]) ? stored[WGAccess.pagePreference] : [];
     const scope = origins.filter(pattern => pattern === '<all_urls>' ||
       WGAccess.webSites.includes(pattern) || WGAccess.isSiteGrant(pattern));
-    scopeList.replaceChildren();
-    for (const pattern of new Set(scope)) {
-      const broad = WGAccess.webSites.includes(pattern) || pattern === '<all_urls>';
-      const label = broad ? pattern : pattern.slice(0, -2);
-      const feature = pattern === '<all_urls>' ? 'legacyAll' : broad ? 'webScope' : 'hostGrant';
-      row(scopeList, label, selected.includes(pattern) ? 'Automatic page tools selected.' : 'Browser site access.',
-        true, () => WGAccess.remove(feature, pattern));
+    const scopeKey = JSON.stringify(scope.map(pattern => [pattern, selected.includes(pattern)]));
+    if (scopeKey !== scopeSignature) {
+      scopeSignature = scopeKey;
+      scopeList.replaceChildren();
+      for (const pattern of new Set(scope)) {
+        const broad = WGAccess.webSites.includes(pattern) || pattern === '<all_urls>';
+        const label = broad ? pattern : pattern.slice(0, -2);
+        const feature = pattern === '<all_urls>' ? 'legacyAll' : broad ? 'webScope' : 'hostGrant';
+        row(scopeList, label, selected.includes(pattern) ? 'Automatic page tools selected.' : 'Browser site access.',
+          true, () => WGAccess.remove(feature, pattern));
+      }
     }
     allPages.disabled = !supported;
     addSite.disabled = !supported || !selectedSite;
@@ -158,7 +199,7 @@ async function initializePermissionSettings() {
   }
 
   const update = () => {
-    refresh().catch(() => {});
+    (state.activeModule === 'settings' ? refresh() : refreshDataMode()).catch(() => {});
     if (state.activeModule === 'cookies') loadCookies();
   };
   const stop = WGAccess.onChange(update);
@@ -172,12 +213,7 @@ async function initializePermissionSettings() {
     WGAccess.api.storage.onChanged?.removeListener(onStorage);
   }, { once: true });
   permissionSettingsRefresh = update;
-  try {
-    const result = await WGAccess.api.runtime.sendMessage({ action: 'getAccessState' });
-    permissionAccessReady = result?.success === true;
-  } catch {
-    permissionAccessReady = false;
-  }
-  await refresh();
+  await access;
+  await (initiallyVisible ? refresh() : refreshDataMode());
   if (!permissionAccessReady) status.textContent = 'Could not check optional access. Reopen the dashboard to retry.';
 }

@@ -19,6 +19,7 @@ const state = {
 
 const GENIUS_LYRICS_CACHE_KEY = 'geniusLyricsCache';
 const LAST_ACTIVE_MODULE_KEY = 'lastActiveModule';
+const PROVIDER_KEYS = ['apiKey', 'apiHost', 'endpoint', 'method'];
 const shortenRequest = WGExternal.requestSlot();
 const mediaRequest = WGExternal.requestSlot();
 const thumbnailRequest = WGExternal.requestSlot();
@@ -28,13 +29,27 @@ let thumbnailObjectUrl;
 let pendingDiscoveredFeed;
 let setFocusActive;
 let updatePageSwitches;
+let notesStarted = false;
+let invalidSavedProvider = false;
 const moduleInitializers = new Map([
   ['media', initializeMediaCenter],
   ['link', initializeLinkStation],
   ['color', initializeColorStudio],
   ['password', initializeSecurityHub],
   ['rss', initializeRSSReader],
-  ['lyrics', initializeGeniusLyrics]
+  ['lyrics', initializeGeniusLyrics],
+  ['cookies', initializeCookieManager],
+  ['utils', () => {
+    initializeUtilities();
+    initializeUtilitiesButtons();
+    initializeFakeFiller();
+    initializeHistoryCleaner();
+    initializeMarkdownCopier();
+  }],
+  ['settings', () => {
+    initializeSettings();
+    initializeUserAgentSettings();
+  }]
 ]);
 
 function cancelBackgroundRequest(group) {
@@ -82,37 +97,35 @@ async function openFullViewDashboard() {
 document.addEventListener('DOMContentLoaded', async () => {
   try {
     const full = isFullViewMode();
-    const keys = full ? [LAST_ACTIVE_MODULE_KEY, WGRoutes.preferenceKey] : [LAST_ACTIVE_MODULE_KEY];
+    const keys = [LAST_ACTIVE_MODULE_KEY, full ? WGRoutes.preferenceKey : 'dashboardHeight', ...PROVIDER_KEYS];
+    // Reconcile browser access while reading state that does not depend on its outcome.
+    const access = checkPermissionAccess();
     const [stored] = await Promise.all([
-      chrome.storage.local.get(keys).catch(() => ({})),
-      loadApiConfig(),
-      full ? undefined : loadCurrentTab(),
-      full ? undefined : restorePopupHeight()
+      chrome.storage.local.get(keys),
+      full ? undefined : loadCurrentTab()
     ]);
-    if (!full) initResizer();
+    state.apiConfig = WGUrls.rapidConfig(stored);
+    invalidSavedProvider = !state.apiConfig && Boolean(stored.apiKey || stored.apiHost);
+    if (!full) {
+      applyPopupHeight(Number.isFinite(stored.dashboardHeight) ? stored.dashboardHeight : POPUP_DEFAULT_HEIGHT);
+      initResizer();
+    }
     const explicit = new URLSearchParams(location.search).get('module');
     const saved = stored[LAST_ACTIVE_MODULE_KEY];
     const initialModule = WGRoutes.initial(full, explicit, saved);
 
     // Keep restored Media's existing head start without initializing unrelated popup tools.
     if (!full && initialModule === 'media') initializeModuleOnce(initialModule);
-    initializeCookieManager();
-    initializeUtilities();
-    initializeUtilitiesButtons();
     setFocusActive = initializeFocusTimer(full, !full);
     if (!full && initialModule === WGRoutes.compactHome.id) {
       updatePageSwitches = initializePageSwitches();
-      setFocusActive(true);
     }
-    initializeSettings();
-    await initializePermissionSettings();
-    initializeUserAgentSettings();
-    initializeNotes(full ? WGOverview.renderNotes : undefined);
-    initializeProFeatures();  // v3.0 Pro Features
-    initializeFakeFiller();   // Fake Input Filler module
+    if (['overview', 'utils', WGRoutes.compactHome.id].includes(initialModule)) setFocusActive(true);
+    startNotes(initialModule, full);
+    await initializePermissionSettings(access, initialModule === 'settings');
 
     WGDashboard.initialize(showModule, stored[WGRoutes.preferenceKey]);
-    showModule(initialModule, { initial: true });
+    showModule(initialModule, { initial: true, persist: initialModule !== saved });
     WGDashboard.ready(initialModule);
   } catch (error) {
     console.error('Initialization error:', error);
@@ -159,9 +172,10 @@ function renderCurrentTab(tab) {
   updatePageSwitches?.();
 }
 
-async function loadApiConfig() {
-  const stored = await chrome.storage.local.get(['apiKey', 'apiHost', 'endpoint', 'method']);
-  state.apiConfig = WGUrls.rapidConfig(stored);
+function startNotes(name, full) {
+  if (notesStarted || (name !== 'overview' && name !== 'quicknotes')) return;
+  notesStarted = true;
+  initializeNotes(full ? WGOverview.renderNotes : undefined);
 }
 
 function showToast(message, type = 'info') {
@@ -223,6 +237,7 @@ function showModule(name, { persist = true, initial = false } = {}) {
   if (!target || state.activeModule === name) return target;
 
   initializeModuleOnce(name);
+  startNotes(name, full);
   if (name === 'utils' || name === WGRoutes.compactHome.id) updatePageSwitches ??= initializePageSwitches();
   cancelModuleRequests(state.activeModule);
   const previous = document.querySelector('.module-content.active');
@@ -309,9 +324,9 @@ const boosterToggle = document.getElementById('toggle-volume-booster');
   const boosterStatus = document.getElementById('volume-booster-status');
 
   // Restore saved toggle state
-  chrome.storage.local.get(['volumeBoosterEnabled', 'volumeBoosterLevel'], (data) => {
+  chrome.storage.local.get(['volumeBoosterEnabled', 'volumeBoosterLevel', 'volumeLevel'], (data) => {
     const enabled = data.volumeBoosterEnabled || false;
-    const level = data.volumeBoosterLevel || 100;
+    const level = data.volumeBoosterLevel ?? data.volumeLevel ?? 100;
     if (boosterToggle) boosterToggle.checked = enabled;
     if (boosterSlider) { boosterSlider.value = level; boosterSlider.disabled = !enabled; }
     if (boosterStatus) boosterStatus.textContent = enabled
@@ -1938,9 +1953,8 @@ function initializeUtilities() {
     }
   });
 
-  // Load saved toggle states and blocked count
+  // Load saved toggle states on first use. The route refreshes its blocked count.
   loadUtilityStates();
-  updateBlockedCountBadge();
 }
 
 async function loadUtilityStates() {
@@ -2601,8 +2615,8 @@ async function activatePiP() {
 // PRO FEATURES INIT (v3.0)
 // ============================================================================
 
-function initializeProFeatures() {
-const nukeBtn = document.getElementById('nuke-history-btn');
+function initializeHistoryCleaner() {
+  const nukeBtn = document.getElementById('nuke-history-btn');
   nukeBtn?.addEventListener('click', async () => {
     const input = document.getElementById('history-cleaner-input');
     const query = (input ? input.value : '').trim();
@@ -2631,14 +2645,6 @@ const nukeBtn = document.getElementById('nuke-history-btn');
       nukeBtn.textContent = 'Delete matches';
     }
   });
-chrome.storage.local.get(['volumeLevel'], (r) => {
-    if (r.volumeLevel !== undefined) {
-      const slider = document.getElementById('volume-boost-slider');
-      const label = document.getElementById('volume-boost-value');
-      if (slider) slider.value = r.volumeLevel;
-      if (label) label.textContent = r.volumeLevel + '%';
-    }
-  });
 }
 
 function initializeSettings() {
@@ -2656,15 +2662,9 @@ function initializeSettings() {
     setAdvancedSettings(toggleAdvancedBtn.getAttribute('aria-expanded') !== 'true');
   });
 
-  // Load existing settings
-  loadSettings();
-}
-
-async function loadSettings() {
-  const stored = await chrome.storage.local.get(['apiKey', 'apiHost', 'endpoint', 'method']);
-  const config = WGUrls.rapidConfig(stored);
+  const config = state.apiConfig;
   if (!config) {
-    if (stored.apiHost || stored.apiKey) {
+    if (invalidSavedProvider) {
       showStatus('settings-status', 'Update the saved RapidAPI host, endpoint or key before using Media Center.', 'warning');
     }
     return;
@@ -2922,11 +2922,6 @@ const POPUP_MAX_HEIGHT_LIMIT = 600;
 
 function getPopupMaxHeight() {
   return POPUP_MAX_HEIGHT_LIMIT;
-}
-
-async function restorePopupHeight() {
-  const { dashboardHeight } = await chrome.storage.local.get('dashboardHeight').catch(() => ({}));
-  applyPopupHeight(Number.isFinite(dashboardHeight) ? dashboardHeight : POPUP_DEFAULT_HEIGHT);
 }
 
 function applyPopupHeight(height) {
