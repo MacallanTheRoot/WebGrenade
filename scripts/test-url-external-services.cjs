@@ -261,3 +261,49 @@ test('QR001 local encoder renders bytes with quiet zones and rejects oversized U
   assert.throws(() => context.WGQR.render(''), /Enter text/);
   assert.equal(context.WGQR.render('a'.repeat(2953)).width, 400);
 });
+
+test('URL009 reverse image actions use fixed destinations and disclose only the selected web image', () => {
+  const { context } = fixture();
+  const menus = [];
+  const tabs = [];
+  let clicked;
+  let installed;
+  const api = {
+    runtime: {
+      getURL: path => 'chrome-extension://fixture/' + path,
+      onInstalled: { addListener: listener => { installed = listener; } },
+      onMessage: { addListener() {} }
+    },
+    contextMenus: {
+      removeAll: callback => { callback(); },
+      create: menu => menus.push(menu),
+      onClicked: { addListener: listener => { clicked = listener; } }
+    },
+    tabs: { create: details => { tabs.push(details); return Promise.resolve(); } }
+  };
+  context.chrome = api;
+  context.importScripts = (...files) => {
+    if (files.includes('messaging.js')) vm.runInContext(source('chrome', 'messaging.js'), context);
+  };
+  vm.runInContext(source('chrome', 'background.js'), context);
+  installed();
+  const destinations = {
+    google: ['lens.google.com', 'url'], bing: ['www.bing.com', 'imgurl'],
+    yandex: ['yandex.com', 'url'], tineye: ['tineye.com', 'url'],
+    baidu: ['graph.baidu.com', 'image'], sogou: ['pic.sogou.com', 'query']
+  };
+  const img = 'https://fixture.test/a%2Fb.png?signature=a%2Bb';
+  for (const [id, [host, parameter]] of Object.entries(destinations)) {
+    assert.match(menus.find(menu => menu.id === id).title, /^Send image URL to /);
+    clicked({ menuItemId: id, srcUrl: img + '#local-fragment', pageUrl: 'https://irrelevant.test/' });
+    const result = new URL(tabs.at(-1).url);
+    assert.equal(result.hostname, host);
+    assert.equal(result.searchParams.get(parameter), img);
+    assert.doesNotMatch(result.href, /irrelevant/);
+  }
+  for (const srcUrl of ['blob:https://fixture.test/id', 'https://one:two@fixture.test/a.png', 'data:image/png,a']) {
+    clicked({ menuItemId: 'google', srcUrl });
+  }
+  clicked({ menuItemId: 'toString', srcUrl: img });
+  assert.equal(tabs.length, 6);
+});
