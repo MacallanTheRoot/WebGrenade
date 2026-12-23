@@ -191,6 +191,11 @@ def browsers(selections, tier):
                     run(command, env=environment, timeout=180, label=f'{browser} {tier}')
                     if tier == 'smoke' and fixture.observed:
                         raise VerificationError('Smoke suite unexpectedly reached the loopback web origin')
+                    if tier == 'full':
+                        routes = {route for route, *_ in fixture.observed}
+                        if '/focus-blocked' in routes or '/focus-released' not in routes:
+                            raise VerificationError('Focus loopback request receipts differ from the blocking contract')
+                        print(f'{browser}: Focus request blocked during work and received during break')
                     if any(authorization for _, _, authorization in fixture.observed):
                         raise VerificationError('Unexpected authorization header at browser fixture')
                     watched = {'is.gd', 'tinyurl.com', 'genius.com', 'api.qrserver.com', 'fonts.googleapis.com',

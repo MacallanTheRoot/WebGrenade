@@ -14,7 +14,6 @@ from uuid import uuid4
 
 try:
     from selenium import webdriver
-    from selenium.common.exceptions import WebDriverException
     from selenium.webdriver.common.by import By
     from selenium.webdriver.firefox.service import Service
     from selenium.webdriver.support.ui import WebDriverWait
@@ -171,20 +170,42 @@ def focus(driver, step, value=None):
     return evaluate(driver, FOCUS_SOURCE, step, value)
 
 
+def focus_blocked_navigation(driver, url):
+    # Firefox may leave WebDriver waiting when DNR cancels a top-level request.
+    with driver.context('chrome'):
+        result = driver.execute_async_script('''
+            const [url, done] = arguments;
+            const browser = gBrowser.selectedBrowser;
+            const progress = browser.webProgress;
+            const listener = {
+                QueryInterface: ChromeUtils.generateQI(['nsIWebProgressListener', 'nsISupportsWeakReference']),
+                onStateChange(_progress, request, flags, status) {
+                    if (flags & Ci.nsIWebProgressListener.STATE_STOP && request?.name === url) finish(status);
+                }
+            };
+            function finish(status) {
+                clearTimeout(timeout);
+                progress.removeProgressListener(listener);
+                done({status, uri: browser.browsingContext.currentWindowGlobal?.documentURI.spec});
+            }
+            const timeout = setTimeout(() => finish(null), 1800);
+            progress.addProgressListener(listener, Ci.nsIWebProgress.NOTIFY_STATE_REQUEST);
+            browser.loadURI(Services.io.newURI(url), {
+                triggeringPrincipal: Services.scriptSecurityManager.getSystemPrincipal()
+            });
+        ''', url)
+    assert result['status'] != 0 and result['uri'] != url, 'Firefox loaded the Focus-blocked fixture'
+
+
 def run_focus_expiry(driver):
     observer = driver.current_window_handle
     focus(driver, 'start')
     focus(driver, 'sentinel')
-    target_url = ORIGIN.replace('127.0.0.1', 'localhost') + '/page?focus=synthetic'
+    target_origin = ORIGIN.replace('127.0.0.1', 'localhost')
     driver.switch_to.new_window('tab')
     target = driver.current_window_handle
     try:
-        try:
-            driver.get(target_url)
-        except WebDriverException as error:
-            assert 'blocked' in str(error).lower(), 'Expected a Firefox blocked navigation error'
-        else:
-            assert 'blocked' in driver.title.lower(), 'Expected a Firefox blocked navigation page'
+        focus_blocked_navigation(driver, target_origin + '/focus-blocked')
         driver.switch_to.window(observer)
         deadline = focus(driver, 'shorten', 5000)
         for handle in driver.window_handles:
@@ -209,7 +230,7 @@ def run_focus_expiry(driver):
         assert data['unrelatedRule'] and not data['permission'] and data['sites'] == ['localhost']
         observer = driver.current_window_handle
         driver.switch_to.window(target)
-        driver.get(target_url)
+        driver.get(target_origin + '/focus-released')
         assert driver.title == 'WebGrenade fixture', 'Loopback page still blocked during break'
         driver.switch_to.window(observer)
         click(driver, '.sidebar-btn[data-module=utils]')

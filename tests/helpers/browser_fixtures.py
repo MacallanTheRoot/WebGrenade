@@ -40,7 +40,7 @@ class Fixture(QuietHandler):
         route = urlsplit(self.path).path
         base = f'http://127.0.0.1:{self.server.server_port}'
         self.server.observed.append((route, self.headers.get('User-Agent', ''), bool(self.headers.get('Authorization'))))
-        if route == '/page':
+        if route in ('/page', '/focus-blocked', '/focus-released'):
             self.respond(200, 'text/html', b'''<!doctype html><title>WebGrenade fixture</title>
                 <body style="background:#226688"><input name="email">
                 <video title="Synthetic media" src="/media.wav" preload="metadata" controls></video></body>''',

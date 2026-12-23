@@ -121,13 +121,13 @@ async function recreateWorker(context, root, dashboard) {
 }
 
 async function focusExpiry(context, root, popup, focus) {
-  const fixture = origin.replace('127.0.0.1', 'localhost') + '/page?focus=synthetic';
+  const fixture = origin.replace('127.0.0.1', 'localhost');
   const target = await context.newPage();
   let observer;
   try {
     await focus(popup, 'start');
     await focus(popup, 'sentinel');
-    await assert.rejects(target.goto(fixture), /ERR_BLOCKED_BY_CLIENT/);
+    await assert.rejects(target.goto(fixture + '/focus-blocked'), /ERR_BLOCKED_BY_CLIENT/);
     const deadline = await focus(popup, 'shorten', 5000);
     for (const page of context.pages()) {
       if (page.url().startsWith(root + '/popup.html')) await page.close();
@@ -149,7 +149,7 @@ async function focusExpiry(context, root, popup, focus) {
     assert.equal(data.unrelatedRule, true);
     assert.equal(data.permission, false);
     assert.deepEqual(data.sites, ['localhost']);
-    await target.goto(fixture);
+    await target.goto(fixture + '/focus-released');
     assert.equal(await target.title(), 'WebGrenade fixture');
     await observer.locator('.sidebar-btn[data-module=utils]').click();
     await observer.waitForFunction(() => document.querySelector('#focus-timer-display').textContent.startsWith('Break ·'));
