@@ -26,8 +26,8 @@ def scenarios(fx, visual, driver, output, edition, index, size):
         assert {'WG Inter', 'WG Space Grotesk'} <= set(data['loaded']), data
 
     def select(module):
-        button = driver.find_element('css selector', f'.sidebar-btn[data-module="{module}"]')
-        fx.wait(driver, lambda _: button.is_displayed())
+        button = fx.wait(driver, lambda current: current.find_element(
+            'css selector', f'#wg-workspace[data-ready="true"] .sidebar-btn[data-module="{module}"]'))
         button.send_keys(Keys.ENTER)
         fx.wait(driver, lambda _: button.get_attribute('aria-current') == 'page')
 

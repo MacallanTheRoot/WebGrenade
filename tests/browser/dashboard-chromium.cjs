@@ -173,6 +173,15 @@ async function main() {
     assert.equal(await reopened.locator('[aria-current]').getAttribute('data-module'), 'settings');
     console.log('PASS responsive persistence, narrow Settings and invalid preference recovery');
 
+    await reopened.setViewportSize({ width: 320, height: 800 });
+    for (const route of routes.routes) {
+      await reopened.goto(full + '&module=' + route.id);
+      await reopened.locator(ready).waitFor();
+      await noOverflow(reopened);
+    }
+    await reopened.setViewportSize(size);
+    console.log('PASS 320 CSS pixel reflow across all modules');
+
     for (const route of routes.routes) {
       await reopened.locator(selector(route.id)).focus();
       await reopened.keyboard.press('Enter');
@@ -300,13 +309,55 @@ async function main() {
     assert.equal(await popup.locator(searchButton).isVisible(), false);
     assert.equal(await popup.locator('.module-content.active').getAttribute('data-module'), 'media');
     await capture(popup, '25-popup-compatibility');
+    const resizer = popup.getByRole('separator', { name: 'Resize popup' });
+    await resizer.focus();
+    await popup.keyboard.press('Home');
+    assert.equal(await resizer.getAttribute('aria-valuenow'), '520');
+    await popup.locator(selector('settings')).focus();
+    await popup.keyboard.press('Enter');
+    assert.equal(await popup.locator('.module-content.active').getAttribute('data-module'), 'settings');
+    await popup.evaluate(() => chrome.storage.local.set({ lastActiveModule: 'overview' }));
     await popup.getByRole('button', { name: 'Open dashboard' }).focus();
     const [opened] = await Promise.all([context.waitForEvent('page'), popup.keyboard.press('Enter')]);
     await opened.locator('#focus-time:not([hidden])').waitFor();
     assert.equal(await opened.locator('.module-content.active').getAttribute('data-module'), 'overview');
     await opened.close();
     await popup.close();
-    console.log('PASS popup isolation and keyboard dashboard opening from the extension document');
+    console.log('PASS popup isolation, keyboard resizing and keyboard dashboard opening from the extension document');
+
+    if (process.env.DISPLAY) {
+      await reopened.bringToFront();
+      const session = await context.browser().newBrowserCDPSession();
+      const { targetInfos } = await session.send('Target.getTargets', { filter: [{ type: 'tab' }] });
+      const tab = targetInfos.find(target => target.url === reopened.url());
+      assert.ok(tab, 'Native action needs the actual browser tab target');
+      await session.send('Extensions.triggerAction', { id: new URL(root).hostname, targetId: tab.targetId });
+      await reopened.waitForFunction(() =>
+        chrome.extension.getViews({ type: 'popup' }).some(view => view.document.querySelector('#wg-workspace[data-ready]')));
+      const data = await reopened.evaluate(() => {
+        const view = chrome.extension.getViews({ type: 'popup' })[0];
+        return {
+          width: view.innerWidth,
+          full: view.document.documentElement.classList.contains('wg-fullview'),
+          route: view.document.querySelector('[aria-current]').dataset.module,
+          button: view.document.getElementById('wg-open-dashboard').textContent,
+        };
+      });
+      assert.deepEqual(data, { width: 600, full: false, route: 'media', button: 'Open dashboard' });
+      if (process.env.WG_NATIVE_SCREENSHOT === '1') {
+        execFileSync('import', ['-window', 'root', join(output, '40-native-chromium-popup.png')]);
+      }
+      const nativeOpened = context.waitForEvent('page');
+      await reopened.evaluate(() =>
+        chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('wg-open-dashboard').click());
+      const nativeDashboard = await nativeOpened;
+      await nativeDashboard.locator(ready).waitFor();
+      assert.equal(await nativeDashboard.locator('.module-content.active').getAttribute('data-module'), 'overview');
+      await nativeDashboard.close();
+      console.log('PASS real Chromium toolbar popup and dashboard opening from its own document');
+    } else {
+      console.log('SKIP native Chromium toolbar popup requires Xvfb or a desktop display');
+    }
 
     const negative = await context.newPage();
     try {

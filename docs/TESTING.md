@@ -89,3 +89,19 @@ The npm dependencies are test-only. Playwright is Apache-2.0, web-ext is MPL-2.0
 ## Türkçe hızlı başlangıç
 
 `npm ci --ignore-scripts` ile geliştirme bağımlılıklarını kurun ve `npm run verify` komutunu çalıştırın. Tarayıcı testleri için yukarıdaki Chromium ve Firefox önkoşullarını kurduktan sonra `npm run test:browser` kullanın. Genişletilmiş testleri `xvfb-run -a npm run test:full` ile çalıştırın. ZIP paketleri `npm run package:dev -- --output <yeni-geçici-dizin> --reproduce` komutuyla üretilir.
+
+## Dashboard visual and browser checks
+
+Build and extract the development ZIPs, then run the dashboard-specific checks on those artifacts. Use an isolated X display for Chromium's native toolbar popup check.
+
+```sh
+workspace=$(mktemp -d)
+npm run package:dev -- --output "$workspace/packages" --extract-to "$workspace/extension" --reproduce
+xvfb-run -a node tests/browser/dashboard-chromium.cjs "$workspace/extension/chrome" "$workspace/visual"
+python3 -B tests/browser/dashboard-firefox.py "$workspace/packages/webgrenade-firefox-development.zip" "$workspace/visual" --edition release
+python3 -B tests/browser/dashboard-firefox.py "$workspace/packages/webgrenade-firefox-development.zip" "$workspace/visual" --edition esr
+python3 -B tests/browser/settings-firefox.py "$workspace/packages/webgrenade-firefox-development.zip" "$workspace/settings-esr" --edition esr
+python3 -B scripts/dashboard-preview.py "$workspace/packages/webgrenade-chrome-development.zip" "$workspace/dashboard-preview.zip"
+```
+
+The independent screenshot checks require Pillow. Chromium checks a blank active route as a negative control. The Firefox Settings matrix retains the earlier DOM, paint and pixel checks. The portable review ZIP uses a loopback adapter for browser APIs and is kept outside the extension packages.

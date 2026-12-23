@@ -22,6 +22,8 @@ html:not(.wg-fullview) .sidebar-btn[aria-current] {
 }
 
 html:not(.wg-fullview) .wg-nav-label { display: none; }
+html:not(.wg-fullview) .sidebar-nav { min-block-size: 0; }
+html:not(.wg-fullview) #wg-nav-tools { overflow: auto; scrollbar-width: thin; }
 html:not(.wg-fullview) .popup-container { padding-block-end: 32px; }
 
 .wg-popup-footer {
@@ -39,6 +41,8 @@ html:not(.wg-fullview) .popup-container { padding-block-end: 32px; }
   block-size: 100%;
   border: 0;
 }
+
+.wg-obsidian .wg-resize-handle:focus-visible { outline-offset: -3px; }
 
 #wg-open-dashboard {
   flex: none;
@@ -261,6 +265,7 @@ html.wg-fullview,
 
 .wg-fullview .module-content.active { animation: none; }
 .wg-fullview .module-content[data-module="settings"] { max-inline-size: 1160px; }
+.wg-fullview .password-output { min-inline-size: 0; }
 .wg-fullview .module-header { margin-block-end: var(--wg-space-5); }
 .wg-fullview .module-header h1 { font-size: clamp(1.75rem, 3vw, 2.75rem); line-height: 1.15; }
 .wg-fullview .module-header h1 .wg-icon { display: none; }

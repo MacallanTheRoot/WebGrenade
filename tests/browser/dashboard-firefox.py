@@ -120,6 +120,29 @@ def main():
             fx.wait(driver, lambda browser: browser.current_url == full + '&module=settings')
             ready('settings')
             print('PASS compact extension document and keyboard dashboard opening')
+            with driver.context('chrome'):
+                assert driver.execute_script('''
+                    const {ExtensionParent} = ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+                    const action = ExtensionParent.apiManager.global.browserActionFor(
+                      ExtensionParent.GlobalManager.getExtension(arguments[0]));
+                    if (!action) return false;
+                    action.triggerAction(window);
+                    return true;
+                ''', fx.ADDON)
+            native = fx.wait(driver, lambda current: fx.evaluate(current, '''() => {
+              const view = chrome.extension.getViews({type: 'popup'})[0];
+              if (!view?.document.querySelector('#wg-workspace[data-ready]')) return null;
+              return {width: view.innerWidth, full: view.document.documentElement.classList.contains('wg-fullview'),
+                      button: view.document.getElementById('wg-open-dashboard').textContent};
+            }'''))
+            assert native == {'width': 600, 'full': False, 'button': 'Open dashboard'}, native
+            handles = set(driver.window_handles)
+            fx.evaluate(driver, '''() => chrome.extension.getViews({type: 'popup'})[0].document
+              .getElementById('wg-open-dashboard').click()''')
+            native_tab = fx.wait(driver, lambda browser: next(iter(set(browser.window_handles) - handles), False))
+            driver.switch_to.window(native_tab)
+            ready('settings')
+            print('PASS real Firefox toolbar popup and dashboard opening from its own document')
         finally:
             driver.quit()
 

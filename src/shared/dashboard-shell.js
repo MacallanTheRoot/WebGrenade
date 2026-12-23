@@ -91,8 +91,8 @@ const WGDashboard = (() => {
     }
     tooltip.addEventListener('pointerenter', () => clearTimeout(hideTimeout));
     tooltip.addEventListener('pointerleave', updateTip);
-    sidebar.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !tooltip.hidden) {
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !tooltip.hidden && !byId('wg-command-palette').open) {
         suppressed = hovered || focused;
         tooltip.hidden = true;
         event.stopPropagation();
@@ -191,7 +191,8 @@ const WGDashboard = (() => {
       status.textContent = '';
       input.removeAttribute('aria-activedescendant');
       input.setAttribute('aria-expanded', 'false');
-      if (invoker instanceof HTMLElement && invoker.isConnected && invoker.getClientRects().length) invoker.focus();
+      if (invoker instanceof HTMLElement && invoker !== document.body && invoker.isConnected &&
+          invoker.getClientRects().length) invoker.focus();
       else trigger.focus();
     }
 
@@ -226,7 +227,7 @@ const WGDashboard = (() => {
     document.addEventListener('keydown', event => {
       if (dialog.open || event.defaultPrevented || event.repeat || event.altKey || event.shiftKey ||
           event.key.toLowerCase() !== 'k' || !(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) ||
-          document.querySelector('.modal-overlay[style*="display: flex"], .modal-overlay[style*="display: block"]')) return;
+          [...document.querySelectorAll('.modal-overlay')].some(overlay => overlay.getClientRects().length)) return;
       event.preventDefault();
       open(document.activeElement);
     });

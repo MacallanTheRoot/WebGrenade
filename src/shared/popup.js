@@ -27,6 +27,14 @@ const lyricsRequest = WGExternal.requestSlot();
 let thumbnailObjectUrl;
 let pendingDiscoveredFeed;
 let setFocusActive;
+const dashboardInitializers = new Map([
+  ['media', initializeMediaCenter],
+  ['link', initializeLinkStation],
+  ['color', initializeColorStudio],
+  ['password', initializeSecurityHub],
+  ['rss', initializeRSSReader],
+  ['lyrics', initializeGeniusLyrics]
+]);
 
 function cancelBackgroundRequest(group) {
   chrome.runtime.sendMessage({ action: 'cancelExternalRequest', group }).catch(() => {});
@@ -77,12 +85,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const saved = stored[LAST_ACTIVE_MODULE_KEY];
     const initialModule = WGRoutes.initial(full, explicit, saved);
 
-    initializeMediaCenter();
-    initializeLinkStation();
-    initializeColorStudio();
-    initializeSecurityHub();
+    if (!full) {
+      initializeMediaCenter();
+      initializeLinkStation();
+      initializeColorStudio();
+      initializeSecurityHub();
+    }
     initializeCookieManager();
-    initializeRSSReader();
+    if (!full) initializeRSSReader();
     initializeUtilities();
     initializeUtilitiesButtons();
     setFocusActive = initializeFocusTimer();
@@ -91,7 +101,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeUserAgentSettings();
     initializeNotes();
     initializeProFeatures();  // v3.0 Pro Features
-    initializeGeniusLyrics(); // Genius Lyrics module
+    if (!full) initializeGeniusLyrics();
     initializeFakeFiller();   // Fake Input Filler module
 
     WGDashboard.initialize(showModule, stored[WGRoutes.preferenceKey]);
@@ -168,6 +178,10 @@ function showModule(name, { persist = true, initial = false } = {}) {
   const target = document.querySelector(`.module-content[data-module="${name}"]`);
   if (!target || state.activeModule === name) return target;
 
+  if (isFullViewMode() && dashboardInitializers.has(name)) {
+    dashboardInitializers.get(name)();
+    dashboardInitializers.delete(name);
+  }
   cancelModuleRequests(state.activeModule);
   const previous = document.querySelector('.module-content.active');
   previous?.classList.remove('active');
@@ -2904,6 +2918,7 @@ function applyPopupHeight(height) {
   let finalHeight = Math.max(minHeight, Math.min(height, maxHeight));
   document.body.style.height = `${finalHeight}px`;
   document.documentElement.style.height = `${finalHeight}px`;
+  document.getElementById('wg-resize-handle').setAttribute('aria-valuenow', String(finalHeight));
 }
 
 function initResizer() {
@@ -2911,6 +2926,19 @@ function initResizer() {
   if (!handle) return;
 
   document.getElementById('wg-open-dashboard').addEventListener('click', openFullViewDashboard);
+  handle.addEventListener('keydown', event => {
+    const height = Number(handle.getAttribute('aria-valuenow'));
+    const next = {
+      ArrowUp: height - 8,
+      ArrowDown: height + 8,
+      Home: POPUP_MIN_HEIGHT,
+      End: getPopupMaxHeight()
+    }[event.key];
+    if (!Number.isFinite(next)) return;
+    event.preventDefault();
+    applyPopupHeight(next);
+    chrome.storage.local.set({ dashboardHeight: Number(handle.getAttribute('aria-valuenow')) }).catch(() => {});
+  });
 
   let isResizing = false;
   let startY;
@@ -2995,6 +3023,7 @@ function initResizer() {
     if (!pointerSupported) return;
     await endResize();
   });
+  handle.addEventListener('pointercancel', () => endResize().catch(() => {}));
 
   document.addEventListener('touchend', async () => {
     if (pointerSupported) return;
