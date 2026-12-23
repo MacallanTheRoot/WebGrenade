@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build a loopback-only dashboard preview from a generated Chromium development ZIP."""
 import argparse
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -33,6 +34,9 @@ def make_preview(package, output):
             '<script src="dashboard-routes.js"></script>',
             '<script src="preview-adapter.js"></script>\n  <script src="dashboard-routes.js"></script>', 1).encode(),
     })
+    files['SHA256SUMS'] = ''.join(
+        f'{sha256(data).hexdigest()}  {name}\n' for name, data in sorted(files.items())
+    ).encode()
     output.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output, 'w') as archive:
         for name, data in sorted(files.items()):

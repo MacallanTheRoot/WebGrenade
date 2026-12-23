@@ -4,6 +4,13 @@
 
   const key = 'webgrenade-dashboard-preview-v4';
   const listeners = new Set();
+  document.addEventListener('DOMContentLoaded', () => {
+    const heading = document.querySelector('[data-module="overview"] .module-header');
+    const label = document.createElement('p');
+    label.className = 'module-subtitle';
+    label.textContent = 'Local preview · Synthetic notes and timer state';
+    heading.append(label);
+  }, { once: true });
   const defaults = {
     quickNotes: 'Review the dashboard with a keyboard.\nCheck Settings in the compact rail.',
   };

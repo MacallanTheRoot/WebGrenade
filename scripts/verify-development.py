@@ -130,7 +130,8 @@ def fixture_environment():
 
 
 UNITS = ['scripts/test-focus-timer.cjs', 'scripts/test-url-external-services.cjs', 'tests/unit/preferences.test.cjs',
-         'tests/unit/design-primitives.test.cjs', 'tests/unit/dashboard-routes.test.cjs']
+         'tests/unit/design-primitives.test.cjs', 'tests/unit/dashboard-routes.test.cjs',
+         'tests/unit/dashboard-layout.test.cjs']
 INTEGRATION = ['scripts/test-messaging.cjs', 'scripts/test-permissions.cjs']
 NETWORK = 'tests/integration/loopback.test.cjs'
 
