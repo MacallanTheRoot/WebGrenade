@@ -65,7 +65,9 @@ globalThis.WGAccess = (() => {
       default:
         return null;
     }
-    const pattern = target && sitePattern(target.href);
+    // A browser cookie's scope has no port. Chromium's cookie enumeration checks
+    // host access against that cookie scope, not the selected tab's explicit port.
+    const pattern = target && (feature === 'cookies' ? WGUrls.sitePattern(target.href, false) : sitePattern(target.href));
     if (!pattern) return null;
     const result = { origins: [pattern] };
     if (feature === 'cookies') result.permissions = ['cookies'];

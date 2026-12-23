@@ -159,6 +159,7 @@ for (const dist of ['chrome', 'firefox']) {
 
   test(`${dist} partial permission, external revocation and reopened access check return actual browser state`, async () => {
     const f = fixture(dist);
+    const cookiePattern = 'http://127.0.0.1/*';
     const { WGAccess: access } = f.boot();
     f.setAnswer('partial');
     assert.equal(await access.request('cookies', url), false);
@@ -167,14 +168,14 @@ for (const dist of ['chrome', 'firefox']) {
     const unobserve = access.onChange(() => events.push('change'));
     f.grant('cookies');
     assert.equal(await access.contains('cookies', url), true);
-    f.revoke(origin);
+    f.revoke(cookiePattern);
     assert.equal(await f.boot().WGAccess.contains('cookies', url), false);
     unobserve();
-    f.grant(origin);
+    f.grant(cookiePattern);
     assert.deepEqual(events, ['change', 'change']);
     assert.equal(await access.contains('cookies', url), true);
     assert.equal(await access.remove('cookies'), true);
-    assert.equal(await access.contains('site', url), true);
+    assert.equal(await access.contains('hostGrant', cookiePattern), true);
     assert.equal(await access.contains('cookies', url), false);
   });
 
@@ -218,7 +219,7 @@ for (const dist of ['chrome', 'firefox']) {
     const f = fixture(dist);
     f.stored.customUA = 'Previous profile';
     f.stored.quickNotes = 'Synthetic migration data';
-    f.grant(...(dist === 'chrome' ? ['http://*/*','https://*/*'] : ['<all_urls>']), origin, 'cookies');
+    f.grant(...(dist === 'chrome' ? ['http://*/*','https://*/*'] : ['<all_urls>']), 'http://127.0.0.1/*', 'cookies');
     await f.boot().WGPageAccess.refresh(async ua => assert.equal(ua, 'default'));
     const { WGAccess: access } = f.boot();
     assert.equal(await access.contains('legacyAll'), false);
