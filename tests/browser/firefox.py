@@ -230,8 +230,9 @@ def run_focus_expiry(driver):
         assert data['unrelatedRule'] and not data['permission'] and data['sites'] == ['localhost']
         observer = driver.current_window_handle
         driver.switch_to.window(target)
-        driver.get(target_origin + '/focus-released')
-        assert driver.title == 'WebGrenade fixture', 'Loopback page still blocked during break'
+        load(driver, target_origin + '/focus-released')
+        wait(driver, lambda d: d.title == 'WebGrenade fixture'
+             and d.find_elements(By.CSS_SELECTOR, 'input[name=email]'))
         driver.switch_to.window(observer)
         click(driver, '.sidebar-btn[data-module=utils]')
         wait(driver, lambda d: d.find_element(By.ID, 'focus-timer-display').text.startswith('Break ·'))
