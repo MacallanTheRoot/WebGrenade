@@ -335,6 +335,20 @@ class ArchiveTests(unittest.TestCase):
             self.assertNotIn(revision.name, bundle.namelist())
         self.assert_checksums(revision.parent)
 
+    def test_wg008b_review_includes_shell_reports_and_excludes_preview_and_raw(self):
+        uid, source = self.fixture()
+        archived = self.archive(uid, source, 'WG-008B')
+        reports = archiver.WG008B_REPORTS
+        excluded = {'WG-008B-DASHBOARD-PREVIEW.zip', 'WG-008B-VISUAL-REVIEW.zip', 'PRIVATE-DRAFT.md'}
+        for name in reports | excluded:
+            (archived.parent / name).write_text('Synthetic shell evidence')
+        self.archive(uid, source, 'WG-008B', review=True)
+        with zipfile.ZipFile(archived.parent / 'WG-008B-REVIEW.zip') as bundle:
+            self.assertLessEqual(reports, set(bundle.namelist()))
+            self.assertTrue(excluded.isdisjoint(bundle.namelist()))
+            self.assertNotIn(archived.name, bundle.namelist())
+        self.assert_checksums(archived.parent)
+
     def test_concurrent_archives(self):
         uid, source = self.fixture()
         uid_other, source_other = self.fixture()

@@ -160,11 +160,11 @@
 
         <!-- Manual Artist + Song inputs -->
         <div class="form-group" style="margin-bottom:8px;">
-          <label>Artist</label>
+          <label for="lyrics-artist-input">Artist</label>
           <input type="text" id="lyrics-artist-input" class="input-field" maxlength="240" placeholder="e.g. Kendrick Lamar">
         </div>
         <div class="form-group" style="margin-bottom:12px;">
-          <label>Song Title</label>
+          <label for="lyrics-song-input">Song Title</label>
           <input type="text" id="lyrics-song-input" class="input-field" maxlength="240" placeholder="e.g. HUMBLE.">
         </div>
         <p class="module-subtitle">Fetch Lyrics sends the artist and song title to Genius.</p>
@@ -221,7 +221,7 @@
             </div>
           </div>
           <div class="api-selector">
-            <label>Shortener Service</label>
+            <label for="shortener-api">Shortener Service</label>
             <select id="shortener-api" class="control-select">
               <option value="isgd">is.gd (Free)</option>
               <option value="tinyurl">TinyURL</option>
@@ -255,7 +255,7 @@
           <p class="module-subtitle">Persistent local notes with markdown append</p>
         </div>
         <div class="form-group">
-          <textarea id="quick-notes-textarea" class="input-field" rows="10" placeholder="Write quick notes here..."></textarea>
+          <textarea id="quick-notes-textarea" class="input-field" aria-label="Quick notes" rows="10" placeholder="Write quick notes here..."></textarea>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button id="quick-notes-save-btn" class="btn btn-primary btn-sm">Save</button>
@@ -410,7 +410,7 @@
         </div>
         <div class="rss-controls">
           <div class="form-group">
-            <label>Feed URL</label>
+            <label for="rss-feed-url">Feed URL</label>
             <div class="input-with-button">
               <input type="text" id="rss-feed-url" class="input-field"
                 placeholder="https://example.com or paste feed URL">
@@ -418,7 +418,7 @@
             </div>
           </div>
           <div class="form-group">
-            <label>Saved Feeds</label>
+            <label for="saved-feeds">Saved Feeds</label>
             <div class="input-with-button">
               <select id="saved-feeds" class="control-select">
                 <option value="">No feeds saved</option>
@@ -597,11 +597,11 @@
           <div id="color-preview" class="color-preview"></div>
           <div class="color-values">
             <div class="color-value-item">
-              <label>HEX</label>
+              <label for="color-hex">HEX</label>
               <input type="text" id="color-hex" class="input-field" readonly>
             </div>
             <div class="color-value-item">
-              <label>RGB</label>
+              <label for="color-rgb">RGB</label>
               <input type="text" id="color-rgb" class="input-field" readonly>
             </div>
           </div>

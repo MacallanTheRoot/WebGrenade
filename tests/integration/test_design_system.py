@@ -28,7 +28,7 @@ class DesignSystemTests(unittest.TestCase):
             order = mapping['browsers'][browser]['style.css']
             self.assertTrue(order[0].endswith('/tokens.css'))
             self.assertTrue(order[1].endswith('/typography.css'))
-            self.assertTrue(order[-1].endswith('/foundations.css'))
+            self.assertEqual(order[-2:], ['fragments/style/foundations.css', 'fragments/style/dashboard.css'])
             self.assertIn('--wg-focus:', css)
             self.assertIn('prefers-reduced-motion', css)
             self.assertIn('forced-colors', css)
@@ -57,6 +57,9 @@ class DesignSystemTests(unittest.TestCase):
             references = re.findall(rb'assets/icons/line\.svg#([a-z-]+)', files['popup.html'])
             self.assertGreater(len(references), 20)
             self.assertTrue({name.decode() for name in references} <= symbols)
+            route_icons = re.findall(rb"icon: '([a-z-]+)'", files['dashboard-routes.js'])
+            self.assertTrue(route_icons)
+            self.assertTrue({name.decode() for name in route_icons} <= symbols)
             for url in re.findall(rb'url\(["\x27](assets/[^"\x27]+)', files['style.css']):
                 self.assertIn(url.decode(), files)
 

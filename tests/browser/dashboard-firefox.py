@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Run dashboard-specific checks on a generated XPI and capture settled paint."""
+import argparse
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+from check_settings_pixels import check_pixels
+from selenium.webdriver.common.keys import Keys
+
+
+READINESS = Path(__file__).with_name('dashboard-readiness.js').read_text()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('package', type=Path)
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--edition', choices=('release', 'esr'), required=True)
+    args = parser.parse_args()
+    output = args.output.resolve()
+    output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='wg-gecko-dashboard-') as scratch:
+        xpi = Path(scratch) / 'temporary-addon.xpi'
+        shutil.copyfile(args.package, xpi)
+        sys.argv[1:] = [str(xpi), scratch, 'smoke', args.edition]
+        os.environ.update(WG_FIXTURE_ORIGIN='http://127.0.0.1:9', WG_FIXTURE_PROXY='http://127.0.0.1:9')
+        import firefox as fx
+        from importlib import import_module
+        visual = import_module('design-firefox')
+
+        driver = fx.start(scratch)
+        full = fx.ROOT + 'popup.html?view=full'
+
+        def wait_css(selector):
+            return fx.wait(driver, lambda current: current.find_element('css selector', selector))
+
+        def select(route):
+            nav = wait_css(f'.sidebar-btn[data-module="{route}"]')
+            nav.send_keys(Keys.ENTER)
+            wait_css(f'.module-content.active[data-module="{route}"]')
+            assert nav.get_attribute('aria-current') == 'page'
+
+        def ready(route, name=None):
+            data = fx.evaluate(driver, READINESS, {'route': route})
+            if name is not None:
+                png = driver.get_screenshot_as_png()
+                assert fx.evaluate(driver, READINESS, {'route': route}) == data
+                check_pixels(png, data, ('heading', 'content'))
+                (output / name).write_bytes(png)
+
+        def no_overflow():
+            bounds = fx.evaluate(driver, '''() => {
+              const main = document.querySelector('main');
+              return [innerWidth, document.documentElement.scrollWidth, main.clientWidth, main.scrollWidth];
+            }''')
+            assert bounds[0] == bounds[1] and bounds[2] == bounds[3], bounds
+
+        try:
+            visual.viewport(driver, 1440, 900)
+            fx.load(driver, full + '&module=overview')
+            wait_css('#focus-time:not([hidden])')
+            ready('overview', '29-firefox-esr-dashboard.png' if args.edition == 'esr' else '27-firefox-dashboard.png')
+            wait_css('#wg-sidebar-toggle').send_keys(Keys.SPACE)
+            assert wait_css('#wg-sidebar-toggle').get_attribute('aria-expanded') == 'false'
+            fx.wait(driver, lambda current: fx.evaluate(current, """async () =>
+              (await chrome.storage.local.get('wg.dashboard.sidebar'))['wg.dashboard.sidebar'] === 'collapsed'"""))
+            driver.refresh()
+            wait_css('#wg-workspace[data-ready="true"]')
+            assert wait_css('#wg-sidebar-toggle').get_attribute('aria-expanded') == 'false'
+            wait_css('#wg-sidebar-toggle').send_keys(Keys.SPACE)
+            assert wait_css('#wg-sidebar-toggle').get_attribute('aria-expanded') == 'true'
+            print('PASS sidebar keyboard activation, reload and persistence')
+
+            for route in ('overview', 'media', 'lyrics', 'link', 'color', 'quicknotes', 'password',
+                          'cookies', 'utils', 'rss', 'settings'):
+                select(route)
+                ready(route)
+                no_overflow()
+            print('PASS all eleven routes by keyboard, unique current route and meaningful content')
+
+            visual.viewport(driver, 600, 800)
+            fx.wait(driver, lambda current: current.find_element('id', 'wg-sidebar').get_attribute('data-collapsed') == 'true')
+            no_overflow()
+            wait_css('#wg-tool-search').send_keys(Keys.ENTER)
+            field = wait_css('#wg-command-input')
+            field.send_keys('timer')
+            wait_css('[role="option"][aria-selected="true"]')
+            assert wait_css('[role="option"][aria-selected="true"]').text.startswith('Focus Timer')
+            field.send_keys(Keys.ENTER)
+            assert driver.switch_to.active_element.get_attribute('id') == 'focus-heading'
+            wait_css('#wg-tool-search').send_keys(Keys.ENTER)
+            wait_css('#wg-command-input').send_keys('no matching tools', Keys.ESCAPE)
+            assert driver.switch_to.active_element.get_attribute('id') == 'wg-tool-search'
+            no_overflow()
+            print('PASS narrow rail, local search, subtool focus and Escape restoration')
+
+            visual.viewport(driver, 1440, 900)
+            handles = set(driver.window_handles)
+            fx.evaluate(driver, '() => chrome.runtime.openOptionsPage()')
+            options = fx.wait(driver, lambda browser: next(iter(set(browser.window_handles) - handles), False))
+            driver.switch_to.window(options)
+            fx.wait(driver, lambda browser: browser.current_url == full + '&module=settings')
+            visual.settings_capture(fx, driver, output / ('30-firefox-esr-settings.png' if args.edition == 'esr'
+                                                          else '28-firefox-settings.png'))
+            fx.run_extension_errors(driver)
+            assert visual.metrics(fx, driver)['external'] == 0
+            print('PASS native Options and settled Settings, no page network requests or extension errors')
+
+            fx.load(driver, fx.ROOT + 'popup.html')
+            wait_css('#wg-workspace[data-ready="true"]')
+            assert not wait_css('#wg-tool-search').is_displayed()
+            handles = set(driver.window_handles)
+            wait_css('#wg-open-dashboard').send_keys(Keys.ENTER)
+            opened = fx.wait(driver, lambda browser: next(iter(set(browser.window_handles) - handles), False))
+            driver.switch_to.window(opened)
+            fx.wait(driver, lambda browser: browser.current_url == full + '&module=settings')
+            ready('settings')
+            print('PASS compact extension document and keyboard dashboard opening')
+        finally:
+            driver.quit()
+
+
+if __name__ == '__main__':
+    main()
