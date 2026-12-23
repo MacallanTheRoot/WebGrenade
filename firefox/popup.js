@@ -81,6 +81,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     // Load API configuration
     await loadApiConfig();
+    const initialModule = await getInitialModule();
 
     // Initialize all modules
     initializeSidebar();
@@ -101,7 +102,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     initializeFakeFiller();   // Fake Input Filler module
 
     // Show the last visited module (fallback to media)
-    const initialModule = await getInitialModule();
     showModule(initialModule);
   } catch (error) {
     console.error('Initialization error:', error);

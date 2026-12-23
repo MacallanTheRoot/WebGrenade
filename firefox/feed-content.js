@@ -23,7 +23,10 @@ globalThis.WGFeed = (() => {
   // A non-feed is distinguishable from a valid feed containing zero items.
   function read(text, feedUrl) {
     if (typeof text !== 'string' || /<!DOCTYPE\s/i.test(text)) return null;
-    const root = new DOMParser().parseFromString(text, 'application/xml').documentElement;
+    const xml = new DOMParser().parseFromString(text, 'application/xml');
+    // Chromium can keep a partial RSS root and embed the parser error underneath.
+    if (xml.querySelector('parsererror')) return null;
+    const root = xml.documentElement;
     let entries;
     if (root?.localName === 'feed') {
       entries = root.children;
