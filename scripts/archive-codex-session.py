@@ -45,6 +45,7 @@ WORK_ID = re.compile(r'(WG-(?:008[A-H]|[0-9]{3,12}))(?:-(R[1-9][0-9]{0,8}))?')
 IMAGE_DATA = re.compile(r'data:image/[a-z+.0-9-]+;base64,[A-Za-z0-9+/_=-]+', re.I)
 IMAGE_ATTACHMENT = re.compile(r'(\[Image #[0-9]+\]) path="[^"\n]+"')
 REVISION = re.compile(r'R[1-9][0-9]{0,8}')
+FLAT_REVISION_DIRECTORIES = {'WG-008E-R1'}
 PRIVATE_FIELDS = {'encrypted_content', 'image_url', 'audio_url'}
 REVIEW_REPORTS = {
     'REPORT.md', 'BASELINE.md', 'FOCUS-ARCHITECTURE.md', 'RESOURCE-AUDIT.md',
@@ -121,6 +122,12 @@ PHASE_REPORTS = {
 
 
 REVISION_REPORTS = {
+    ('WG-008E', 'R1'): {
+        'ROOT-CAUSE.md', 'WG-008D-COMPARISON.md', 'FIREFOX-RELEASE.md', 'FIREFOX-ESR.md',
+        'POPUP-LIFECYCLE.md', 'DRIVER-ENVIRONMENT.md', 'CONSOLE-DIAGNOSTICS.md',
+        'CORRECTIVE-CHANGES.md', 'REPEATABILITY.md', 'FEATURE-NONREGRESSION.md',
+        'VISUAL-NONREGRESSION.md', 'finalize-WG-008E-R1.sh',
+    },
     ('WG-008A', 'R1'): {
         'FIREFOX-ESR-ROOT-CAUSE.md', 'VISUAL-READINESS.md', 'SETTINGS-REGRESSION.md',
         'ARTWORK-COMPARISON.md', 'ARTWORK-EXPORT.md', 'TIMER-TYPOGRAPHY.md', 'COMPONENT-POLISH.md',
@@ -232,12 +239,20 @@ def find_transcript(session_id):
 
 
 def evidence_path(identifier):
-    if identifier == 'UNASSIGNED':
+    if identifier == 'UNASSIGNED' or identifier in FLAT_REVISION_DIRECTORIES:
         return Path(identifier)
     match = WORK_ID.fullmatch(identifier)
     if match is None:
         raise ValueError('invalid evidence identifier')
     return Path(*(part for part in match.groups() if part))
+
+
+def evidence_parts(directory):
+    if directory.name in FLAT_REVISION_DIRECTORIES:
+        return WORK_ID.fullmatch(directory.name).groups()
+    if REVISION.fullmatch(directory.name):
+        return directory.parent.name, directory.name
+    return directory.name, None
 
 
 def resolve_identifier(identifier, revision):
@@ -329,8 +344,7 @@ def review_bundle(directory, share, session_id, snapshot, records, closed, compl
     }
     atomic_write(directory / 'test-archive-snapshot.json', (json.dumps(status, indent=2) + '\n').encode())
 
-    revision = directory.name if REVISION.fullmatch(directory.name) else None
-    phase = directory.parent.name if revision else directory.name
+    phase, revision = evidence_parts(directory)
     identifier = f'{phase}-{revision}' if revision else phase
     bundle_name = f'{identifier}-REVIEW.zip'
     reports = REVIEW_REPORTS | PHASE_REPORTS.get(phase, set()) | REVISION_REPORTS.get((phase, revision), set())
@@ -396,7 +410,7 @@ def archive(session_id, cwd, transcript, evidence, root=None, *, review=False, c
             raise ValueError('transcript source must be separate from archive outputs')
         if original.exists() and not snapshot.startswith(original.read_bytes()):
             raise ValueError('live transcript diverged from the archived snapshot')
-        phase = directory.parent.name if REVISION.fullmatch(directory.name) else directory.name
+        phase, _ = evidence_parts(directory)
         sanitize = conversation_share if phase in PHASE_REPORTS else redact
         shared = ''.join(json.dumps(sanitize(row), ensure_ascii=True) + '\n' for row in records)
         atomic_write(original, snapshot)

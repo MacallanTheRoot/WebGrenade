@@ -335,6 +335,20 @@ class ArchiveTests(unittest.TestCase):
             self.assertNotIn(revision.name, bundle.namelist())
         self.assert_checksums(revision.parent)
 
+    def test_wg008e_r1_flat_directory_uses_revision_reports_and_conversation_redaction(self):
+        session_id, source = self.fixture()
+        original = self.archive(session_id, source, 'WG-008E-R1')
+        self.assertEqual(original.parent, self.root / 'WG-008E-R1')
+        (original.parent / 'ROOT-CAUSE.md').write_text('Controlled reproduction\n')
+        self.archive(session_id, source, 'WG-008E-R1', review=True)
+        share = self.assert_latest(original)
+        with zipfile.ZipFile(original.parent / 'WG-008E-R1-REVIEW.zip') as bundle:
+            self.assertIn('ROOT-CAUSE.md', bundle.namelist())
+            self.assertNotIn(original.name, bundle.namelist())
+            metadata = json.loads(bundle.read(share.name).splitlines()[0])
+            self.assertEqual(metadata, {'type': 'session_meta', 'payload': {'id': session_id}})
+        self.assert_checksums(original.parent)
+
     def test_wg008b_review_includes_shell_reports_and_excludes_preview_and_raw(self):
         uid, source = self.fixture()
         archived = self.archive(uid, source, 'WG-008B')
