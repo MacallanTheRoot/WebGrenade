@@ -1,98 +1,55 @@
 /**
  * WebGrenade volume bridge (main world).
- * Captures AudioContext output connections and routes them through a master gain.
+ * Routes sound that the page sends to its own AudioContext through one gain per context.
  */
 
 (function () {
   'use strict';
 
-  if (window.__wgVolumeBridgeInstalled) return;
+  if (window.__wgVolumeBridgeInstalled || typeof AudioNode !== 'function') return;
   window.__wgVolumeBridgeInstalled = true;
 
-  const contextSet = new Set();
-  const gainMap = new WeakMap();
-  let masterGainLevel = 1.0;
+  const gains = new Map();
+  const { connect, disconnect } = AudioNode.prototype;
+  let level = 1;
 
-  function ensureMasterGain(ctx) {
-    if (!ctx || gainMap.has(ctx)) return;
-
-    try {
-      const gain = ctx.createGain();
-      gain.gain.value = masterGainLevel;
-      gain.connect(ctx.destination);
-      gainMap.set(ctx, gain);
-      contextSet.add(ctx);
-    } catch (_) {
-      // Ignore contexts we cannot patch.
+  function gainFor(node, target) {
+    const context = node.context;
+    if (!(context instanceof AudioContext) || target !== context.destination) return null;
+    if (!gains.has(context)) {
+      const gain = context.createGain();
+      gain.gain.value = level;
+      connect.call(gain, target);
+      gains.set(context, gain);
     }
+    return gains.get(context);
   }
 
-  function setMasterGain(level) {
-    masterGainLevel = level;
+  AudioNode.prototype.connect = function (target, ...rest) {
+    const gain = target instanceof AudioDestinationNode ? gainFor(this, target) : null;
+    if (!gain) return connect.call(this, target, ...rest);
+    connect.call(this, gain, ...rest);
+    return target;
+  };
 
-    contextSet.forEach((ctx) => {
-      const gain = gainMap.get(ctx);
-      if (!gain) return;
-
+  AudioNode.prototype.disconnect = function (...args) {
+    const gain = args[0] instanceof AudioDestinationNode ? gains.get(this.context) : null;
+    if (gain) {
       try {
-        gain.gain.value = masterGainLevel;
-        if (ctx.state === 'suspended') {
-          ctx.resume().catch(() => {});
-        }
-      } catch (_) {}
-    });
-  }
+        return disconnect.call(this, gain, ...args.slice(1));
+      } catch {
+        // This node was connected before the bridge ran.
+      }
+    }
+    return disconnect.apply(this, args);
+  };
 
-  function patchAudioNodeConnect() {
-    if (AudioNode.prototype.__wgOriginalConnect) return;
-
-    const originalConnect = AudioNode.prototype.connect;
-    AudioNode.prototype.__wgOriginalConnect = originalConnect;
-
-    AudioNode.prototype.connect = function (...args) {
-      try {
-        const destination = args[0];
-        const ctx = this && this.context;
-        if (ctx && destination && gainMap.has(ctx)) {
-          const masterGain = gainMap.get(ctx);
-          if (destination === ctx.destination && this !== masterGain) {
-            args[0] = masterGain;
-          }
-        }
-      } catch (_) {}
-
-      return originalConnect.apply(this, args);
-    };
-  }
-
-  function wrapAudioContextConstructor(name) {
-    const Original = window[name];
-    if (typeof Original !== 'function') return;
-    if (Original.__wgWrappedCtor) return;
-
-    const Wrapped = function (...args) {
-      const ctx = new Original(...args);
-      ensureMasterGain(ctx);
-      return ctx;
-    };
-
-    Wrapped.prototype = Original.prototype;
-    Object.setPrototypeOf(Wrapped, Original);
-    Wrapped.__wgWrappedCtor = true;
-
-    try {
-      Object.defineProperty(Wrapped, 'name', { value: Original.name });
-    } catch (_) {}
-
-    window[name] = Wrapped;
-  }
-
-  patchAudioNodeConnect();
-  wrapAudioContextConstructor('AudioContext');
-  wrapAudioContextConstructor('webkitAudioContext');
-
-  window.addEventListener('__wgSetMasterVolume', (event) => {
+  window.addEventListener('__wgSetMasterVolume', event => {
     if (event.target !== window || !Number.isFinite(event.detail) || event.detail < 0 || event.detail > 5) return;
-    setMasterGain(event.detail);
+    level = event.detail;
+    for (const [context, gain] of gains) {
+      if (context.state === 'closed') gains.delete(context);
+      else gain.gain.value = level;
+    }
   });
 })();

@@ -64,6 +64,7 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 
 const { api, toBackground, validate, failure, webUrl, color, temporaryPopupMs } = WGMessages;
 const UA_RULE_ID = 2001;
+const TRUSTED_RULE_ID = 2002;
 const maxPopupEntries = 200;
 const maxStatDomains = 1000;
 let popupApprovalPending = false;
@@ -153,6 +154,34 @@ api.storage.onChanged?.addListener((changes, area) => {
   }
 });
 reconcileAccess();
+
+// The browser forgets an enabled ruleset after an extension update, so the saved preference decides.
+async function applyAdBlocker() {
+  const dnr = api.declarativeNetRequest;
+  const { adBlockerEnabled, popupWhitelist } = await api.storage.local.get(['adBlockerEnabled', 'popupWhitelist']);
+  const enabled = adBlockerEnabled === true;
+  if ((await dnr.getEnabledRulesets()).includes('ads') !== enabled) {
+    await dnr.updateEnabledRulesets(enabled ? { enableRulesetIds: ['ads'] } : { disableRulesetIds: ['ads'] });
+  }
+  const trusted = enabled && Array.isArray(popupWhitelist)
+    ? [...new Set(popupWhitelist.map(entry => entry?.domain).filter(domain => /^[a-z\d.-]+$/.test(domain)))].sort() : [];
+  const current = (await dnr.getDynamicRules()).find(rule => rule.id === TRUSTED_RULE_ID);
+  if (JSON.stringify(current?.condition.initiatorDomains?.slice().sort() ?? []) === JSON.stringify(trusted)) return;
+  await dnr.updateDynamicRules({ removeRuleIds: [TRUSTED_RULE_ID], addRules: trusted.length ? [{
+    id: TRUSTED_RULE_ID, priority: 1, action: { type: 'allow' },
+    condition: { initiatorDomains: trusted, excludedResourceTypes: ['main_frame'] }
+  }] : [] });
+}
+
+let adBlockerPending = Promise.resolve();
+function reconcileAdBlocker() {
+  adBlockerPending = adBlockerPending.then(applyAdBlocker).catch(() => {});
+}
+
+api.storage.onChanged?.addListener((changes, area) => {
+  if (area === 'local' && (changes.adBlockerEnabled || changes.popupWhitelist)) reconcileAdBlocker();
+});
+reconcileAdBlocker();
 
 async function setUserAgent({ ua }) {
   if (ua !== 'default' && !await WGAccess.contains('ua')) return failure('ACCESS_REQUIRED');

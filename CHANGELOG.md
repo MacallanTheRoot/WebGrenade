@@ -6,7 +6,11 @@
 - Switches show what runs on the current page. Right Click Unlocker can be turned off without a reload.
 - Page Cleaner no longer hides content whose class name only contains "ad-", such as "thread-list".
 - Feeds show readable text instead of HTML. Lyrics no longer start with Genius page text.
-- The Popup Blocker counter, volume booster and Picture-in-Picture report their real state.
+- The volume booster no longer mutes a video after it was hidden, moved or switched off. Media the browser does not let extensions read keeps its own sound.
+- Added an Ad Blocker switch in Utilities. It blocks common ad networks on every site except trusted ones. YouTube video ads are not covered.
+- Trusted sites now also stay free of automatic popup blocking after a reload.
+- Lyrics are kept until the browser closes instead of permanently.
+- The Popup Blocker counter and Picture-in-Picture report their real state.
 - Clearer messages for shortened links, trusted sites, cookies and User-Agent profiles.
 
 ## 4.3.0

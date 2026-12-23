@@ -11,7 +11,7 @@
     { id: 'quicknotes', label: 'Quick Notes', icon: 'notes', keywords: 'scratchpad markdown notepad', popup: [3, 'Quick Notes'] },
     { id: 'password', label: 'Security Hub', icon: 'password', keywords: 'password generator passphrase security', popup: [4, 'Security Hub'] },
     { id: 'cookies', label: 'Cookies', icon: 'cookies', keywords: 'cookie manager site storage', popup: [5, 'Cookie Manager'] },
-    { id: 'utils', label: 'Utilities', icon: 'utilities', keywords: 'page tools dark mode popup blocker pip cleaner', popup: [7, 'Utilities'] },
+    { id: 'utils', label: 'Utilities', icon: 'utilities', keywords: 'page tools dark mode ad popup blocker pip cleaner', popup: [7, 'Utilities'] },
     { id: 'rss', label: 'Feeds', icon: 'feeds', keywords: 'rss atom subscribe reader', popup: [6, 'RSS Reader'] },
     { id: 'settings', label: 'Settings', icon: 'settings', keywords: 'preferences configuration browser user agent provider', popup: [8, 'Settings'] }
   ].map(Object.freeze);

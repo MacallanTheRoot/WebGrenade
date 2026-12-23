@@ -134,6 +134,8 @@ class Distribution:
                 for kind in ('js', 'css'):
                     for name in entry.get(kind, []):
                         self.resolve(f'manifest.json content_scripts.{kind}', name, required=True)
+            for entry in data.get('declarative_net_request', {}).get('rule_resources', []):
+                self.resolve('manifest.json declarative_net_request', entry['path'], required=True)
             for entry in data.get('web_accessible_resources', []):
                 for name in entry.get('resources', []):
                     self.resolve('manifest.json web_accessible_resources', name, glob=True, required=True)

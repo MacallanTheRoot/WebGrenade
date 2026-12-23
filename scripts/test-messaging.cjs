@@ -89,6 +89,7 @@ function fixture(distribution = 'chrome') {
       })
     } },
     declarativeNetRequest: {
+      getEnabledRulesets: async () => [],
       getDynamicRules: async () => userAgentRule ? [userAgentRule] : [],
       updateDynamicRules: traced('dnr.updateDynamicRules', changes => { userAgentRule = changes.addRules[0]; })
     }

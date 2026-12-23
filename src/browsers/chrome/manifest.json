@@ -46,6 +46,11 @@
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   },
+  "declarative_net_request": {
+    "rule_resources": [
+      { "id": "ads", "enabled": false, "path": "ad-rules.json" }
+    ]
+  },
   "web_accessible_resources": [
     {
       "resources": [

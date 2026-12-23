@@ -1,6 +1,7 @@
 {
   "shared": [
     "LICENSE",
+    "ad-rules.json",
     "assets/artwork/obsidian-relief.webp",
     "assets/brand/monogram-dark.svg",
     "assets/brand/monogram-small.svg",

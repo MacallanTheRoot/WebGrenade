@@ -16,11 +16,10 @@
     let popupBlockerActive = false;
     let customUAGetter;
     let mutationObserver = null;
-    const mediaGraphMap = new Map(); // maps media elements to active audio graphs
     let volumeBoosterEnabled = false;
     let targetGainValue = 1.0;
-    let volumeObserver = null;
-    let volumeCleanupTimer = null;
+    let boostedAudio = null;
+    const capturedMedia = new WeakSet();
     let volumeBridgeInjected = false;
     const inputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
     const textareaValueSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
@@ -32,134 +31,94 @@
     let popupToastPending = false;
     let nextBlockedCountAt = 0;
 
-    function isElementHidden(el) {
-        if (!el || !el.isConnected) return true;
-        const cs = window.getComputedStyle(el);
-        return cs.display === 'none' || cs.visibility === 'hidden';
+    // A media element can be captured once and never released, so its graph stays for the life of the page.
+    function ensureBoostedAudio() {
+        if (boostedAudio) return boostedAudio;
+        const context = new AudioContext();
+        const gain = context.createGain();
+        gain.gain.value = targetGainValue;
+        gain.connect(context.destination);
+        context.addEventListener('statechange', captureAllMedia);
+        return boostedAudio = { context, gain };
     }
 
-    function teardownMediaGraph(el) {
-        const entry = mediaGraphMap.get(el);
-        if (!entry) return;
+    // Browsers replace captured sound from another origin with silence. Leave that media alone.
+    function hasReadableSound(el) {
+        if (el.srcObject) return true;
+        if (!el.currentSrc) return false;
+        const url = new URL(el.currentSrc, window.location.href);
+        if (!['http:', 'https:'].includes(url.protocol) || el.crossOrigin !== null) return true;
+        // Only the final address after a redirect tells whether the browser allows reading.
+        const entries = performance.getEntriesByName(url.href);
+        return url.origin === window.location.origin && (!entries.length || entries.some(entry => entry.responseStart > 0));
+    }
 
-        try { entry.source.disconnect(); } catch (_) { }
-        try { entry.gainNode.disconnect(); } catch (_) { }
+    function captureMedia(el) {
+        if (capturedMedia.has(el)) return true;
+        if (!volumeBoosterEnabled || targetGainValue === 1 || !hasReadableSound(el)) return false;
+        const { context, gain } = ensureBoostedAudio();
+        // A context that may not play yet would silence the page.
+        if (context.state !== 'running') return false;
         try {
-            if (entry.ctx && entry.ctx.state !== 'closed') {
-                entry.ctx.close().catch(() => { });
-            }
-        } catch (_) { }
-
-        mediaGraphMap.delete(el);
-    }
-
-    function cleanupUnusedMediaContexts() {
-        mediaGraphMap.forEach((_, el) => {
-            if (!el.isConnected || isElementHidden(el)) {
-                teardownMediaGraph(el);
-            }
-        });
-    }
-
-    function applyBoostToMediaElement(el) {
-        try {
-            if (!el || !el.isConnected || isElementHidden(el)) return false;
-
-            if (mediaGraphMap.has(el)) {
-                const entry = mediaGraphMap.get(el);
-                entry.gainNode.gain.value = targetGainValue;
-                if (entry.ctx.state === 'suspended') {
-                    entry.ctx.resume().catch(err =>
-                        console.warn('[WebGrenade] ctx.resume():', err.message));
-                }
-                return true;
-            }
-
-            const AudioCtx = window.AudioContext || window.webkitAudioContext;
-            if (!AudioCtx) return false;
-
-            const ctx = new AudioCtx();
-            const source = ctx.createMediaElementSource(el);
-            const gainNode = ctx.createGain();
-            gainNode.gain.value = targetGainValue;
-            source.connect(gainNode);
-            gainNode.connect(ctx.destination);
-            mediaGraphMap.set(el, { ctx, gainNode, source });
-
-            ctx.resume().catch(err =>
-                console.warn('[WebGrenade] ctx.resume():', err.message));
+            context.createMediaElementSource(el).connect(gain);
+            capturedMedia.add(el);
             return true;
-        } catch (e) {
-            console.warn('[WebGrenade] VolumeBooster:', e.message);
-            return false;
+        } catch {
+            return false; // The page already routes this element through its own audio graph.
         }
     }
 
-    function applyBoostToAllMedia() {
-        const mediaEls = Array.from(document.querySelectorAll('video, audio'));
-        let appliedCount = 0;
-        mediaEls.forEach(el => {
-            if (applyBoostToMediaElement(el)) appliedCount++;
-        });
-        return appliedCount;
+    function captureAllMedia() {
+        return [...document.querySelectorAll('video, audio')].map(captureMedia).filter(Boolean).length;
     }
 
-    function ensureVolumeObserver() {
-        if (volumeObserver) return;
-
-        volumeObserver = new MutationObserver((mutations) => {
-            if (!volumeBoosterEnabled) return;
-
-            mutations.forEach(mutation => {
-                mutation.addedNodes.forEach(node => {
-                    if (node.nodeType !== Node.ELEMENT_NODE) return;
-
-                    if (node.matches && node.matches('video, audio')) {
-                        applyBoostToMediaElement(node);
-                    }
-
-                    if (node.querySelectorAll) {
-                        node.querySelectorAll('video, audio').forEach(applyBoostToMediaElement);
-                    }
-                });
-
-                mutation.removedNodes.forEach(node => {
-                    if (node.nodeType !== Node.ELEMENT_NODE) return;
-
-                    if (node.matches && node.matches('video, audio')) {
-                        teardownMediaGraph(node);
-                    }
-
-                    if (node.querySelectorAll) {
-                        node.querySelectorAll('video, audio').forEach(teardownMediaGraph);
-                    }
-                });
-            });
-
-            cleanupUnusedMediaContexts();
-        });
-
-        const target = document.body || document.documentElement;
-        if (target) {
-            volumeObserver.observe(target, { childList: true, subtree: true });
-        }
-
-        if (!volumeCleanupTimer) {
-            volumeCleanupTimer = window.setInterval(() => {
-                if (volumeBoosterEnabled) cleanupUnusedMediaContexts();
-            }, 5000);
-        }
+    async function resumeBoostedAudio() {
+        if (!volumeBoosterEnabled || targetGainValue === 1) return;
+        const { context } = ensureBoostedAudio();
+        if (context.state === 'running') return;
+        // Without a click on the page, resume() can stay pending.
+        await Promise.race([context.resume().catch(() => {}), new Promise(done => setTimeout(done, 300))]);
     }
 
-    function stopVolumeObserver() {
-        if (!volumeObserver) return;
-        volumeObserver.disconnect();
-        volumeObserver = null;
+    function handleMediaPlay(event) {
+        if (!(event.target instanceof HTMLMediaElement)) return;
+        resumeBoostedAudio();
+        captureMedia(event.target);
+    }
 
-        if (volumeCleanupTimer) {
-            clearInterval(volumeCleanupTimer);
-            volumeCleanupTimer = null;
+    async function setVolume(level) {
+        targetGainValue = level / 100;
+        if (!volumeBoosterEnabled) {
+            volumeBoosterEnabled = true;
+            document.addEventListener('playing', handleMediaPlay, true);
+            for (const type of ['pointerup', 'keydown']) document.addEventListener(type, resumeBoostedAudio, true);
         }
+        injectVolumeBridgeScript();
+        dispatchMasterGain(targetGainValue);
+        applyGain();
+        await resumeBoostedAudio();
+        const count = captureAllMedia();
+        const blocked = [...document.querySelectorAll('video, audio')]
+            .filter(el => !el.paused && !hasReadableSound(el)).length;
+        const waiting = targetGainValue !== 1 && boostedAudio?.context.state !== 'running' &&
+            document.querySelector('video, audio') !== null;
+        return { success: true, count, blocked, waiting };
+    }
+
+    function applyGain() {
+        if (!boostedAudio) return;
+        const { context, gain } = boostedAudio;
+        gain.gain.setTargetAtTime(targetGainValue, context.currentTime, .015);
+    }
+
+    function resetVolume() {
+        volumeBoosterEnabled = false;
+        targetGainValue = 1.0;
+        document.removeEventListener('playing', handleMediaPlay, true);
+        for (const type of ['pointerup', 'keydown']) document.removeEventListener(type, resumeBoostedAudio, true);
+        dispatchMasterGain(1.0);
+        applyGain();
+        return { success: true };
     }
 
     function setControlValueCompat(el, val) {
@@ -236,9 +195,6 @@
             detail: level
         }));
     }
-
-    // Inject as early as possible to catch site-created AudioContext graphs.
-    injectVolumeBridgeScript();
 
     // popup blocker injection logic
 
@@ -406,6 +362,10 @@
             respond(result.error);
             return false;
         }
+        if (request.action === 'setVolume') {
+            setVolume(request.level).then(respond, () => respond(WGMessages.failure('OPERATION_FAILED')));
+            return true;
+        }
         if (request.action === 'startEyedropperPolyfill') {
             if (window !== window.top) {
                 respond(WGMessages.failure('UNAUTHORIZED_SENDER'));
@@ -459,38 +419,9 @@
             }
 
             
-            // Firefox audio ctx bug: requires immediate resume
-            case 'setVolume': {
-                targetGainValue = request.level / 100;
-                volumeBoosterEnabled = true;
-                injectVolumeBridgeScript();
-                dispatchMasterGain(targetGainValue);
+            case 'resetVolume':
+                return resetVolume();
 
-                const appliedCount = applyBoostToAllMedia();
-                ensureVolumeObserver();
-
-                return { success: true, count: appliedCount, pending: appliedCount === 0 };
-            }
-
-            // resets gain without destroying the graph
-            case 'resetVolume': {
-                volumeBoosterEnabled = false;
-                targetGainValue = 1.0;
-                stopVolumeObserver();
-                dispatchMasterGain(1.0);
-
-                const mediaEls = Array.from(document.querySelectorAll('video, audio'));
-                mediaEls.forEach(el => {
-                    if (mediaGraphMap.has(el)) {
-                        mediaGraphMap.get(el).gainNode.gain.value = 1.0;
-                    }
-                });
-                cleanupUnusedMediaContexts();
-                mediaGraphMap.forEach((_, el) => teardownMediaGraph(el));
-                return { success: true };
-            }
-
-            
             case 'enablePopupBlocker': {
                 if (popupBlockerActive) return { success: true };
                 popupBlockerActive = true;
@@ -727,9 +658,11 @@
         const access = settings[automaticKey];
         const allowed = Boolean(page && (access?.pages?.includes(originPattern) || access?.pages?.includes(hostPattern) ||
             access?.pages?.includes(`${page.protocol}//*/*`)));
+        const trusted = Array.isArray(settings.popupWhitelist) &&
+            settings.popupWhitelist.some(entry => entry?.domain === window.location.hostname);
         if (allowed && !automatic) {
             if (settings.darkModeEnabled) handleTabMessage({ action: 'enableDarkMode' });
-            if (settings.popupBlockerEnabled) handleTabMessage({ action: 'enablePopupBlocker' });
+            if (settings.popupBlockerEnabled && !trusted) handleTabMessage({ action: 'enablePopupBlocker' });
         } else if (!allowed && automatic) {
             handleTabMessage({ action: 'disableDarkMode' });
             handleTabMessage({ action: 'disablePopupBlocker' });
@@ -743,7 +676,8 @@
     async function readAutomatic() {
         const version = ++stateVersion;
         try {
-            const snapshot = await WGMessages.api.storage.local.get([automaticKey, 'darkModeEnabled', 'popupBlockerEnabled']);
+            const snapshot = await WGMessages.api.storage.local.get([
+                automaticKey, 'darkModeEnabled', 'popupBlockerEnabled', 'popupWhitelist']);
             if (version === stateVersion) syncAutomatic(snapshot);
         } catch {
             // The document or extension may have closed.

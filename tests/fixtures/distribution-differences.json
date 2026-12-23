@@ -1,8 +1,8 @@
 {
   "background.js": {
     "reason": "Chromium service worker imports its dependencies. Firefox declares the same order in its manifest.",
-    "chrome": "a5d1bd6d1656aca55a6c95e1fbb22505002cc7bc92ed091fa36f78ae6b62f860",
-    "firefox": "c4fe5335d02c441d9325ab12db6ee9dbdbde9be24e3baa554ab0caacd3301781"
+    "chrome": "3d16feccb344f53043e4b0e3fed55f068d5bb62bc0c1cd42630af708a178a178",
+    "firefox": "aedd499c5e1ca56f8d92f669ca4fc05d1ab676c8c457d44eb111ea256d10cb51"
   },
   "style.css": {
     "reason": "Existing ordering difference for the inline checkbox group and small button styles.",

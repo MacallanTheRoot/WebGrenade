@@ -15,7 +15,7 @@ WebGrenade processes data in Chrome or Firefox and saves preferences in the brow
 | **activeTab, scripting** | Run page tools after invoking the extension on a supported tab. Firefox Color Studio can capture that tab for local color selection. |
 | **webNavigation** | Find frame IDs in the selected tab so volume controls can try each permitted frame. |
 | **storage** | Save preferences, notes, palettes, subscriptions and other module state in the browser profile. |
-| **declarativeNetRequest** | Block selected sites during Focus and apply User-Agent rules when the necessary site access is granted. |
+| **declarativeNetRequest** | Block selected sites during Focus, block a packaged list of ad networks when you turn on Ad Blocker, and apply User-Agent rules when the necessary site access is granted. |
 | **contextMenus** | Provide selected-image search and editable-field actions. |
 | **alarms** | Reconcile Focus timer phases in the background. |
 
@@ -34,7 +34,7 @@ Firefox offers optional browser-managed consent for visited URLs, website conten
 
 ## 3. Data Storage
 
-The extension stores settings, notes, the latest copied Markdown link, shortened-link history, download history, selected colors, RSS subscriptions, Focus state and a lyrics cache locally in the browser profile. Saved links can include queries and fragments. RapidAPI settings include the key, host, endpoint path and method. The key is stored in extension-local storage. It can be read by someone with access to the profile. Use the available clear or remove controls to manage saved feature data. Security Hub saves the generator's length and character rules, not the passwords it creates. WebGrenade 4.2.0 and earlier saved up to ten generated passwords. They remain in extension storage until you delete them in Security Hub. The browser manages extension storage. Exported files remain in the location where you saved them.
+The extension stores settings, notes, the latest copied Markdown link, shortened-link history, download history, selected colors, RSS subscriptions and Focus state locally in the browser profile. The last lyrics are kept in memory until the browser closes. Saved links can include queries and fragments. RapidAPI settings include the key, host, endpoint path and method. The key is stored in extension-local storage. It can be read by someone with access to the profile. Use the available clear or remove controls to manage saved feature data. Security Hub saves the generator's length and character rules, not the passwords it creates. WebGrenade 4.2.0 and earlier saved up to ten generated passwords. They remain in extension storage until you delete them in Security Hub. The browser manages extension storage. Exported files remain in the location where you saved them.
 
 QR previews and PNG export are generated in the extension and can work offline. The input stays in the popup unless you copy, export or separately submit it through another feature. PNG export saves an image to your device. Cookie exports copy cookie names and values, which can include sign-in tokens. Clipboard actions write to the system clipboard, where other applications may have access under the operating system's rules. Popup styling uses locally available fonts.
 
@@ -44,7 +44,7 @@ QR previews and PNG export are generated in the extension and can work offline. 
 | :--- | :--- |
 | **Shorten** | The selected is.gd or TinyURL service receives the URL in the field, including its query and fragment. |
 | **Add, select or refresh an RSS or Atom feed** | The entered website or saved feed host receives a request for the selected address, including any query. Add can discover and load a feed on the same origin. The extension asks you to select Add again before requesting a discovered address on a different origin. |
-| **Fetch Lyrics** | Genius receives the artist and song search text and a request for the matching Genius page. Any detected media metadata is shown in the fields for review. A matching local cache entry is reused when available. |
+| **Fetch Lyrics** | Genius receives the artist and song search text and a request for the matching Genius page. Any detected media metadata is shown in the fields for review. Lyrics from the current browser session are reused when available. |
 | **Load video info** | The configured RapidAPI provider receives the YouTube video ID and your RapidAPI key in a request header. Saving or restoring settings does not contact the provider. |
 | **Load thumbnail** | The displayed image host receives a separate request for the thumbnail URL when you select the preview action. |
 | **Send image URL to a search provider** | Google Lens, Bing, Yandex, TinEye, Baidu or Sogou receives the selected image URL without its fragment. Signed URLs may still contain parameters required by the image host. |

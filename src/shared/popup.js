@@ -215,13 +215,26 @@ async function readPageState() {
     .then(([frame]) => frame?.result ?? null, () => null);
 }
 
+// Says why a chosen level is not audible yet. Returns false when there is nothing to explain.
+function showVolumeNotice({ responses }, level) {
+  if (level === 100 || responses.some(response => response.count > 0)) return false;
+  if (responses.some(response => response.blocked > 0)) {
+    showToast('This site does not let extensions change the sound of this media.', 'warning');
+  } else if (responses.some(response => response.waiting)) {
+    showToast('Click the page once to apply the volume.', 'info');
+  } else {
+    showToast('No media is playing yet. The volume applies when it starts.', 'info');
+  }
+  return true;
+}
+
 function showVolumeState() {
   const { checked } = document.getElementById('toggle-volume-booster');
   const slider = document.getElementById('volume-boost-slider');
-  slider.disabled = !checked;
+  slider.disabled = document.getElementById('toggle-volume-booster').disabled;
   document.getElementById('volume-boost-value').textContent = slider.value + '%';
   document.getElementById('volume-booster-status').textContent = checked
-    ? `Playing at ${slider.value}% on this page` : 'Turn on to change this page\'s volume (0–300%)';
+    ? `Playing at ${slider.value}% on this page` : 'Move the slider to change this page\'s volume (0–300%)';
 }
 
 function startNotes(name, full) {
@@ -393,18 +406,23 @@ function initializeMediaCenter() {
       return;
     }
     await chrome.storage.local.set({ volumeBoosterEnabled: enabled });
-    if (enabled && !result.responses.some(response => response.count > 0)) {
-      showToast('No media is playing yet. The volume applies when it starts.', 'info');
-    } else {
+    if (!enabled || !showVolumeNotice(result, level)) {
       showToast(`Volume booster ${enabled ? 'on' : 'off'}`, enabled ? 'success' : 'info');
     }
   });
 
-  boosterSlider.addEventListener('input', async () => {
+  const applyLevel = async () => {
     showVolumeState();
     const level = Number(boosterSlider.value);
     await chrome.storage.local.set({ volumeBoosterLevel: level });
-    if (boosterToggle.checked) await sendMessageToAllFrames(state.currentTab?.id, { action: 'setVolume', level });
+    const result = await sendMessageToAllFrames(state.currentTab?.id, { action: 'setVolume', level });
+    if (result.success) boosterToggle.checked = true;
+    showVolumeState();
+    return result;
+  };
+  boosterSlider.addEventListener('input', applyLevel);
+  boosterSlider.addEventListener('change', async () => {
+    showVolumeNotice(await applyLevel(), Number(boosterSlider.value));
   });
 
   // Load download history
@@ -2008,7 +2026,7 @@ async function fetchLyrics() {
     if (signal.aborted) return;
     if (cached?.cacheId === cacheId) {
       renderLyrics(cached.lyricsText);
-      status.textContent = 'Loaded from this device';
+      status.textContent = 'Loaded from this browser session';
       return;
     }
 
@@ -2059,6 +2077,21 @@ function extractTextPreservingBreaks(element) {
 // ============================================================================
 
 function initializeUtilities() {
+  const adBlocker = document.getElementById('toggle-ad-blocker');
+  chrome.storage.local.get('adBlockerEnabled').then(({ adBlockerEnabled }) => {
+    adBlocker.checked = adBlockerEnabled === true;
+  }).catch(() => showToast('Could not read the Ad Blocker setting', 'error'));
+  adBlocker.addEventListener('change', async () => {
+    const enabled = adBlocker.checked;
+    try {
+      await chrome.storage.local.set({ adBlockerEnabled: enabled });
+      showToast(`Ad Blocker ${enabled ? 'on' : 'off'}. Reload open pages to apply it.`, 'success');
+    } catch {
+      adBlocker.checked = !enabled;
+      showToast('Could not save the Ad Blocker setting', 'error');
+    }
+  });
+
   // Right Click Unlocker
   const rightClickToggle = document.getElementById('toggle-right-click');
   rightClickToggle?.addEventListener('change', async (e) => {
@@ -2294,8 +2327,10 @@ function normalizeLyricsQuery(artist, song) {
     .trim();
 }
 
+// Lyrics stay until the browser closes. Earlier versions kept them in permanent storage.
 async function getCachedLyrics() {
-  const stored = await chrome.storage.local.get(GENIUS_LYRICS_CACHE_KEY);
+  await chrome.storage.local.remove(GENIUS_LYRICS_CACHE_KEY);
+  const stored = await chrome.storage.session?.get(GENIUS_LYRICS_CACHE_KEY) ?? {};
   const cache = stored[GENIUS_LYRICS_CACHE_KEY];
   const lyricsText = WGExternal.boundedText(cache?.lyricsText, 64 * 1024);
   return lyricsText ? {
@@ -2307,7 +2342,7 @@ async function getCachedLyrics() {
 }
 
 async function setCachedLyrics(cache) {
-  await chrome.storage.local.set({ [GENIUS_LYRICS_CACHE_KEY]: cache });
+  await chrome.storage.session?.set({ [GENIUS_LYRICS_CACHE_KEY]: cache });
 }
 
 function renderLyrics(lyricsText) {
@@ -2363,6 +2398,8 @@ function enablePageCleaner() {
   const style = document.createElement('style');
   style.id = 'webgrenade-page-cleaner';
   style.textContent = `
+    ins.adsbygoogle, [id^="google_ads_"], [id^="div-gpt-ad"], [data-ad-slot], [data-ad-client],
+    iframe[src*="doubleclick.net"], iframe[src*="googlesyndication.com"], [id^="taboola-"], .OUTBRAIN,
     [class^="ad-"], [class*=" ad-"], [class*="advertisement"], [id^="ad-"],
     aside, [role="complementary"], .sidebar,
     [class*="popup"], [class*="modal"]:not([id*="webgrenade"]) {

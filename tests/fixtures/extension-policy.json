@@ -13,6 +13,7 @@
   "webAccessibleResources": [
     {"resources": ["inject.js", "volume-inject.js"], "matches": ["http://*/*", "https://*/*"]}
   ],
+  "declarativeNetRequest": {"rule_resources": [{"id": "ads", "enabled": false, "path": "ad-rules.json"}]},
   "background": {
     "chrome": {"service_worker": "background.js"},
     "firefox": {"scripts": [

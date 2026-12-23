@@ -22,7 +22,12 @@ async function main() {
   delete manifest.optional_host_permissions;
   delete manifest.optional_permissions;
   await writeFile(join(extension, 'manifest.json'), JSON.stringify(manifest));
+  const adRequests = [];
   const server = createServer((request, response) => {
+    if (request.url === '/banner.js') {
+      adRequests.push(request.headers.host);
+      return response.end('');
+    }
     response.setHeader('Content-Type', request.url === '/feed' ? 'application/rss+xml' : 'text/html');
     response.end(request.url === '/feed' ? feed : `<!doctype html><title>Page</title>
       <body style="user-select:none" oncontextmenu="return false"><p id="text">Text</p><audio></audio>
@@ -32,10 +37,14 @@ async function main() {
   const origin = `http://127.0.0.1:${server.address().port}`;
   let context;
   try {
-    context = await chromium.launchPersistentContext(join(work, 'profile'), { channel: 'chromium',
-      args: [`--load-extension=${extension}`, `--disable-extensions-except=${extension}`] });
-    context.setDefaultTimeout(5000);
-    const worker = context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    async function launch() {
+      context = await chromium.launchPersistentContext(join(work, 'profile'), { channel: 'chromium',
+        args: [`--load-extension=${extension}`, `--disable-extensions-except=${extension}`,
+          '--host-resolver-rules=MAP *.doubleclick.net 127.0.0.1, MAP static.test 127.0.0.1'] });
+      context.setDefaultTimeout(5000);
+      return context.serviceWorkers()[0] ?? await context.waitForEvent('serviceworker');
+    }
+    let worker = await launch();
     const root = new URL('popup.html', worker.url()).href;
     const site = await context.newPage();
     await site.goto(origin);
@@ -90,7 +99,7 @@ async function main() {
     await checked(page, 'toggle-volume-booster', false);
     await click(page, 'toggle-volume-booster');
     await checked(page, 'toggle-volume-booster', true);
-    assert.match(await page.locator('#volume-booster-status').textContent(), /^Playing at 100% on this page$/);
+    await page.getByText('Playing at 100% on this page').waitFor();
     await site.reload();
     await checked(page, 'toggle-volume-booster', false);
     console.log('PASS volume follows the page and Picture-in-Picture reports its result');
@@ -108,6 +117,52 @@ async function main() {
     await reader.locator('.rss-item').nth(2).waitFor();
     assert.deepEqual(await reader.locator('.rss-item-description').allTextContents(), ['First bold Second', 'Image text', '2 plus 2']);
     console.log('PASS feed descriptions show text instead of markup');
+
+    async function adHosts() {
+      adRequests.length = 0;
+      await site.reload();
+      await site.evaluate(port => Promise.all(['ad.doubleclick.net', 'static.test'].map(host => new Promise(done => {
+        const script = document.createElement('script');
+        script.onload = script.onerror = done;
+        script.src = `http://${host}:${port}/banner.js`;
+        document.head.append(script);
+      }))), new URL(origin).port);
+      return adRequests.map(host => host.split(':')[0]).sort();
+    }
+    const rules = () => worker.evaluate(async () => [(await chrome.declarativeNetRequest.getEnabledRulesets()).includes('ads'),
+      (await chrome.declarativeNetRequest.getDynamicRules()).some(rule => rule.id === 2002)]);
+    const settled = async expected => {
+      for (let attempt = 0; attempt < 40; attempt++) {
+        if (JSON.stringify(await rules()) === JSON.stringify(expected)) return;
+        await new Promise(done => setTimeout(done, 50));
+      }
+      assert.deepEqual(await rules(), expected);
+    };
+    assert.deepEqual(await adHosts(), ['ad.doubleclick.net', 'static.test']);
+    await click(detached, 'toggle-ad-blocker');
+    await settled([true, false]);
+    assert.deepEqual(await adHosts(), ['static.test']);
+    await worker.evaluate(() => chrome.storage.local.set({ popupWhitelist: [{ domain: '127.0.0.1' }] }));
+    await settled([true, true]);
+    assert.deepEqual(await adHosts(), ['ad.doubleclick.net', 'static.test']);
+    await worker.evaluate(() => chrome.storage.local.set({ popupWhitelist: [] }));
+    await settled([true, false]);
+    console.log('PASS Ad Blocker stops ad networks and respects trusted sites');
+
+    const song = { cacheId: 'artist song', artist: 'Artist', song: 'Song', lyricsText: 'Synthetic line' };
+    await worker.evaluate(cache => Promise.all([chrome.storage.local.set({ geniusLyricsCache: { ...cache, lyricsText: 'Old copy' } }),
+      chrome.storage.session.set({ geniusLyricsCache: cache })]), song);
+    const lyrics = await dashboard('', 'lyrics');
+    await lyrics.getByText('Synthetic line').waitFor();
+    assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get('geniusLyricsCache')), {});
+    await context.close();
+    worker = await launch();
+    await settled([true, false]);
+    const restarted = await dashboard('', 'lyrics');
+    await restarted.waitForTimeout(300);
+    assert.equal(await restarted.locator('#lyrics-output').textContent(), '');
+    assert.equal(await restarted.locator('#lyrics-song-input').inputValue(), '');
+    console.log('PASS lyrics end with the browser session and Ad Blocker survives it');
   } finally {
     await context?.close();
     server.close();

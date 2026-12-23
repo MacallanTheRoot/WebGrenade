@@ -50,6 +50,7 @@ def check_manifest(browser, data, policy):
         'content_scripts': (data.get('content_scripts', []), policy['contentScripts']),
         'content_security_policy': (data.get('content_security_policy'), policy['csp']),
         'web_accessible_resources': (data.get('web_accessible_resources'), policy['webAccessibleResources']),
+        'declarative_net_request': (data.get('declarative_net_request'), policy['declarativeNetRequest']),
         'background': (data.get('background'), policy['background'][browser]),
         'browser_specific_settings': (
             data.get('browser_specific_settings'), policy['firefoxSettings'] if browser == 'firefox' else None
