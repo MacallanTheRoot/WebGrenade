@@ -104,6 +104,11 @@ async ({ name, origin }) => {
         check(!(await chrome.declarativeNetRequest.getSessionRules()).some(rule => rule.id === 3000), 'Focus rule after reset');
       }
     },
+    async 'focus-reopen-break'() {
+      await route('utils');
+      await wait(() => select('#focus-timer-display').textContent.startsWith('Break ·'),
+        'Reopened Focus display: ' + select('#focus-timer-display').textContent);
+    },
     async routes() {
       for (const module of ['media', 'cookies', 'rss', 'settings']) await route(module);
       check(select('#ua-switcher').value === 'default', 'Default UA preference changed');

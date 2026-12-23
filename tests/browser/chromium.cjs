@@ -120,7 +120,7 @@ async function recreateWorker(context, root, dashboard) {
   assert.deepEqual(await dashboard.evaluate(async () => (await chrome.permissions.getAll()).origins), []);
 }
 
-async function focusExpiry(context, root, popup, focus) {
+async function focusExpiry(context, root, popup, focus, smoke) {
   const fixture = origin.replace('127.0.0.1', 'localhost');
   const target = await context.newPage();
   let observer;
@@ -151,8 +151,7 @@ async function focusExpiry(context, root, popup, focus) {
     assert.deepEqual(data.sites, ['localhost']);
     await target.goto(fixture + '/focus-released');
     assert.equal(await target.title(), 'WebGrenade fixture');
-    await observer.locator('.sidebar-btn[data-module=utils]').click();
-    await observer.waitForFunction(() => document.querySelector('#focus-timer-display').textContent.startsWith('Break ·'));
+    assert.equal(await smoke(observer, 'focus-reopen-break'), true);
     return observer;
   } finally {
     await target.close();
@@ -162,6 +161,7 @@ async function focusExpiry(context, root, popup, focus) {
 
 async function main() {
   const source = await readFile(join(__dirname, 'smoke-cases.js'), 'utf8');
+  const smoke = (page, name) => page.evaluate(`(${source})(${JSON.stringify({ name, origin })})`);
   const focusSource = await readFile(join(__dirname, 'focus-lifecycle.js'), 'utf8');
   const focus = (page, step, value) => page.evaluate(`(${focusSource})(${JSON.stringify(step)},${JSON.stringify(value)})`);
   let context = await open();
@@ -234,7 +234,7 @@ async function main() {
         assert.equal(await focus(popup, 'reset'), true);
       });
       await scenario('focus-real-alarm-with-popup-closed', async () => {
-        popup = await focusExpiry(context, root, popup, focus);
+        popup = await focusExpiry(context, root, popup, focus, smoke);
       });
     }
     await scenario('extension-errors', () => assert.deepEqual(errors, []));

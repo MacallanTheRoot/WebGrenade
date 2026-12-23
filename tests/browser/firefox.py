@@ -237,8 +237,7 @@ def run_focus_expiry(driver):
         # Marionette can select a script context while its tab is still backgrounded.
         evaluate(driver, 'async () => chrome.tabs.update((await chrome.tabs.getCurrent()).id, {active: true})')
         wait(driver, lambda d: d.execute_script('return !document.hidden'))
-        click(driver, '.sidebar-btn[data-module=utils]')
-        wait(driver, lambda d: d.find_element(By.ID, 'focus-timer-display').text.startswith('Break ·'))
+        assert evaluate(driver, CASE_SOURCE, {'name': 'focus-reopen-break', 'origin': ORIGIN})
     finally:
         if target in driver.window_handles:
             driver.switch_to.window(target)
