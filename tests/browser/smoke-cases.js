@@ -28,10 +28,14 @@ async ({ name, origin }) => {
   const send = (action, details = {}) => chrome.runtime.sendMessage({ action, ...details });
   const focus = (command, payload) => send('focusTimerCommand', { command, payload });
 
-  await wait(() => window.WGAccess && select('#permission-capabilities li'), 'Popup initialization timed out');
+  await wait(() => window.WGAccess && select('#wg-workspace[data-ready="true"]'), 'Popup initialization timed out');
+  const waitForSettings = () => wait(() => select('#permission-capabilities li') &&
+    select('#permission-ua-state').textContent.trim() && !select('#ua-switcher').disabled,
+  'Settings controls did not initialize');
   const cases = {
     async startup() {
       check(chrome.runtime.getManifest().version === '4.2.0', 'Unexpected installed version');
+      check(!select('#permission-capabilities li'), 'Hidden Settings inventory initialized on startup');
       const grants = await WGAccess.api.permissions.getAll();
       check(grants.origins.length === 0, 'Unexpected startup host permissions');
       const required = ['activeTab', 'alarms', 'contextMenus', 'declarativeNetRequest', 'scripting', 'storage', 'webNavigation'];
@@ -47,6 +51,7 @@ async ({ name, origin }) => {
     },
     async notes() {
       await route('quicknotes');
+      await wait(() => !select('#quick-notes-textarea').disabled, 'Notes editor did not initialize');
       value('#quick-notes-textarea', 'Synthetic browser note');
       click('#quick-notes-save-btn');
       await wait(async () => (await chrome.storage.local.get('quickNotes')).quickNotes === 'Synthetic browser note',
@@ -111,12 +116,14 @@ async ({ name, origin }) => {
     },
     async routes() {
       for (const module of ['media', 'cookies', 'rss', 'settings']) await route(module);
+      await waitForSettings();
       check(select('#ua-switcher').value === 'default', 'Default UA preference changed');
       check(select('#provider-preset').value !== '', 'Options provider preset was not initialized');
     },
     async options() {
       check(location.search.includes('module=settings'), 'Options route did not redirect');
       await wait(() => select('.module-content.active')?.dataset.module === 'settings', 'Options did not initialize');
+      await waitForSettings();
       check((await chrome.storage.local.get('quickNotes')).quickNotes === 'Synthetic browser note',
         'Options did not share popup storage');
     },
