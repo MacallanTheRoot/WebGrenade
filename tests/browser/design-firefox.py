@@ -17,7 +17,8 @@ def metrics(fx, driver):
     return fx.evaluate(driver, '''async () => {
       await document.fonts.ready;
       return {
-        width: innerWidth, height: innerHeight, scrollWidth: document.documentElement.scrollWidth,
+        width: innerWidth, height: innerHeight,
+        clientWidth: document.documentElement.clientWidth, scrollWidth: document.documentElement.scrollWidth,
         font: getComputedStyle(document.body).fontFamily,
         loaded: [...document.fonts].filter(font => font.status === "loaded").map(font => font.family.replaceAll('"', '')),
         external: performance.getEntriesByType("resource").filter(r => /^https?:/.test(r.name)).length,
@@ -102,7 +103,7 @@ def main():
                     else:
                         viewport(driver, width, height)
                     data = metrics(fx, driver)
-                    assert data['width'] == data['scrollWidth'] == width, data
+                    assert data['width'] == width and data['scrollWidth'] == data['clientWidth'], data
                     assert {'WG Inter', 'WG Space Grotesk', 'WG JetBrains Mono'} == set(data['loaded']), data
                     assert data['external'] == 0, data
                     shot = output / f'showcase-{width}-{suffix}.png'
