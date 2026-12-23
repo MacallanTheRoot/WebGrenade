@@ -64,7 +64,7 @@ function inspectGeometry() {
 async function run() {
   const profile = await mkdtemp(join(tmpdir(), 'wg-modules-'));
   const context = await chromium.launchPersistentContext(profile, {
-    channel: 'chromium', args: [`--load-extension=${extension}`, `--disable-extensions-except=${extension}`,
+    channel: 'chromium', timezoneId: 'Europe/Istanbul', args: [`--load-extension=${extension}`, `--disable-extensions-except=${extension}`,
       '--proxy-server=http://127.0.0.1:9'],
   });
   const records = [];
@@ -223,7 +223,13 @@ async function run() {
         if (message.action === 'getCookies') return { cookies: [
           { name: 'first', value: 'fixture-only', domain: 'example.test', path: '/' },
           { name: cookieName, value: 'disposable-example', domain: 'example.test', path: '/', secure: true },
+          { name: 'encoded', value: '%7B%22a%22%3A%22b%3Bc%22%7D', domain: 'example.test', path: '/',
+            sameSite: 'unspecified', expirationDate: 1893456042 },
         ] };
+        if (message.action === 'setCookie') {
+          (globalThis.savedCookies ??= []).push(message.cookie);
+          return { success: true };
+        }
         return send(message, ...args);
       };
     }, { cookieName: longCookieName, articleTitle: sourceTitle });
@@ -239,6 +245,48 @@ async function run() {
     await page.keyboard.press('Escape');
     assert.equal(await locator('#import-cookies-btn').evaluate(button => button === document.activeElement), true);
     console.log('PASS filtered cookie targets the correct synthetic row and import focus restores');
+
+    // Saving must preserve everything the user did not change.
+    const editEncoded = async change => {
+      await locator('#cookie-search').fill('encoded');
+      await locator('.cookie-edit-btn').click();
+      await change?.();
+      await locator('#save-cookie-btn').click();
+      await locator('#cookie-edit-form').waitFor({ state: 'hidden' });
+      return page.evaluate(() => globalThis.savedCookies.at(-1));
+    };
+    const format = () => locator('#format-cookie-value-btn').click();
+    const value = locator('#edit-cookie-value');
+    const stored = '%7B%22a%22%3A%22b%3Bc%22%7D';
+    const untouched = await editEncoded(async () => {
+      assert.equal(await value.inputValue(), stored);
+      assert.equal(await locator('#edit-cookie-expiry').inputValue(), '2030-01-01T03:00');
+    });
+    assert.equal(untouched.value, stored);
+    assert.equal(untouched.expirationDate, 1893456042);
+    assert.equal(untouched.sameSite, 'unspecified');
+    assert.equal((await editEncoded(async () => { await format(); await format(); })).value, stored);
+    const edited = await editEncoded(async () => {
+      await format();
+      await format();
+      await value.fill((await value.inputValue()).replace('b;c', 'd;e'));
+      await locator('#edit-cookie-expiry').fill('2030-01-01T04:00');
+    });
+    assert.equal(edited.value, encodeURIComponent('{"a":"d;e"}'));
+    assert.equal(edited.expirationDate, 1893459600);
+    await locator('#add-cookie-btn').click();
+    assert.equal(await locator('#cookie-form-title').textContent(), 'Add Cookie');
+    assert.equal(await value.inputValue(), '');
+    assert.equal(await locator('#edit-cookie-samesite option[value="unspecified"]').getAttribute('hidden'), '');
+    console.log('PASS cookie edits keep encoded values, SameSite and the local expiry');
+
+    // Every enabled-looking control must have an implementation, and actions share the product typeface.
+    assert.equal(await locator('#security-nuke-btn, #export-curl-btn, .wg-password-unavailable').count(), 0);
+    assert.equal(await locator('#focus-blocked-sites').getAttribute('placeholder'), 'facebook.com\nyoutube.com');
+    const fonts = await page.evaluate(() => [...new Set([...document.querySelectorAll('.wg-module :is(.btn, .btn-text)')]
+      .map(button => getComputedStyle(button).fontFamily))]);
+    assert.equal(fonts.length, 1, fonts.join(' | '));
+    console.log('PASS unavailable controls are absent and module actions share one typeface');
 
     assert.deepEqual(errors, []);
     assert.deepEqual(requests, []);

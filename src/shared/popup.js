@@ -348,7 +348,7 @@ const boosterToggle = document.getElementById('toggle-volume-booster');
       : 'Toggle ON to amplify audio (0–300%)';
 
     if (!isInjectableUrl(state.currentUrl)) {
-      showToast('⚠️ Cannot boost audio on this page', 'warning');
+      showToast('Cannot boost audio on this page', 'warning');
       return;
     }
     try {
@@ -357,12 +357,12 @@ const boosterToggle = document.getElementById('toggle-volume-booster');
         level: enabled ? level : 100
       });
       if (result.success) {
-        showToast(`🔊 Booster ${enabled ? 'ON' : 'OFF'}`, enabled ? 'success' : 'info');
+        showToast(`Booster ${enabled ? 'ON' : 'OFF'}`, enabled ? 'success' : 'info');
       } else {
-        showToast('⚠️ No playable media found in this tab yet', 'warning');
+        showToast('No playable media found in this tab yet', 'warning');
       }
     } catch (_) {
-      showToast('⚠️ Reload the page to apply volume boost', 'warning');
+      showToast('Reload the page to apply volume boost', 'warning');
     }
   });
 
@@ -587,7 +587,7 @@ async function downloadVideo() {
       quality: format === 'mp4' ? quality : 'Audio',
       timestamp: Date.now()
     });
-    showToast('✅ Download started!', 'success');
+    showToast('Download started!', 'success');
     loadDownloadHistory();
   } catch {
     showToast('Could not open the download.', 'error');
@@ -721,7 +721,7 @@ async function shortenUrl() {
     generateQRCode(shortUrl);
     await addToLinkHistory({ original: url.href, shortened: shortUrl, timestamp: Date.now() });
     if (signal.aborted) return;
-    showToast('✅ URL shortened!', 'success');
+    showToast('URL shortened!', 'success');
     loadLinkHistory();
   } catch (error) {
     if (!signal.aborted) showToast(WGExternal.message(error), 'error');
@@ -860,13 +860,8 @@ if (window.EyeDropper) {
     // Chrome / Chromium — use the native EyeDropper API
     eyedropperBtn?.addEventListener('click', pickColorNative);
   } else {
-    // Firefox — use canvas-based polyfill via content.js + background.js
-    if (eyedropperBtn) {
-      eyedropperBtn.textContent = '💡 Pick Color from Page (Canvas)';
-      eyedropperBtn.disabled = false; // re-enable (was disabled in old code)
-    }
+    // Firefox samples a local capture of the selected tab.
     eyedropperBtn?.addEventListener('click', pickColorPolyfill);
-
   }
 
   clearHistoryBtn?.addEventListener('click', clearColorHistory);
@@ -882,9 +877,9 @@ if (window.EyeDropper) {
     const csv = colorHistory.join(', ');
     try {
       await navigator.clipboard.writeText(csv);
-      showToast(`✅ ${colorHistory.length} color(s) copied!`, 'success');
+      showToast(`${colorHistory.length} color(s) copied!`, 'success');
     } catch {
-      showToast('❌ Clipboard access denied', 'error');
+      showToast('Clipboard access denied', 'error');
     }
   });
 
@@ -916,13 +911,13 @@ async function pickColorNative() {
 
     await addToColorHistory(color);
     await copyToClipboard(color);
-    showToast(`✅ Color picked: ${color}`, 'success');
+    showToast(`Color picked: ${color}`, 'success');
     loadColorHistory();
 
   } catch (error) {
     if (error.name !== 'AbortError') {
       console.error('Color picker error:', error);
-      showToast('❌ Failed to pick color', 'error');
+      showToast('Failed to pick color', 'error');
     }
   }
 }
@@ -930,11 +925,11 @@ async function pickColorNative() {
 // The background verifies the selected tab and stores the result if the toolbar popup closes.
 async function pickColorPolyfill() {
   if (!isInjectableUrl(state.currentUrl) || !state.currentTab) {
-    showToast('⚠️ Cannot inject eyedropper on this page', 'warning');
+    showToast('Cannot inject eyedropper on this page', 'warning');
     return;
   }
   try {
-    showToast('💡 Click any pixel on the page. Press Esc to cancel.', 'info');
+    showToast('Click any pixel on the page. Press Esc to cancel.', 'info');
     const result = await chrome.runtime.sendMessage({ action: 'captureTab', tabId: state.currentTab.id });
     if (!result?.success) throw new Error(result?.error || 'Color picker unavailable.');
     if (!result.color) return;
@@ -942,10 +937,10 @@ async function pickColorPolyfill() {
     document.getElementById('color-hex').value = result.color;
     document.getElementById('color-rgb').value = hexToRgb(result.color);
     await copyToClipboard(result.color);
-    showToast(`✅ Color picked: ${result.color}`, 'success');
+    showToast(`Color picked: ${result.color}`, 'success');
     await loadColorHistory();
   } catch {
-    showToast('❌ Color picker unavailable', 'error');
+    showToast('Color picker unavailable', 'error');
   }
 }
 
@@ -1103,6 +1098,25 @@ function updateStrengthMeter(score, label) {
 
 let currentCookies = [];
 let editingCookie = null;
+// Set while the form shows a formatted version of a stored value.
+let cookieView = null;
+
+function cookieDateTime(seconds) {
+  const date = new Date(seconds * 1000);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
+function readCookieValue() {
+  const text = document.getElementById('edit-cookie-value').value;
+  if (!cookieView) return text;
+  return text === cookieView.text ? cookieView.source : cookieView.encode(text);
+}
+
+function showCookieForm(title) {
+  document.getElementById('cookie-form-title').textContent = title;
+  document.getElementById('cookie-edit-form').style.display = 'block';
+  document.getElementById('edit-cookie-name').focus();
+}
 let cookieRead = 0;
 
 function initializeCookieManager() {
@@ -1314,10 +1328,10 @@ async function exportCookiesToJSON() {
 
     const jsonString = JSON.stringify(exportData, null, 2);
     if (!await copyToClipboard(jsonString)) throw new Error('Clipboard unavailable');
-    showToast(`✅ ${cookies.length} cookies exported to clipboard!`, 'success');
+    showToast(`${cookies.length} cookies exported to clipboard!`, 'success');
 
   } catch {
-    showToast('❌ Failed to export cookies', 'error');
+    showToast('Failed to export cookies', 'error');
   }
 }
 
@@ -1390,35 +1404,43 @@ async function importCookiesFromJSON() {
     }
 
     closeImportModal();
-    showToast(`✅ Imported ${imported} cookies${errors > 0 ? ` (${errors} failed)` : ''}`, 'success');
+    showToast(`Imported ${imported} cookies${errors > 0 ? ` (${errors} failed)` : ''}`, 'success');
     loadCookies();
 
   } catch {
-    showToast('❌ Invalid JSON format', 'error');
+    showToast('Invalid JSON format', 'error');
   }
 }
 
 // Format Cookie Value (prettify JSON or decode URI)
 function formatCookieValue() {
   const textarea = document.getElementById('edit-cookie-value');
-  let value = textarea.value;
+  const value = textarea.value;
+  const source = readCookieValue();
+  const encode = cookieView?.encode ?? (text => text);
+  const show = (text, reverse) => {
+    textarea.value = text;
+    // Read the text back because a textarea normalizes line endings.
+    cookieView = { source, text: textarea.value, encode: edited => encode(reverse(edited)) };
+  };
 
   try {
-    // Try to parse as JSON first
     const parsed = JSON.parse(value);
-    textarea.value = JSON.stringify(parsed, null, 2);
-    showToast('✅ Formatted as JSON', 'success');
-  } catch (e) {
-    // Not JSON, try URL decoding
+    if (parsed === null || typeof parsed !== 'object') throw new TypeError('Not structured JSON');
+    show(JSON.stringify(parsed, null, 2), edited => {
+      try { return JSON.stringify(JSON.parse(edited)); } catch { return edited; }
+    });
+    showToast('Formatted as JSON', 'success');
+  } catch {
     try {
       const decoded = decodeURIComponent(value);
       if (decoded !== value) {
-        textarea.value = decoded;
-        showToast('✅ URL decoded', 'success');
+        show(decoded, encodeURIComponent);
+        showToast('URL decoded', 'success');
       } else {
         showToast('Value is already decoded', 'info');
       }
-    } catch (err) {
+    } catch {
       showToast('Cannot format this value', 'warning');
     }
   }
@@ -1429,10 +1451,9 @@ function editCookie(index) {
 
   document.getElementById('edit-cookie-name').readOnly = true;
   document.getElementById('edit-cookie-name').value = editingCookie.name;
-  // v3.0: Decode URL-encoded values for display
-  let displayValue = editingCookie.value;
-  try { displayValue = decodeURIComponent(editingCookie.value); } catch (_) { }
-  document.getElementById('edit-cookie-value').value = displayValue;
+  // Show the stored value. Format is the explicit way to decode it.
+  cookieView = null;
+  document.getElementById('edit-cookie-value').value = editingCookie.value;
   document.getElementById('edit-cookie-domain').value = editingCookie.domain;
   document.getElementById('edit-cookie-path').value = editingCookie.path;
   document.getElementById('edit-cookie-secure').checked = !!editingCookie.secure;
@@ -1450,15 +1471,14 @@ function editCookie(index) {
   // Set expiry date if not session
   if (!isSession && editingCookie.expirationDate) {
     const expiryInput = document.getElementById('edit-cookie-expiry');
-    const date = new Date(editingCookie.expirationDate * 1000);
-    expiryInput.value = date.toISOString().slice(0, 16);
+    expiryInput.value = cookieDateTime(editingCookie.expirationDate);
   }
 
   const sameSite = editingCookie.sameSite || 'no_restriction';
+  document.querySelector('#edit-cookie-samesite option[value="unspecified"]').hidden = sameSite !== 'unspecified';
   document.getElementById('edit-cookie-samesite').value = sameSite;
 
-  document.getElementById('cookie-edit-form').style.display = 'block';
-  document.getElementById('edit-cookie-name').focus();
+  showCookieForm('Edit Cookie');
 }
 
 function showAddCookieForm() {
@@ -1466,6 +1486,7 @@ function showAddCookieForm() {
 
   const domain = new URL(state.currentUrl).hostname;
 
+  cookieView = null;
   document.getElementById('edit-cookie-name').value = '';
   document.getElementById('edit-cookie-value').value = '';
   document.getElementById('edit-cookie-domain').value = domain;
@@ -1473,6 +1494,7 @@ function showAddCookieForm() {
   document.getElementById('edit-cookie-secure').checked = true;
   document.getElementById('edit-cookie-httponly').checked = false;
   document.getElementById('edit-cookie-session').checked = true;
+  document.querySelector('#edit-cookie-samesite option[value="unspecified"]').hidden = true;
   document.getElementById('edit-cookie-samesite').value = 'lax';
 
   // Hide expiry picker by default
@@ -1480,17 +1502,13 @@ function showAddCookieForm() {
   if (expiryGroup) expiryGroup.style.display = 'none';
 
   document.getElementById('edit-cookie-name').readOnly = false;
-  document.getElementById('cookie-edit-form').style.display = 'block';
-  document.getElementById('edit-cookie-name').focus();
+  showCookieForm('Add Cookie');
 }
 
 async function saveCookie() {
-  // v3.0: Re-encode value if it was decoded on display
-  let rawValue = document.getElementById('edit-cookie-value').value;
-  // Only encode if the stored original was encoded (re-encode to match server expectation)
   const cookieData = {
     name: document.getElementById('edit-cookie-name').value,
-    value: rawValue,
+    value: readCookieValue(),
     domain: document.getElementById('edit-cookie-domain').value,
     path: document.getElementById('edit-cookie-path').value,
     secure: document.getElementById('edit-cookie-secure').checked,
@@ -1503,7 +1521,10 @@ async function saveCookie() {
   const isSession = document.getElementById('edit-cookie-session').checked;
   if (!isSession) {
     const expiryInput = document.getElementById('edit-cookie-expiry');
-    if (expiryInput && expiryInput.value) {
+    const stored = editingCookie?.expirationDate;
+    if (stored && expiryInput.value === cookieDateTime(stored)) {
+      cookieData.expirationDate = stored; // Keep the seconds the picker cannot show.
+    } else if (expiryInput.value) {
       // Convert datetime-local to timestamp
       const expiryDate = new Date(expiryInput.value);
       cookieData.expirationDate = Math.floor(expiryDate.getTime() / 1000);
@@ -1520,12 +1541,12 @@ async function saveCookie() {
     });
     if (!result?.success) throw new Error('Cookie operation failed');
 
-    showToast('✅ Cookie saved!', 'success');
+    showToast('Cookie saved!', 'success');
     cancelEdit();
     loadCookies();
 
   } catch {
-    showToast('❌ Failed to save cookie', 'error');
+    showToast('Failed to save cookie', 'error');
   }
 }
 
@@ -1549,7 +1570,7 @@ async function deleteCookie(index) {
     loadCookies();
 
   } catch {
-    showToast('❌ Failed to delete cookie', 'error');
+    showToast('Failed to delete cookie', 'error');
   }
 }
 
@@ -1567,7 +1588,7 @@ async function deleteAllCookies() {
     loadCookies();
 
   } catch {
-    showToast('❌ Failed to delete cookies', 'error');
+    showToast('Failed to delete cookies', 'error');
   }
 }
 
@@ -1842,9 +1863,9 @@ function initializeGeniusLyrics() {
     }
     try {
       await navigator.clipboard.writeText(pre.textContent);
-      showToast('✅ Lyrics copied!', 'success');
+      showToast('Lyrics copied!', 'success');
     } catch {
-      showToast('❌ Clipboard access denied', 'error');
+      showToast('Clipboard access denied', 'error');
     }
   });
 }
@@ -1978,7 +1999,7 @@ async function toggleUtility(name, enabled) {
 
   // Check if current page is injectable
   if (!isInjectableUrl(state.currentUrl)) {
-    showToast(`⚠️ Cannot use ${name} on this page`, 'warning');
+    showToast(`Cannot use ${name} on this page`, 'warning');
     // Revert toggle
     const toggleElement = document.getElementById(
       name === 'rightClickUnlocker' ? 'toggle-right-click' : 'toggle-page-cleaner'
@@ -2021,7 +2042,7 @@ async function addCurrentSiteToWhitelist() {
   const domain = getDomainFromUrl(state.currentUrl);
 
   if (!domain) {
-    showToast('❌ Invalid domain', 'error');
+    showToast('Invalid domain', 'error');
     return;
   }
 
@@ -2040,7 +2061,7 @@ async function addCurrentSiteToWhitelist() {
   });
 
   await chrome.storage.local.set({ popupWhitelist: whitelist });
-  showToast(`✅ ${domain} added to whitelist`, 'success');
+  showToast(`${domain} added to whitelist`, 'success');
 
   // Update modal if it's open
   const modal = document.getElementById('whitelist-modal');
@@ -2060,7 +2081,7 @@ async function removeFromWhitelist(domain) {
   const filtered = whitelist.filter(entry => entry.domain !== domain);
 
   await chrome.storage.local.set({ popupWhitelist: filtered });
-  showToast(`✅ ${domain} removed from whitelist`, 'success');
+  showToast(`${domain} removed from whitelist`, 'success');
 
   // Update modal content
   await updateWhitelistContent();
@@ -2581,7 +2602,7 @@ function disablePageCleaner() {
 async function activatePiP() {
   // Check if current page is injectable
   if (!isInjectableUrl(state.currentUrl)) {
-    showToast('⚠️ Cannot use PiP on this page', 'warning');
+    showToast('Cannot use PiP on this page', 'warning');
     return;
   }
 
@@ -2606,7 +2627,7 @@ async function activatePiP() {
 
   } catch (error) {
     console.error('PiP error:', error);
-    showToast('❌ PiP not available', 'error');
+    showToast('PiP not available', 'error');
   }
 }
 
@@ -2624,7 +2645,7 @@ function initializeHistoryCleaner() {
     const input = document.getElementById('history-cleaner-input');
     const query = (input ? input.value : '').trim();
     if (!query) {
-      showToast('⚠️ Enter a domain or URL first', 'warning');
+      showToast('Enter a domain or URL first', 'warning');
       return;
     }
     nukeBtn.disabled = true;
@@ -2636,13 +2657,13 @@ function initializeHistoryCleaner() {
       }
       const resp = await chrome.runtime.sendMessage({ action: 'nukeHistory', query });
       if (resp && resp.success) {
-        showToast(`💣 Nuked ${resp.count} history entr${resp.count === 1 ? 'y' : 'ies'} matching "${query}"`, 'success');
+        showToast(`Deleted ${resp.count} history entr${resp.count === 1 ? 'y' : 'ies'} matching "${query}"`, 'success');
         if (input) input.value = '';
       } else {
-        showToast('❌ ' + (resp && resp.error || 'Failed'), 'error');
+        showToast('' + (resp && resp.error || 'Failed'), 'error');
       }
     } catch (err) {
-      showToast('❌ ' + err.message, 'error');
+      showToast('' + err.message, 'error');
     } finally {
       nukeBtn.disabled = false;
       nukeBtn.textContent = 'Delete matches';

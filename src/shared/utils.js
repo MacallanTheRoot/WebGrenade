@@ -3,8 +3,6 @@
  * Modular helpers for clipboard and UI
  */
 
-console.log('🟡 UTILS.JS LOADED');
-
 /* ===========================
    File Size Estimation
    =========================== */

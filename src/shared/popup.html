@@ -414,39 +414,6 @@
             </div>
           </div>
         </div>
-        <details class="wg-module-section wg-password-unavailable">
-          <summary>Unavailable controls</summary>
-          <fieldset class="form-group">
-            <legend>Minimum character rules</legend>
-            <div class="control-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-              <div class="form-group" style="margin:0;">
-                <label for="rule-min-uppercase">Uppercase Min</label>
-                <input type="number" id="rule-min-uppercase" class="input-field" min="0" max="64" value="0" disabled>
-              </div>
-              <div class="form-group" style="margin:0;">
-                <label for="rule-min-lowercase">Lowercase Min</label>
-                <input type="number" id="rule-min-lowercase" class="input-field" min="0" max="64" value="0" disabled>
-              </div>
-              <div class="form-group" style="margin:0;">
-                <label for="rule-min-numbers">Number Min</label>
-                <input type="number" id="rule-min-numbers" class="input-field" min="0" max="64" value="0" disabled>
-              </div>
-              <div class="form-group" style="margin:0;">
-                <label for="rule-min-symbols">Symbol Min</label>
-                <input type="number" id="rule-min-symbols" class="input-field" min="0" max="64" value="0" disabled>
-              </div>
-            </div>
-          </fieldset>
-          <div class="download-history" style="margin-top: 10px;">
-            <div class="history-header">
-              <h2 class="section-title">Password History (currently unavailable)</h2>
-              <button id="security-nuke-btn" disabled class="btn btn-danger btn-sm">Nuke Local Storage</button>
-            </div>
-            <div id="password-history-list" class="history-list">
-              <div class="empty-state">Passwords generated here are not saved to history.</div>
-            </div>
-          </div>
-        </details>
       </div>
 
       <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -463,7 +430,6 @@
           <input type="text" id="cookie-search" class="input-field" placeholder="Name or domain" aria-label="Search cookies" autocomplete="off">
           <div class="button-group">
             <button id="export-cookies-btn" class="btn btn-secondary" title="Export to JSON">Export JSON</button>
-            <button id="export-curl-btn" class="btn btn-secondary" title="cURL export unavailable" disabled>Export cURL</button>
             <button id="import-cookies-btn" class="btn btn-secondary" title="Import from JSON">Import JSON</button>
             <button id="add-cookie-btn" class="btn btn-secondary">Add Cookie</button>
             <button id="delete-all-cookies-btn" class="btn btn-danger">Delete All</button>
@@ -474,7 +440,7 @@
         </div>
 
         <div id="cookie-edit-form" class="cookie-edit-form" style="display: none;">
-          <h3 class="form-title">Edit Cookie</h3>
+          <h3 class="form-title" id="cookie-form-title">Edit Cookie</h3>
           <div class="form-row">
             <div class="form-group"><label for="edit-cookie-name">Name</label><input type="text" id="edit-cookie-name" class="input-field"
                 readonly></div>
@@ -505,6 +471,7 @@
           <div class="form-group">
             <label for="edit-cookie-samesite">SameSite</label>
             <select id="edit-cookie-samesite" class="control-select">
+              <option value="unspecified" hidden>Not set</option>
               <option value="no_restriction">No Restriction</option>
               <option value="lax">Lax</option>
               <option value="strict">Strict</option>
@@ -594,7 +561,7 @@
               </div>
               <div class="form-group" style="margin:0;">
                 <label for="focus-blocked-sites">Blocked Sites (one host per line)</label>
-                <textarea id="focus-blocked-sites" disabled class="input-field" rows="4" placeholder="facebook.com\nyoutube.com"></textarea>
+                <textarea id="focus-blocked-sites" disabled class="input-field" rows="4" placeholder="facebook.com&#10;youtube.com"></textarea>
               </div>
               <div class="util-actions" style="margin-top:8px;">
                 <button id="focus-save-sites-btn" disabled class="btn btn-secondary btn-sm">Save Block List</button>
@@ -843,7 +810,7 @@
         <section class="settings-section" aria-labelledby="wg-settings-about">
           <h2 class="section-title" id="wg-settings-about">About</h2>
           <div class="about-info">
-            <p><strong>WebGrenade</strong> v4.2.0</p>
+            <p><strong>WebGrenade</strong> v4.3.0</p>
 
             <p>© 2026 <a href="https://github.com/MacallanTheRoot" target="_blank" rel="noopener noreferrer"
                 style="color: var(--primary); text-decoration: none;">MacallanTheRoot</a></p>

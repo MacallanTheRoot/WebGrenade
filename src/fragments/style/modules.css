@@ -14,6 +14,11 @@
   margin-block-end: var(--wg-module-gap);
   padding-block-end: var(--wg-space-3);
 }
+/* A ruled section directly below the heading already draws the divider. */
+.wg-module .module-header:has(+ .wg-module-section, + * > .wg-module-section:first-child) {
+  border-block-end: 0;
+  padding-block-end: 0;
+}
 .wg-module .module-header h1 { margin: 0; text-wrap: balance; }
 .wg-module .module-header p { margin-block-start: var(--wg-space-2); }
 .wg-module .module-subtitle,
@@ -51,6 +56,7 @@
   min-block-size: 40px;
   max-inline-size: 100%;
   padding: var(--wg-space-2) var(--wg-space-3);
+  font-family: inherit;
   font-size: var(--wg-type-body);
   line-height: 1.25;
   white-space: normal;
@@ -147,6 +153,7 @@
   gap: var(--wg-module-gap);
   margin-block-end: var(--wg-module-gap);
 }
+.wg-module .wg-media-controls > * { margin: 0; }
 .wg-module .wg-media-controls .util-card {
   background: none;
   padding-inline: 0;
@@ -229,8 +236,6 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
   gap: var(--wg-space-2);
 }
-.wg-module .wg-password-unavailable summary { cursor: pointer; padding-block: var(--wg-space-2); }
-.wg-module .wg-password-unavailable fieldset { margin-block-start: var(--wg-space-2); }
 
 /* Cookies uses rows with separate name, value, scope, and actions. */
 .wg-module #cookie-access-status:not(:empty) { color: var(--wg-secondary); margin-block-end: var(--wg-space-3); }

@@ -3,10 +3,10 @@
 </div>
 
 <a name="en"></a>
-# 💣 WebGrenade v4.2.0
+# 💣 WebGrenade v4.3.0
 ### The Unified Power User Utility Suite
 
-![Version](https://img.shields.io/badge/version-4.2.0-orange?style=for-the-badge&logo=google-chrome)
+![Version](https://img.shields.io/badge/version-4.3.0-orange?style=for-the-badge&logo=google-chrome)
 ![Manifest](https://img.shields.io/badge/manifest-v3-green?style=for-the-badge&logo=webcomponents)
 ![License](https://img.shields.io/badge/license-MIT-orange?style=for-the-badge)
 ![Browser Support](https://img.shields.io/badge/browsers-chrome%20%7C%20firefox-blueviolet?style=for-the-badge)
@@ -21,7 +21,7 @@ Welcome to the official repository of **WebGrenade**, a comprehensive browser ut
 
 See [Testing WebGrenade](docs/TESTING.md) for local verification, browser regression tests and unsigned development packages.
 
-## 🛠️ What v4.2.0 Includes
+## 🛠️ What v4.3.0 Includes
 
 WebGrenade provides a wide array of tools to enhance browsing, development, and testing workflows. The current dashboard includes:
 
@@ -29,11 +29,11 @@ WebGrenade provides a wide array of tools to enhance browsing, development, and 
 - **📊 Media Center:** Quick access hub for core browser utilities and media-related tools.
 - **🔗 Link Station:** Shorten URLs with a selected provider and generate or export QR codes offline.
 - **🎨 Color Studio:** Pick colors from any page, copy HEX/RGB values, and manage your palette.
-- **🔐 Security Hub:** Generate strong passwords and save the last generated entries locally.
+- **🔐 Security Hub:** Generate strong passwords locally. Generated passwords are not saved.
 - **🍪 Cookie Manager:** View, edit, add, import, export, and delete cookies for the current domain.
 - **📰 RSS Reader:** Subscribe to feeds, refresh items, and manage saved sources.
 - **🛠️ Utilities:** Toggle the advanced page tools below from one grouped section.
-- **⚙️ Settings:** Configure browser mask, Obsidian paths, and extension preferences.
+- **⚙️ Settings:** Review permissions, choose a User-Agent profile and configure the optional media provider.
 
 ### Utilities Inside the Dashboard
 - **🌙 Dark Mode:** Force a cleaner, high-contrast theme on supported pages.
@@ -119,10 +119,10 @@ WebGrenade is open source. Contributions are welcome! If you find a bug or have 
 ---
 
 <a name="tr"></a>
-# 💣 WebGrenade v4.2.0
+# 💣 WebGrenade v4.3.0
 ### Birleşik İleri Düzey Kullanıcı Araç Seti
 
-![Version](https://img.shields.io/badge/version-4.2.0-orange?style=for-the-badge&logo=google-chrome)
+![Version](https://img.shields.io/badge/version-4.3.0-orange?style=for-the-badge&logo=google-chrome)
 ![Manifest](https://img.shields.io/badge/manifest-v3-green?style=for-the-badge&logo=webcomponents)
 ![License](https://img.shields.io/badge/license-MIT-orange?style=for-the-badge)
 ![Browser Support](https://img.shields.io/badge/browsers-chrome%20%7C%20firefox-blueviolet?style=for-the-badge)
@@ -136,7 +136,7 @@ Web geliştiricileri, QA test uzmanları ve ileri düzey kullanıcılar için ta
 
 Yerel doğrulama, tarayıcı testleri ve imzasız geliştirme paketleri için [test kılavuzuna](docs/TESTING.md) bakın.
 
-## 🛠️ 4.2.0 Sürümünde Neler Var?
+## 🛠️ 4.3.0 Sürümünde Neler Var?
 
 WebGrenade, tarama, geliştirme ve test iş akışlarınızı geliştirmek için geniş bir araç yelpazesi sunar. Mevcut pano şu modülleri içerir:
 
@@ -144,11 +144,11 @@ WebGrenade, tarama, geliştirme ve test iş akışlarınızı geliştirmek için
 - **📊 Media Center:** Temel tarayıcı araçları ve medya odaklı işlemler için hızlı erişim merkezi.
 - **🔗 Link Station:** Seçilen sağlayıcıyla URL kısaltma, çevrimdışı QR kod üretme ve dışa aktarma.
 - **🎨 Renk Stüdyosu:** Herhangi bir sayfadan renk seçin, HEX/RGB değerlerini kopyalayın ve paletinizi yönetin.
-- **🔐 Güvenlik Merkezi:** Güçlü şifreler üretin ve son oluşturulan şifreleri yerelde saklayın.
+- **🔐 Güvenlik Merkezi:** Güçlü şifreleri yerelde üretin. Oluşturulan şifreler kaydedilmez.
 - **🍪 Çerez Yöneticisi:** Geçerli domain için çerezleri görüntüleyin, düzenleyin, içe/dışa aktarın ve silin.
 - **📰 RSS Okuyucu:** Feed aboneliklerini yönetin, öğeleri yenileyin ve kayıtlı kaynakları takip edin.
 - **🛠️ Utilities:** Aşağıdaki gelişmiş araçları tek bir bölümden açıp kapatın.
-- **⚙️ Ayarlar:** Tarayıcı maskesi, Obsidian yolları ve eklenti tercihlerini yapılandırın.
+- **⚙️ Ayarlar:** İzinleri inceleyin, User-Agent profili seçin ve isteğe bağlı medya sağlayıcısını yapılandırın.
 
 ### Pano İçindeki Araçlar
 - **🌙 Dark Mode:** Desteklenen sayfalarda daha temiz ve yüksek kontrastlı görünüm sağlayın.

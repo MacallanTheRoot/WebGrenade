@@ -304,6 +304,4 @@
         window.__wgInjected = false;
         window.__wgOriginalOpen = undefined;
     }, { once: true });
-
-    console.log('[WG] Main world blocker injected');
 })();

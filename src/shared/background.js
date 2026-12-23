@@ -17,13 +17,13 @@ chrome.runtime.onInstalled.addListener((details) => {
   chrome.contextMenus.removeAll(() => {
     chrome.contextMenus.create({
       id: "fake-filler-menu",
-      title: "🪄 Fill with fake data",
+      title: "Fill with fake data",
       contexts: ["editable"]
     });
 
     chrome.contextMenus.create({
       id: "search-image-parent",
-      title: "🔍 Search Image on...",
+      title: "Search image with",
       contexts: ["image"]
     });
 

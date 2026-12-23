@@ -325,7 +325,6 @@
                         if (!isPopupOverlay(node, overlayKeywords, safeRoles, safeTags)) return;
 
                         node.style.setProperty('display', 'none', 'important');
-                        console.log('[WebGrenade] Overlay modal hidden —', node.tagName);
                     } catch (_) { }
                 });
             });
