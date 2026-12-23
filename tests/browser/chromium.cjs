@@ -120,8 +120,50 @@ async function recreateWorker(context, root, dashboard) {
   assert.deepEqual(await dashboard.evaluate(async () => (await chrome.permissions.getAll()).origins), []);
 }
 
+async function focusExpiry(context, root, popup, focus) {
+  const fixture = origin.replace('127.0.0.1', 'localhost') + '/page?focus=synthetic';
+  const target = await context.newPage();
+  let observer;
+  try {
+    await focus(popup, 'start');
+    await focus(popup, 'sentinel');
+    await assert.rejects(target.goto(fixture), /ERR_BLOCKED_BY_CLIENT/);
+    const deadline = await focus(popup, 'shorten', 5000);
+    for (const page of context.pages()) {
+      if (page.url().startsWith(root + '/popup.html')) await page.close();
+    }
+    await delay(Math.max(0, deadline - Date.now() + 1000));
+    observer = await context.newPage();
+    await observer.goto(root + '/popup.html?view=full&module=settings');
+    const stop = Date.now() + 40_000;
+    let data;
+    do {
+      data = await focus(observer, 'observe');
+      if (data.state.phase === 'break' && !data.focusRule && data.alarm) break;
+      await delay(200);
+    } while (Date.now() < stop);
+    assert.equal(data.state.phase, 'break', 'Real alarm did not transition while Focus UI was closed');
+    assert.equal(data.state.deadline, deadline + 120_000);
+    assert.equal(data.alarm?.scheduledTime, data.state.deadline);
+    assert.equal(data.focusRule, false);
+    assert.equal(data.unrelatedRule, true);
+    assert.equal(data.permission, false);
+    assert.deepEqual(data.sites, ['localhost']);
+    await target.goto(fixture);
+    assert.equal(await target.title(), 'WebGrenade fixture');
+    await observer.locator('.sidebar-btn[data-module=utils]').click();
+    await observer.waitForFunction(() => document.querySelector('#focus-timer-display').textContent.startsWith('Break ·'));
+    return observer;
+  } finally {
+    await target.close();
+    if (observer) assert.equal(await focus(observer, 'reset'), true);
+  }
+}
+
 async function main() {
   const source = await readFile(join(__dirname, 'smoke-cases.js'), 'utf8');
+  const focusSource = await readFile(join(__dirname, 'focus-lifecycle.js'), 'utf8');
+  const focus = (page, step, value) => page.evaluate(`(${focusSource})(${JSON.stringify(step)},${JSON.stringify(value)})`);
   let context = await open();
   try {
     const root = await workerRoot(context);
@@ -152,13 +194,47 @@ async function main() {
     }
     if (tier === 'full') {
       await scenario('native-toolbar-color', () => toolbar(context, root, popup));
-      await scenario('real-background-recreation', () => recreateWorker(context, root, popup));
+      await scenario('real-background-recreation', async () => {
+        try {
+          const state = await focus(popup, 'start');
+          await focus(popup, 'remove-effects');
+          await recreateWorker(context, root, popup);
+          const recovered = await popup.evaluate(() =>
+            chrome.runtime.sendMessage({ action: 'focusTimerCommand', command: 'getState' }));
+          assert.deepEqual(recovered.state, state);
+          const observed = await focus(popup, 'observe');
+          assert.equal(observed.alarm?.scheduledTime, state.deadline);
+          assert.equal(observed.focusRule, true);
+        } finally {
+          assert.equal(await focus(popup, 'reset'), true);
+        }
+      });
       await scenario('restart', async () => {
+        const running = await focus(popup, 'start');
         await context.close();
         context = await open();
-        const reopened = context.pages()[0];
-        await reopened.goto(await workerRoot(context) + '/popup.html');
-        assert.equal(await reopened.evaluate(`(${source})(${JSON.stringify({ name: 'notes-restored', origin })})`), true);
+        popup = context.pages()[0];
+        await popup.goto(await workerRoot(context) + '/popup.html?view=full&module=settings');
+        assert.equal(await popup.evaluate(`(${source})(${JSON.stringify({ name: 'notes-restored', origin })})`), true);
+        await popup.waitForFunction(async () => (await chrome.declarativeNetRequest.getSessionRules()).some(rule => rule.id === 3000));
+        const recovered = await focus(popup, 'observe');
+        assert.deepEqual(recovered.state, running);
+        assert.equal(recovered.alarm?.scheduledTime, running.deadline);
+        const deadline = await focus(popup, 'shorten', 4000);
+        await context.close();
+        await delay(Math.max(0, deadline - Date.now() + 500));
+        context = await open();
+        popup = context.pages()[0];
+        await popup.goto(await workerRoot(context) + '/popup.html?view=full&module=settings');
+        await popup.waitForFunction(async () => (await chrome.storage.local.get('focusTimerState')).focusTimerState.phase === 'break');
+        const advanced = await focus(popup, 'observe');
+        assert.equal(advanced.state.deadline, deadline + 120_000);
+        assert.equal(advanced.focusRule, false);
+        assert.deepEqual(advanced.sites, ['localhost']);
+        assert.equal(await focus(popup, 'reset'), true);
+      });
+      await scenario('focus-real-alarm-with-popup-closed', async () => {
+        popup = await focusExpiry(context, root, popup, focus);
       });
     }
     await scenario('extension-errors', () => assert.deepEqual(errors, []));

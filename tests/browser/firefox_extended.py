@@ -5,7 +5,7 @@ from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import Select
 
-from firefox import ADDON, ORIGIN, click, evaluate, prompt, wait
+from firefox import ADDON, ORIGIN, click, evaluate, focus, prompt, wait
 
 PAGE = ORIGIN + '/page'
 HOST = 'http://127.0.0.1/*'
@@ -184,17 +184,25 @@ def scenarios(driver):
         assert evaluate(driver, '() => chrome.storage.local.get("selectedUA").then(d=>d.selectedUA)') == 'firefox-mac'
 
     def background():
-        with driver.context('chrome'):
-            result = driver.execute_async_script('''
-                const done=arguments[arguments.length-1];
-                const {ExtensionParent}=ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
-                const ext=ExtensionParent.GlobalManager.getExtension(arguments[0]);
-                ext.terminateBackground({disableResetIdleForTest:true,ignoreDevToolsAttached:true})
-                  .then(()=>done(ext.backgroundState),()=>done(false));
-            ''', ADDON)
-        assert result == 'stopped'
-        assert send(driver, 'focusTimerCommand', command='getState')['success']
-        assert not has(driver, permissions=['history', 'cookies'])
+        try:
+            running = focus(driver, 'start')
+            focus(driver, 'remove-effects')
+            with driver.context('chrome'):
+                result = driver.execute_async_script('''
+                    const done=arguments[arguments.length-1];
+                    const {ExtensionParent}=ChromeUtils.importESModule('resource://gre/modules/ExtensionParent.sys.mjs');
+                    const ext=ExtensionParent.GlobalManager.getExtension(arguments[0]);
+                    ext.terminateBackground({disableResetIdleForTest:true,ignoreDevToolsAttached:true})
+                      .then(()=>done(ext.backgroundState),()=>done(false));
+                ''', ADDON)
+            assert result == 'stopped'
+            restored = send(driver, 'focusTimerCommand', command='getState')
+            assert restored['success'] and restored['state'] == running
+            observed = focus(driver, 'observe')
+            assert observed['focusRule'] and observed['alarm']['scheduledTime'] == running['deadline']
+            assert not has(driver, permissions=['history', 'cookies'])
+        finally:
+            assert focus(driver, 'reset')
 
     yield 'native-history-deny-grant-and-external-revoke', history
     yield 'native-toolbar-color', toolbar

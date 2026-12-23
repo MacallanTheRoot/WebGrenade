@@ -7,12 +7,14 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 import traceback
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 try:
     from selenium import webdriver
+    from selenium.common.exceptions import WebDriverException
     from selenium.webdriver.common.by import By
     from selenium.webdriver.firefox.service import Service
     from selenium.webdriver.support.ui import WebDriverWait
@@ -22,6 +24,7 @@ except ModuleNotFoundError as error:
 
 HERE = Path(__file__).resolve().parent
 CASE_SOURCE = (HERE / 'smoke-cases.js').read_text()
+FOCUS_SOURCE = (HERE / 'focus-lifecycle.js').read_text()
 CASES = json.loads((HERE / 'smoke-cases.json').read_text())
 PACKAGE, SCRATCH, TIER, EDITION = sys.argv[1:]
 SCRATCH = Path(SCRATCH)
@@ -164,6 +167,65 @@ def run_extension_errors(driver):
     assert count == 0, f'{count} extension-origin script errors'
 
 
+def focus(driver, step, value=None):
+    return evaluate(driver, FOCUS_SOURCE, step, value)
+
+
+def run_focus_expiry(driver):
+    observer = driver.current_window_handle
+    focus(driver, 'start')
+    focus(driver, 'sentinel')
+    target_url = ORIGIN.replace('127.0.0.1', 'localhost') + '/page?focus=synthetic'
+    driver.switch_to.new_window('tab')
+    target = driver.current_window_handle
+    try:
+        try:
+            driver.get(target_url)
+        except WebDriverException as error:
+            assert 'blocked' in str(error).lower(), 'Expected a Firefox blocked navigation error'
+        else:
+            assert 'blocked' in driver.title.lower(), 'Expected a Firefox blocked navigation page'
+        driver.switch_to.window(observer)
+        deadline = focus(driver, 'shorten', 5000)
+        for handle in driver.window_handles:
+            if handle != target:
+                driver.switch_to.window(handle)
+                if driver.current_url.startswith(ROOT + 'popup.html'):
+                    driver.close()
+        driver.switch_to.window(target)
+        time.sleep(max(0, deadline / 1000 - time.time() + 1))
+        driver.switch_to.new_window('tab')
+        load(driver, ROOT + 'popup.html?view=full&module=settings')
+
+        def finished(d):
+            data = focus(d, 'observe')
+            if data['state']['phase'] == 'break' and not data['focusRule'] and data.get('alarm'):
+                return data
+            return False
+
+        data = WebDriverWait(driver, 40, poll_frequency=0.2).until(finished)
+        assert data['state']['deadline'] == deadline + 120_000, 'Break lost its anchored deadline'
+        assert data['alarm']['scheduledTime'] == data['state']['deadline'], 'Break alarm not scheduled'
+        assert data['unrelatedRule'] and not data['permission'] and data['sites'] == ['localhost']
+        observer = driver.current_window_handle
+        driver.switch_to.window(target)
+        driver.get(target_url)
+        assert driver.title == 'WebGrenade fixture', 'Loopback page still blocked during break'
+        driver.switch_to.window(observer)
+        click(driver, '.sidebar-btn[data-module=utils]')
+        wait(driver, lambda d: d.find_element(By.ID, 'focus-timer-display').text.startswith('Break ·'))
+    finally:
+        if target in driver.window_handles:
+            driver.switch_to.window(target)
+            driver.close()
+        if observer in driver.window_handles:
+            driver.switch_to.window(observer)
+        else:
+            driver.switch_to.new_window('tab')
+            load(driver, ROOT + 'popup.html?view=full&module=settings')
+        assert focus(driver, 'reset'), 'Could not clean up test timer'
+
+
 def main():
     downloads = SCRATCH / 'firefox-downloads'
     downloads.mkdir()
@@ -192,6 +254,7 @@ def main():
                 from firefox_extended import scenarios
                 for name, test in scenarios(driver):
                     scenario(name, test)
+                scenario('focus-real-alarm-with-popup-closed', lambda: run_focus_expiry(driver))
                 counts['skip'] += 1
                 print('SKIP signed persistent Firefox restart requires a signed test package', flush=True)
             scenario('extension-errors', lambda: run_extension_errors(driver))

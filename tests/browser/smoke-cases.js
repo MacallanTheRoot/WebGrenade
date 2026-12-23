@@ -85,14 +85,23 @@ async ({ name, origin }) => {
         value('#break-minutes', '1');
         click('#focus-start-btn');
         await wait(() => !select('#focus-pause-btn').disabled, 'Focus did not start');
-        check(Boolean(await chrome.alarms.get('wg-focus-transition')), 'Focus alarm absent');
+        check((await chrome.alarms.getAll()).some(alarm => alarm.name.startsWith('wg-focus-transition:')), 'Focus alarm absent');
         check((await chrome.declarativeNetRequest.getSessionRules()).some(rule => rule.id === 3000), 'Focus rule absent');
         click('#focus-pause-btn');
         await wait(async () => (await chrome.storage.local.get('focusTimerState')).focusTimerState?.status === 'paused',
           'Focus pause did not settle');
+        await route('media');
+        await route('utils');
+        await wait(() => select('#focus-pause-btn').textContent === 'Resume' && !select('#focus-pause-btn').disabled,
+          'Focus did not show paused state on route return');
+        click('#focus-pause-btn');
+        await wait(() => select('#focus-pause-btn').textContent === 'Pause' && !select('#focus-pause-btn').disabled,
+          'Focus did not resume');
         check(!(await chrome.permissions.getAll()).permissions.includes('notifications'), 'Unexpected notification permission');
       } finally {
-        await focus('reset');
+        check((await focus('reset')).success, 'Focus reset failed');
+        check(!(await chrome.alarms.getAll()).some(alarm => alarm.name.startsWith('wg-focus-')), 'Focus alarm after reset');
+        check(!(await chrome.declarativeNetRequest.getSessionRules()).some(rule => rule.id === 3000), 'Focus rule after reset');
       }
     },
     async routes() {
