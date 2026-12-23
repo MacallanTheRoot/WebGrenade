@@ -108,6 +108,29 @@ class ArchiveTests(unittest.TestCase):
             self.assertNotIn('private.txt', bundle.namelist())
             self.assertNotIn(original.name, bundle.namelist())
 
+    def test_wg006_review_includes_focus_reports_and_excludes_private_material(self):
+        uid, source = self.fixture()
+        source.write_bytes(source.read_bytes() + records(
+            {'type': 'response_item', 'payload': {'type': 'function_call_output', 'output': 'private fixture'}},
+        ) + records(
+            {'type': 'response_item', 'payload': {'type': 'message', 'role': 'assistant',
+                'phase': 'final_answer', 'content': [{'type': 'output_text', 'text': 'Focus verified'}]}},
+        ))
+        original = self.archive(uid, source, 'WG-006')
+        for report in ('STATE-MACHINE.md', 'FAULT-INJECTION.md', 'PERFORMANCE.md', 'CLEAN-CHECKOUT.md',
+                       'TEST-MIGRATION.md', 'browser-profile.txt'):
+            (original.parent / report).write_text('Synthetic report\n')
+        self.archive(uid, source, review=True)
+        with zipfile.ZipFile(original.parent / 'WG-006-REVIEW.zip') as bundle:
+            share = bundle.read(original.stem + '-share.jsonl')
+            self.assertIn(b'Focus verified', share)
+            self.assertNotIn(b'private fixture', share)
+            self.assertEqual(len(share.splitlines()), len(source.read_bytes().splitlines()))
+            self.assertTrue({'STATE-MACHINE.md', 'FAULT-INJECTION.md', 'PERFORMANCE.md',
+                             'CLEAN-CHECKOUT.md', 'SHA256SUMS'} <= set(bundle.namelist()))
+            self.assertTrue({original.name, 'TEST-MIGRATION.md', 'browser-profile.txt'}.isdisjoint(bundle.namelist()))
+            self.assertIsNone(bundle.testzip())
+
     def test_invalid_identifier_and_unrelated_repository(self):
         uid, source = self.fixture()
         for identifier in ('WG-001/../../tmp', 'WG-001/R1', '/tmp/example', 'WG-001-R00', 'WG-001-R2/x'):

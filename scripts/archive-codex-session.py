@@ -59,6 +59,14 @@ WG005_REPORTS = {
     'DEPENDENCIES.md', 'LINT-RESULTS.md', 'STABILITY.md',
 }
 
+WG006_REPORTS = {
+    'FOCUS-AUDIT.md', 'STATE-MACHINE.md', 'CLOCK-RECOVERY.md', 'ALARM-LIFECYCLE.md',
+    'CONCURRENCY-REVIEW.md', 'STORAGE-MIGRATION.md', 'BLOCKING-RELIABILITY.md',
+    'NOTIFICATION-REVIEW.md', 'POPUP-SYNCHRONIZATION.md', 'FAULT-INJECTION.md',
+    'PERFORMANCE.md', 'COVERAGE.md', 'CLEAN-CHECKOUT.md',
+}
+PHASE_REPORTS = {'WG-005': WG005_REPORTS, 'WG-006': WG006_REPORTS}
+
 
 def redact(value):
     if isinstance(value, dict):
@@ -75,7 +83,7 @@ def redact(value):
     return value
 
 
-def wg005_share(row):
+def conversation_share(row):
     """Keep the public conversation and omit tool payloads and internal metadata."""
     kind = row.get('type')
     payload = row.get('payload', {})
@@ -255,7 +263,7 @@ def review_bundle(directory, share, session_id, snapshot, records, closed, compl
     atomic_write(directory / 'test-archive-snapshot.json', (json.dumps(status, indent=2) + '\n').encode())
 
     bundle_name = f'{directory.parent.name}-{directory.name}-REVIEW.zip' if REVISION.fullmatch(directory.name) else f'{directory.name}-REVIEW.zip'
-    reports = REVIEW_REPORTS | WG005_REPORTS if directory.name == 'WG-005' else REVIEW_REPORTS
+    reports = REVIEW_REPORTS | PHASE_REPORTS.get(directory.name, set())
     allowed = [path for path in directory.iterdir() if path.is_file() and not path.is_symlink() and (
         path.name in reports or re.fullmatch(r'test-[a-z0-9-]+\.(?:log|json|py|cjs|txt)', path.name)
     )]
@@ -316,7 +324,7 @@ def archive(session_id, cwd, transcript, evidence, root=None, *, review=False, c
             raise ValueError('transcript source must be separate from archive outputs')
         if original.exists() and not snapshot.startswith(original.read_bytes()):
             raise ValueError('live transcript diverged from the archived snapshot')
-        sanitize = wg005_share if directory.name == 'WG-005' else redact
+        sanitize = conversation_share if directory.name in PHASE_REPORTS else redact
         shared = ''.join(json.dumps(sanitize(row), ensure_ascii=True) + '\n' for row in records)
         atomic_write(original, snapshot)
         atomic_write(share, shared.encode())
