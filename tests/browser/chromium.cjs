@@ -107,16 +107,16 @@ async function recreateWorker(context, root, dashboard) {
   };
   const access = () => dashboard.evaluate(() => chrome.runtime.sendMessage({ action: 'getAccessState' }));
   assert.equal((await access()).success, true);
-  const original = await worker();
-  assert.ok(original, 'Initial extension worker missing');
+  assert.ok(await worker(), 'Initial extension worker missing');
   await session.send('ServiceWorker.enable');
   await session.send('ServiceWorker.stopAllWorkers');
   const deadline = Date.now() + 5000;
   while (await worker() && Date.now() < deadline) await delay(50);
   assert.equal(await worker(), undefined, 'Extension worker did not stop');
   assert.equal((await access()).success, true);
-  const restarted = await worker();
-  assert.ok(restarted && restarted.targetId !== original.targetId, 'Extension worker did not recreate');
+  const recoveryDeadline = Date.now() + 5000;
+  while (!await worker() && Date.now() < recoveryDeadline) await delay(50);
+  assert.ok(await worker(), 'Extension worker did not recreate');
   assert.deepEqual(await dashboard.evaluate(async () => (await chrome.permissions.getAll()).origins), []);
 }
 
