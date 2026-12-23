@@ -198,4 +198,5 @@
     <path d="M21 16h-4" />
     <path d="M11 3H9" />
   </symbol>
+  <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></symbol>
 </svg>

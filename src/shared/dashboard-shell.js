@@ -92,7 +92,7 @@ const WGDashboard = (() => {
     tooltip.addEventListener('pointerenter', () => clearTimeout(hideTimeout));
     tooltip.addEventListener('pointerleave', updateTip);
     document.addEventListener('keydown', event => {
-      if (event.key === 'Escape' && !tooltip.hidden && !byId('wg-command-palette').open) {
+      if (event.key === 'Escape' && !tooltip.hidden && !document.querySelector('dialog[open]')) {
         suppressed = hovered || focused;
         tooltip.hidden = true;
         event.stopPropagation();
@@ -225,7 +225,7 @@ const WGDashboard = (() => {
       choose();
     });
     document.addEventListener('keydown', event => {
-      if (dialog.open || event.defaultPrevented || event.repeat || event.altKey || event.shiftKey ||
+      if (document.querySelector('dialog[open]') || event.defaultPrevented || event.repeat || event.altKey || event.shiftKey ||
           event.key.toLowerCase() !== 'k' || !(mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) ||
           [...document.querySelectorAll('.modal-overlay')].some(overlay => overlay.getClientRects().length)) return;
       event.preventDefault();
@@ -277,7 +277,15 @@ const WGDashboard = (() => {
     if (full()) {
       const host = byId(route === 'overview' ? 'wg-overview-focus' : 'wg-utilities-focus');
       const face = byId('wg-focus-face');
-      if (face.parentElement !== host) host.prepend(face);
+      const overview = route === 'overview';
+      if (face.parentElement !== host) {
+        host.prepend(face);
+        const controls = byId('wg-focus-overview-actions');
+        if (overview) face.insertBefore(controls, byId('focus-progress-ruler'));
+        else byId('wg-overview-focus').append(controls);
+      }
+      byId('wg-customize').hidden = !overview;
+      if (!overview && byId('wg-customize-dialog').open) byId('wg-customize-dialog').close();
       document.title = `${WGRoutes.get(route).label} · WebGrenade`;
     }
   }
@@ -291,5 +299,5 @@ const WGDashboard = (() => {
     byId('wg-main').removeAttribute('aria-busy');
   }
 
-  return Object.freeze({ initialize, navigate, ready, show, fail });
+  return Object.freeze({ initialize, navigate, ready, show, fail, icon });
 })();

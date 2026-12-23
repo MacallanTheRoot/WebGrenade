@@ -18,6 +18,8 @@
     "content.js",
     "dashboard-routes.js",
     "dashboard-shell.js",
+    "dashboard-layout.js",
+    "dashboard-overview.js",
     "design-primitives.js",
     "external-services.js",
     "feed-content.js",

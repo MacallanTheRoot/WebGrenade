@@ -51,7 +51,7 @@
 
   const preferenceKey = 'wg.dashboard.sidebar';
   const sidebarPreference = value => value === 'collapsed' ? 'collapsed' : 'expanded';
-  const api = Object.freeze({ routes: Object.freeze(routes), get, initial, search, move, preferenceKey, sidebarPreference });
+  const api = Object.freeze({ routes: Object.freeze(routes), tools: Object.freeze(tools), get, initial, search, move, preferenceKey, sidebarPreference });
   if (typeof module === 'object' && module.exports) {
     module.exports = api;
   } else {

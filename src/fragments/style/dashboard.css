@@ -273,62 +273,6 @@ html.wg-fullview,
 .wg-fullview .wg-shell-loading { padding-inline: var(--wg-dashboard-inset); }
 .wg-fullview .module-content[data-module="overview"] .module-header { padding: 0; border: 0; }
 
-.wg-overview-focus { position: relative; }
-
-.wg-overview-focus .wg-focus-face {
-  grid-template-rows: auto minmax(72px, auto) 36px auto;
-  gap: var(--wg-space-3);
-  padding: var(--wg-space-5) var(--wg-space-6) var(--wg-space-4);
-  border-radius: 5px;
-  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px),
-    calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
-}
-
-.wg-overview-focus .wg-focus-face h3 {
-  font-size: var(--wg-type-widget);
-  font-weight: 600;
-}
-
-.wg-overview-focus .wg-focus-readout {
-  --wg-type-timer: clamp(2.5rem, 6.5vw, 5rem);
-  flex-direction: column;
-  gap: var(--wg-space-1);
-}
-.wg-overview-focus .wg-ruler { grid-row: 4; }
-.wg-overview-focus > a {
-  position: absolute;
-  inset: auto auto 56px var(--wg-space-6);
-  min-block-size: 36px;
-  text-decoration: none;
-}
-
-.wg-overview-tools { margin-block-start: var(--wg-space-5); }
-.wg-overview-tools h3 {
-  margin-block-end: var(--wg-space-2);
-  font: 600 var(--wg-type-section)/1.25 var(--wg-display);
-}
-
-.wg-quick-tools {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  padding: var(--wg-space-1);
-}
-
-.wg-quick-tools a {
-  display: flex;
-  align-items: center;
-  gap: var(--wg-space-3);
-  padding: var(--wg-space-3);
-  min-block-size: 44px;
-  color: var(--wg-text);
-  text-decoration: none;
-  font-size: var(--wg-type-body);
-}
-
-.wg-quick-tools a + a { border-inline-start: 1px solid var(--wg-line); }
-.wg-quick-tools a:hover { background: var(--wg-hover); }
-.wg-overview-context { margin-block-start: var(--wg-space-5); color: var(--wg-secondary); }
-
 .wg-command-palette {
   position: fixed;
   inset: min(12vh, 112px) 0 auto;
@@ -404,9 +348,6 @@ html.wg-fullview,
 
 @media (max-width: 45rem) {
   .wg-fullview body { --wg-dashboard-inset: 16px; --wg-toolbar-height: 60px; }
-  .wg-quick-tools { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .wg-quick-tools a:nth-child(odd) { border-inline-start: 0; }
-  .wg-quick-tools a:nth-child(n+3) { border-block-start: 1px solid var(--wg-line); }
   .wg-fullview .util-header, .wg-fullview .nuke-row { flex-wrap: wrap; }
   .wg-fullview .util-card { min-inline-size: 0; }
 }
@@ -415,10 +356,6 @@ html.wg-fullview,
   .wg-fullview body { --wg-rail-compact: 60px; --wg-dashboard-inset: 12px; }
   .wg-tool-search { padding-inline: var(--wg-space-2); gap: var(--wg-space-2); }
   .wg-tool-search kbd { display: none; }
-  .wg-overview-focus .wg-focus-face { padding-inline: var(--wg-space-3); }
-  .wg-overview-focus > a { inset-inline-start: var(--wg-space-3); }
-  .wg-quick-tools { grid-template-columns: 1fr; }
-  .wg-quick-tools a + a { border: 0; border-block-start: 1px solid var(--wg-line); }
 }
 
 @media (forced-colors: active) {
@@ -427,4 +364,245 @@ html.wg-fullview,
   .wg-fullview .sidebar { border-inline-end: 1px solid CanvasText; }
   .wg-fullview .sidebar-btn.active::before { forced-color-adjust: none; background: Highlight; }
   .wg-command-results [aria-selected="true"] { border-inline-start-color: Highlight; }
+}
+
+/* Overview surfaces share the shell palette and follow its content width. */
+.wg-app-toolbar:has(.wg-customize-trigger:not([hidden])) { gap: var(--wg-space-3); }
+.wg-app-toolbar .wg-tool-search { flex: 1; }
+.wg-customize-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  padding: 0 12px;
+  min-block-size: 44px;
+  border: 1px solid transparent;
+  border-inline-start-color: var(--wg-line);
+  background: transparent;
+  color: var(--wg-text);
+  cursor: pointer;
+  font: 500 .9375rem/1.25 var(--wg-sans);
+}
+.wg-customize-trigger:hover { background: var(--wg-hover); }
+.wg-customize-trigger[hidden], .wg-overview-grid [hidden] { display: none; }
+
+.wg-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  gap: 16px 20px;
+  container-type: inline-size;
+}
+.wg-overview-grid > [data-widget] { grid-column: 1 / -1; min-inline-size: 0; }
+@container (min-width: 42rem) {
+  .wg-overview-grid > [data-pair] { grid-column: auto; }
+}
+.wg-overview-grid h2, .wg-customize-dialog h2 {
+  margin: 0;
+  font: 600 var(--wg-type-section)/1.25 var(--wg-display);
+}
+
+.wg-context { padding: 8px 12px; }
+.wg-context form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.wg-context label, .wg-context-actions { display: flex; align-items: center; gap: 8px; }
+.wg-context label { font-weight: 600; }
+.wg-context .input-field { min-inline-size: 0; min-block-size: 40px; }
+.wg-context-actions { flex-wrap: wrap; }
+.wg-context-actions .wg-button { min-block-size: 36px; white-space: nowrap; }
+#wg-context-status { margin: 8px 0 0; color: var(--wg-secondary); }
+#wg-context-status:empty, #wg-customize-status:empty { margin: 0; }
+#wg-context-url[aria-invalid="true"] { border-color: var(--wg-accent); }
+#wg-context-code { margin-block-start: 12px; }
+#wg-context-code canvas { display: block; max-inline-size: 100%; block-size: auto; }
+
+#wg-focus-session-heading { display: none; }
+#wg-overview-focus #wg-focus-session-heading { display: flex; align-items: center; gap: 12px; }
+#wg-overview-focus #wg-focus-session-heading::before {
+  content: "";
+  inline-size: 12px;
+  block-size: 12px;
+  background: var(--wg-accent);
+  border: 1px solid transparent;
+  border-radius: 2px;
+}
+#wg-overview-focus #focus-heading { display: none; }
+#wg-overview-focus .wg-focus-face {
+  gap: 12px;
+  padding: 20px 24px 16px;
+  border-radius: 5px;
+  min-block-size: 236px;
+  background-position: center, center, center right;
+  background-size: auto, auto, max(680px, 82%) auto;
+  clip-path: polygon(12px 0, calc(100% - 12px) 0, 100% 12px, 100% calc(100% - 12px),
+    calc(100% - 12px) 100%, 12px 100%, 0 calc(100% - 12px), 0 12px);
+}
+#wg-overview-focus .wg-focus-readout {
+  --wg-type-timer: clamp(2.875rem, 7cqi, 5.25rem);
+  flex-direction: column;
+  gap: 4px;
+  min-block-size: calc(var(--wg-type-timer) + 22px);
+}
+#wg-overview-focus #focus-phase-label, #wg-focus-overview-status { display: none; }
+#wg-overview-focus #wg-focus-overview-status { display: inline; color: var(--wg-secondary); }
+.wg-focus-overview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#focus-progress-ruler { scroll-margin: 12px; }
+#focus-time { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#wg-focus-primary { min-inline-size: 104px; min-block-size: 40px; }
+#wg-focus-reset { min-width: 40px; min-height: 40px; }
+.wg-focus-settings, .wg-widget-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-block-size: 36px;
+  padding: 0 4px;
+  text-decoration: none;
+  color: var(--wg-secondary);
+  font-size: var(--wg-type-body);
+}
+.wg-focus-settings:hover, .wg-widget-link:hover { color: var(--wg-text); text-decoration: underline; }
+.wg-focus-settings .wg-icon, .wg-widget-link .wg-icon { inline-size: 16px; block-size: 16px; }
+
+.wg-overview-tools h2 { margin-block-end: 8px; }
+.wg-quick-tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  padding: 4px;
+}
+.wg-quick-tools :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  padding: 8px 12px;
+  border: 0;
+  background: transparent;
+  color: var(--wg-text);
+  text-align: start;
+  text-decoration: none;
+  font: 500 var(--wg-type-body)/1.3 var(--wg-sans);
+}
+.wg-quick-tools a + a { border-inline-start: 1px solid var(--wg-line); }
+.wg-quick-tools :is(a, button):hover { background: var(--wg-hover); }
+.wg-quick-tools button { cursor: pointer; }
+.wg-quick-tools :is(a, button):focus-visible { outline-offset: -2px; }
+
+.wg-overview-card { min-block-size: 148px; padding: 12px 16px 16px; }
+.wg-overview-card header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block-end: 4px;
+  border-block-end: 1px solid var(--wg-line);
+}
+.wg-overview-card h2 { display: flex; align-items: center; gap: 8px; }
+.wg-card-empty, #wg-overview-notes-text { margin: 16px 0 0; }
+.wg-card-empty { color: var(--wg-secondary); }
+#wg-overview-notes-text:not([hidden]) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+.wg-media-empty { margin-block-start: 16px; }
+.wg-media-empty p { margin: 0; }
+.wg-media-empty p + p { margin-block-start: 4px; color: var(--wg-secondary); font-size: var(--wg-type-body); }
+.wg-customize-dialog {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  inline-size: min(100%, 480px);
+  max-inline-size: 100%;
+  block-size: 100%;
+  max-block-size: 100%;
+  padding: 0;
+  border: 1px solid var(--wg-line-strong);
+  background: var(--wg-sidebar);
+  color: var(--wg-text);
+  overflow: hidden;
+}
+.wg-customize-dialog[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.wg-customize-dialog::backdrop { background: rgb(0 0 0 / 62%); }
+.wg-customize-dialog > :is(header, footer) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+}
+.wg-customize-dialog > header { border-block-end: 1px solid var(--wg-line); }
+.wg-customize-dialog > footer { border-block-start: 1px solid var(--wg-line); }
+.wg-customize-dialog > footer p { flex-basis: 100%; color: var(--wg-secondary); }
+.wg-customize-dialog > footer p:empty { display: none; }
+.wg-customize-body { overflow: auto; overscroll-behavior: contain; padding: 16px; }
+.wg-customize-body h3 { margin: 0 0 8px; font: 600 var(--wg-type-widget)/1.25 var(--wg-display); }
+.wg-customize-body section + section { margin-block-start: 20px; }
+.wg-customize-list { margin: 0; padding: 0; list-style: none; }
+.wg-customize-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-block-size: 48px;
+  gap: 4px 8px;
+  padding: 4px 0;
+  border-block-end: 1px solid var(--wg-line);
+}
+.wg-customize-list li > label { display: flex; align-items: center; gap: 8px; }
+.wg-customize-list input { inline-size: 18px; block-size: 18px; accent-color: var(--wg-accent); }
+.wg-customize-list :is(input, select):focus-visible, .wg-customize-add select:focus-visible {
+  outline: 2px solid var(--wg-focus);
+  outline-offset: 2px;
+}
+.wg-customize-row-actions { display: flex; align-items: center; gap: 4px; margin-inline-start: auto; }
+.wg-customize-row-actions .wg-icon-button { min-inline-size: 32px; min-block-size: 32px; }
+.wg-customize-row-actions [data-command="up"] .wg-icon { transform: rotate(-90deg); }
+.wg-customize-row-actions [data-command="down"] .wg-icon { transform: rotate(90deg); }
+.wg-drag-handle { display: flex; color: var(--wg-secondary); cursor: grab; }
+.wg-drag-handle:active { cursor: grabbing; }
+.wg-customize-add { display: flex; gap: 8px; margin: 12px 0 8px; }
+.wg-customize-add select { min-inline-size: 0; }
+.wg-customize-dialog .wg-button { min-block-size: 36px; }
+.wg-customize-dialog [aria-disabled="true"], .wg-focus-overview-actions [aria-disabled="true"] { opacity: .65; cursor: wait; }
+
+@container (max-width: 41.99rem) {
+  .wg-context form { grid-template-columns: auto minmax(0, 1fr); }
+  .wg-context-actions { grid-column: 2; }
+  #wg-overview-focus .wg-focus-face { background-size: auto, auto, auto 110%; }
+  .wg-quick-tools {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wg-quick-tools[data-count="1"] { grid-template-columns: 1fr; }
+  .wg-quick-tools a:nth-child(odd) { border-inline-start: 0; }
+  .wg-quick-tools a:nth-child(n+3) { border-block-start: 1px solid var(--wg-line); }
+  .wg-quick-tools a:first-child:nth-last-child(3) { grid-column: 1 / -1; border-block-end: 1px solid var(--wg-line); }
+  .wg-quick-tools a:nth-child(2):nth-last-child(2) { border: 0; }
+  .wg-quick-tools a:nth-child(3):last-child { border-block-start: 0; border-inline-start: 1px solid var(--wg-line); }
+}
+@container (max-width: 25rem) {
+  .wg-context form { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .wg-context-actions { grid-column: 1; }
+  .wg-context-actions .wg-button { padding-inline: 8px; }
+  #wg-overview-focus .wg-focus-face { padding-inline: 12px; }
+  .wg-focus-settings .wg-icon { display: none; }
+}
+@media (max-width: 27rem) {
+  .wg-app-toolbar:has(.wg-customize-trigger:not([hidden])) { gap: 4px; }
+  .wg-customize-trigger { gap: 4px; padding-inline: 8px 4px; }
+}
+@media (forced-colors: active) {
+  #wg-overview-focus .wg-focus-face { background: Canvas; clip-path: none; }
+  #wg-overview-focus #wg-focus-session-heading::before { background: Highlight; forced-color-adjust: none; }
+  .wg-overview-card, .wg-context, .wg-customize-dialog { border-color: CanvasText; clip-path: none; }
+  .wg-customize-list :is(input, select):focus-visible { outline-color: Highlight; }
 }

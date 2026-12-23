@@ -63,7 +63,7 @@ async function initializeUserAgentSettings() {
   apply.addEventListener('click', () => applyProfile(profile.value, mask.checked));
 }
 
-async function initializeNotes() {
+async function initializeNotes(renderPreview) {
   const notes = document.getElementById('quick-notes-textarea');
   const save = document.getElementById('quick-notes-save-btn');
   const append = document.getElementById('quick-notes-append-md-btn');
@@ -87,23 +87,49 @@ async function initializeNotes() {
     }
   });
 
+  let writeTail = Promise.resolve();
+  let pending = 0;
+  let unsaved = false;
+
   try {
     const { quickNotes = '' } = await chrome.storage.local.get('quickNotes');
-    notes.value = quickNotes;
+    notes.value = typeof quickNotes === 'string' ? quickNotes : '';
+    renderPreview?.(notes.value);
   } catch (error) {
+    renderPreview?.('', true);
     showToast(`Could not load notes: ${error.message}`, 'error');
     return;
   }
   controls.forEach(control => control.disabled = false);
 
-  async function persistNotes() {
-    try {
-      await chrome.storage.local.set({ quickNotes: notes.value });
-      return true;
-    } catch (error) {
-      showToast(`Could not save notes: ${error.message}`, 'error');
-      return false;
-    }
+  if (renderPreview) {
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area !== 'local' || !changes.quickNotes || pending || unsaved) return;
+      const value = changes.quickNotes.newValue;
+      if (notes.value !== value) notes.value = typeof value === 'string' ? value : '';
+      renderPreview?.(notes.value);
+    });
+  }
+
+  function persistNotes() {
+    const value = notes.value;
+    renderPreview?.(value);
+    pending++;
+    const write = writeTail.then(async () => {
+      try {
+        await chrome.storage.local.set({ quickNotes: value });
+        unsaved = false;
+        return true;
+      } catch (error) {
+        unsaved = true;
+        showToast(`Could not save notes: ${error.message}`, 'error');
+        return false;
+      } finally {
+        pending--;
+      }
+    });
+    writeTail = write;
+    return write;
   }
 
   notes.addEventListener('input', persistNotes);
@@ -129,7 +155,7 @@ async function initializeNotes() {
   });
 }
 
-function initializeFocusTimer() {
+function initializeFocusTimer(overview = false) {
   const phaseLabel = document.getElementById('focus-phase-label');
   const timeDisplay = document.getElementById('focus-time');
   const ruler = document.getElementById('focus-progress-ruler');
@@ -138,6 +164,11 @@ function initializeFocusTimer() {
   const start = document.getElementById('focus-start-btn');
   const pause = document.getElementById('focus-pause-btn');
   const reset = document.getElementById('focus-reset-btn');
+  const primary = overview && document.getElementById('wg-focus-primary');
+  const overviewReset = overview && document.getElementById('wg-focus-reset');
+  const overviewStatus = overview && document.getElementById('wg-focus-overview-status');
+  const primaryLabel = primary && primary.querySelector('span');
+  const primaryIcon = primary && primary.querySelector('use');
   const sites = document.getElementById('focus-blocked-sites');
   const save = document.getElementById('focus-save-sites-btn');
   let current;
@@ -165,10 +196,22 @@ function initializeFocusTimer() {
     pause.disabled = reset.disabled = disabled || idle;
     sites.disabled = save.disabled = disabled;
     pause.textContent = paused ? 'Resume' : 'Pause';
+    if (overview) {
+      primary.disabled = !current || unavailable;
+      primary.setAttribute('aria-disabled', String(busy));
+      overviewReset.disabled = !current || idle || unavailable;
+      overviewReset.setAttribute('aria-disabled', String(busy));
+      const action = running ? 'Pause' : paused ? 'Resume' : 'Start';
+      if (primaryLabel.textContent !== action) {
+        primaryLabel.textContent = action;
+        primaryIcon.setAttribute('href', `assets/icons/line.svg#${running ? 'pause' : 'play'}`);
+      }
+    }
 
     ruler.hidden = unavailable || !current;
     if (unavailable) {
       phaseLabel.textContent = 'Focus Timer unavailable. Switch back or reopen to retry.';
+      if (overview) overviewStatus.textContent = phaseLabel.textContent;
       timeDisplay.hidden = true;
       if (visible() && !busy && !retried) {
         retried = true;
@@ -187,7 +230,12 @@ function initializeFocusTimer() {
     const totalSeconds = Number.isFinite(remaining) ? Math.ceil(Math.max(0, remaining) / 1000) : 0;
     const time = [Math.floor(totalSeconds / 60), totalSeconds % 60]
       .map(value => String(value).padStart(2, '0')).join(':');
-    phaseLabel.textContent = `${phase}${paused ? ' (paused)' : ''} `;
+    const label = `${phase}${paused ? ' (paused)' : ''} `;
+    if (phaseLabel.textContent !== label) phaseLabel.textContent = label;
+    if (overview) {
+      const status = `${phase} · ${paused ? 'Paused' : running ? 'Running' : 'Ready'}`;
+      if (overviewStatus.textContent !== status) overviewStatus.textContent = status;
+    }
     timeDisplay.textContent = time;
     timeDisplay.dateTime = `PT${totalSeconds}S`;
     timeDisplay.hidden = false;
@@ -260,11 +308,21 @@ function initializeFocusTimer() {
     else send('getState');
   }
 
-  start.addEventListener('click', () => {
+  function startPhase() {
     if (!focus.reportValidity() || !rest.reportValidity() || !focus.value || !rest.value) return;
     send('start', { focusMinutes: focus.valueAsNumber, breakMinutes: rest.valueAsNumber });
-  });
-  pause.addEventListener('click', () => send(current?.status === 'paused' ? 'resume' : 'pause'));
+  }
+  const togglePhase = () => send(current?.status === 'paused' ? 'resume' : 'pause');
+  start.addEventListener('click', startPhase);
+  pause.addEventListener('click', togglePhase);
+  if (overview) {
+    primary.addEventListener('click', () => {
+      if (busy || !current) return;
+      if (current.status === 'idle') startPhase();
+      else togglePhase();
+    });
+    overviewReset.addEventListener('click', () => send('reset'));
+  }
   reset.addEventListener('click', () => send('reset'));
   save.addEventListener('click', () => send('saveSites', { sites: sites.value }));
   chrome.storage.onChanged.addListener((changes, area) => {

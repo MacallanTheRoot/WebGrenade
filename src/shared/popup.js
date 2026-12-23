@@ -95,11 +95,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!full) initializeRSSReader();
     initializeUtilities();
     initializeUtilitiesButtons();
-    setFocusActive = initializeFocusTimer();
+    setFocusActive = initializeFocusTimer(full);
     initializeSettings();
     await initializePermissionSettings();
     initializeUserAgentSettings();
-    initializeNotes();
+    initializeNotes(full ? WGOverview.renderNotes : undefined);
     initializeProFeatures();  // v3.0 Pro Features
     if (!full) initializeGeniusLyrics();
     initializeFakeFiller();   // Fake Input Filler module
@@ -195,6 +195,9 @@ function showModule(name, { persist = true, initial = false } = {}) {
   if (persist) chrome.storage.local.set({ [LAST_ACTIVE_MODULE_KEY]: name }).catch(() => {});
 
   switch (name) {
+    case 'overview':
+      WGOverview.initialize();
+      break;
     case 'media':
       updateMediaPanel();
       sniffPageVideos();

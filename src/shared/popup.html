@@ -37,6 +37,11 @@
           <span>Search tools</span>
           <kbd class="wg-keycap" id="wg-search-key" aria-hidden="true">Ctrl K</kbd>
         </button>
+        <button type="button" class="wg-customize-trigger" id="wg-customize" aria-haspopup="dialog"
+          aria-controls="wg-customize-dialog" aria-expanded="false" hidden>
+          <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#sliders"></use></svg>
+          <span>Customize</span>
+        </button>
       </header>
 
       <main class="main-content" id="wg-main" tabindex="-1" aria-busy="true">
@@ -49,19 +54,61 @@
           <div class="module-header">
             <h1 tabindex="-1">Overview</h1>
           </div>
-          <section id="wg-overview-focus" class="wg-overview-focus" aria-labelledby="focus-heading">
-            <a href="?view=full&amp;module=utils" class="wg-button" data-route="utils" data-target="focus-heading">Open Focus controls</a>
-          </section>
-          <section class="wg-overview-tools" aria-labelledby="wg-quick-tools-heading">
-            <h3 id="wg-quick-tools-heading">Quick tools</h3>
-            <div class="wg-surface wg-quick-tools">
-              <a href="?view=full&amp;module=color" data-route="color"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#picker"></use></svg> Color Studio</a>
-              <a href="?view=full&amp;module=password" data-route="password"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#password"></use></svg> Password Generator</a>
-              <a href="?view=full&amp;module=quicknotes" data-route="quicknotes"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#notes"></use></svg> Quick Notes</a>
-              <a href="?view=full&amp;module=link" data-route="link" data-target="current-url"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#qr"></use></svg> QR Code</a>
-            </div>
-          </section>
-          <p class="wg-overview-context">To use tools on a website, open WebGrenade from the browser toolbar on that page.</p>
+          <div class="wg-overview-grid" id="wg-overview-grid">
+            <section data-widget="context" class="wg-surface wg-context" aria-labelledby="wg-context-label">
+              <form id="wg-context-form" novalidate>
+                <label for="wg-context-url" id="wg-context-label">
+                  <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#links"></use></svg>
+                  Page link
+                </label>
+                <input id="wg-context-url" name="url" type="url" maxlength="8192" class="input-field" placeholder="Paste a web address" autocomplete="off" spellcheck="false" aria-describedby="wg-context-status">
+                <div class="wg-context-actions">
+                  <button type="button" class="wg-button" id="wg-context-copy"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#copy"></use></svg>Copy link</button>
+                  <button type="submit" class="wg-button" id="wg-context-qr"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#qr"></use></svg>QR code</button>
+                </div>
+              </form>
+              <p id="wg-context-status" role="status"></p>
+              <div id="wg-context-code" hidden></div>
+            </section>
+
+            <section id="wg-overview-focus" data-widget="focus" aria-labelledby="wg-focus-session-heading">
+              <div class="wg-focus-overview-actions" id="wg-focus-overview-actions">
+                <button type="button" id="wg-focus-primary" class="wg-button wg-button--primary" disabled>
+                  <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#play"></use></svg><span>Start</span>
+                </button>
+                <button type="button" id="wg-focus-reset" class="wg-icon-button" aria-label="Reset Focus Timer" title="Reset Focus Timer" disabled>
+                  <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#reset"></use></svg>
+                </button>
+                <a href="?view=full&amp;module=utils" class="wg-focus-settings" data-route="utils" data-target="focus-heading">
+                  <svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#settings"></use></svg>Focus settings
+                </a>
+              </div>
+            </section>
+
+            <section data-widget="tools" class="wg-overview-tools" aria-labelledby="wg-quick-tools-heading">
+              <h2 id="wg-quick-tools-heading">Quick tools</h2>
+              <div class="wg-surface wg-quick-tools" id="wg-quick-tools"></div>
+            </section>
+
+            <section data-widget="notes" class="wg-widget wg-overview-card" aria-labelledby="wg-overview-notes-heading">
+              <header><h2 id="wg-overview-notes-heading"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#notes"></use></svg>Quick Notes</h2>
+                <a href="?view=full&amp;module=quicknotes" class="wg-widget-link" data-route="quicknotes" data-target="quick-notes-textarea">Edit notes<svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#expand"></use></svg></a>
+              </header>
+              <p id="wg-overview-notes-empty" class="wg-card-empty">No notes yet</p>
+              <p id="wg-overview-notes-text" dir="auto" hidden></p>
+            </section>
+
+            <section data-widget="media" class="wg-widget wg-overview-card" aria-labelledby="wg-overview-media-heading">
+              <header><h2 id="wg-overview-media-heading"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#media"></use></svg>Media</h2>
+                <a href="?view=full&amp;module=media" class="wg-widget-link" data-route="media">Open Media<svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#expand"></use></svg></a>
+              </header>
+              <div class="wg-media-empty">
+                <p>No page media connected</p>
+                <p>Open WebGrenade from a media tab to use page controls</p>
+              </div>
+            </section>
+          </div>
+          <p id="wg-layout-status" class="wg-visually-hidden" role="status"></p>
         </div>
 
       <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -515,8 +562,9 @@
           <div class="util-card">
             <div id="wg-utilities-focus">
               <div class="wg-focus-face" id="wg-focus-face">
+                <h2 id="wg-focus-session-heading">Focus session</h2>
                 <h3 id="focus-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#focus"></use></svg> Focus Mode &amp; Site Blocker</h3>
-                <div id="focus-timer-display" class="wg-focus-readout"><span id="focus-phase-label">Loading Focus Timer…</span><time id="focus-time" class="wg-timer" hidden></time></div>
+                <div id="focus-timer-display" class="wg-focus-readout"><span id="focus-phase-label">Loading Focus Timer…</span><span id="wg-focus-overview-status" role="status">Loading Focus Timer…</span><time id="focus-time" class="wg-timer" hidden></time></div>
                 <div class="wg-ruler" id="focus-progress-ruler" hidden>
                   <span class="wg-ruler-ticks" aria-hidden="true"></span>
                   <progress class="wg-visually-hidden" aria-label="Focus phase elapsed" max="1" value="0"></progress>
@@ -796,6 +844,33 @@
     </div>
   </div>
 
+  <dialog id="wg-customize-dialog" class="wg-customize-dialog" aria-labelledby="wg-customize-heading">
+    <header>
+      <h2 id="wg-customize-heading">Customize Overview</h2>
+      <button type="button" class="wg-button" id="wg-customize-close" autofocus>Cancel</button>
+    </header>
+    <div class="wg-customize-body">
+      <section aria-labelledby="wg-customize-widgets-heading">
+        <h3 id="wg-customize-widgets-heading">Widgets</h3>
+        <ol id="wg-customize-widgets" class="wg-customize-list"></ol>
+      </section>
+      <section aria-labelledby="wg-customize-tools-heading">
+        <h3 id="wg-customize-tools-heading">Quick tools</h3>
+        <ol id="wg-customize-tools" class="wg-customize-list"></ol>
+        <div class="wg-customize-add">
+          <select id="wg-customize-tool-option" class="input-field" aria-label="Available shortcuts"></select>
+          <button type="button" class="wg-button" id="wg-customize-add-tool">Add</button>
+        </div>
+        <button type="button" class="wg-button" id="wg-customize-reset-tools">Restore default shortcuts</button>
+      </section>
+    </div>
+    <footer>
+      <p id="wg-customize-status" role="status"></p>
+      <button type="button" class="wg-button" id="wg-customize-reset">Reset to defaults</button>
+      <button type="button" class="wg-button wg-button--primary" id="wg-customize-apply">Apply</button>
+    </footer>
+  </dialog>
+
   <script src="url-policy.js"></script>
   <script src="permissions.js"></script>
   <script src="external-services.js"></script>
@@ -807,6 +882,8 @@
   <script src="popup-support.js"></script>
   <script src="permission-settings.js"></script>
   <script src="dashboard-shell.js"></script>
+  <script src="dashboard-layout.js"></script>
+  <script src="dashboard-overview.js"></script>
   <script src="popup.js"></script>
 </body>
 
