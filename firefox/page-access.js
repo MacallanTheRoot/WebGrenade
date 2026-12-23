@@ -3,8 +3,18 @@ globalThis.WGPageAccess = (() => {
   const { api, webSites, pagePreference, pageState } = WGAccess;
   const registrationId = 'wg-automatic-pages';
   let pending = Promise.resolve();
+  let legacyGrantChecked = false;
 
   async function reconcile(applyUA) {
+    if (!legacyGrantChecked) {
+      try {
+        const grants = await api.permissions?.getAll();
+        if (grants?.origins?.includes('<all_urls>')) await WGAccess.remove('legacyAll');
+        legacyGrantChecked = true;
+      } catch {
+        // A browser settings restriction can prevent migration. Permission settings still list the grant.
+      }
+    }
     const data = await api.storage.local.get([pagePreference, pageState, 'customUA', 'wgUAEnabled']);
     const configured = Array.isArray(data[pagePreference]) ? data[pagePreference] : [];
     const patterns = [...new Set(configured)].filter(pattern =>

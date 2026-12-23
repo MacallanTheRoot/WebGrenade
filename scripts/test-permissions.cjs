@@ -52,7 +52,10 @@ function fixture(dist, { legacy = false, missing = false } = {}) {
     } },
     permissions: missing ? undefined : {
       onAdded, onRemoved,
-      getAll: async () => firefox && !legacy ? { data_collection: [] } : {},
+      getAll: async () => ({
+        origins: [...granted].filter(value => value.includes('://') || value === '<all_urls>'),
+        ...(firefox && !legacy ? { data_collection: [] } : {})
+      }),
       contains: async rule => items(rule).every(has),
       request: async rule => {
         requests.push(copy(rule));
@@ -207,6 +210,20 @@ for (const dist of ['chrome', 'firefox']) {
     await pages.refresh(update);
     assert.equal(updates.at(-1), 'default');
     assert.equal(f.stored.customUA, 'Synthetic profile');
+  });
+
+  test(`${dist} upgrade retires the inherited all-URLs grant and keeps specific grants and preferences`, async () => {
+    const f = fixture(dist);
+    f.stored.customUA = 'Previous profile';
+    f.stored.quickNotes = 'Synthetic migration data';
+    f.grant('<all_urls>', origin, 'cookies');
+    await f.boot().WGPageAccess.refresh(async ua => assert.equal(ua, 'default'));
+    const { WGAccess: access } = f.boot();
+    assert.equal(await access.contains('legacyAll'), false);
+    assert.equal(await access.contains('cookies', url), true);
+    assert.equal(f.stored.customUA, 'Previous profile');
+    assert.equal(f.stored.quickNotes, 'Synthetic migration data');
+    assert.deepEqual(f.requests, []);
   });
 
   test(`${dist} restricted pages and unavailable APIs are handled without requesting access`, async () => {
