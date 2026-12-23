@@ -86,6 +86,28 @@ class ArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'conflicting'):
             archiver.resolve_identifier('WG-002-R1', 'R2')
 
+    def test_wg005_review_uses_phase_reports_and_minimizes_share_records(self):
+        uid, source = self.fixture()
+        source.write_bytes(source.read_bytes() + records({
+            'type': 'response_item', 'payload': {'type': 'function_call_output', 'output': 'private fixture'},
+        }) + records({
+            'type': 'response_item', 'payload': {'type': 'message', 'role': 'assistant',
+                'phase': 'final_answer', 'content': [{'type': 'output_text', 'text': 'Final result'}]},
+        }))
+        original = self.archive(uid, source, 'WG-005')
+        (original.parent / 'TEST-MIGRATION.md').write_text('Migration report\n')
+        (original.parent / 'private.txt').write_text('Private material\n')
+        self.archive(uid, source, review=True)
+        with zipfile.ZipFile(original.parent / 'WG-005-REVIEW.zip') as bundle:
+            share = bundle.read(original.stem + '-share.jsonl')
+            self.assertIn(b'Final result', share)
+            self.assertNotIn(b'private fixture', share)
+            self.assertNotIn(str(archiver.REPO).encode(), share)
+            self.assertEqual(len(share.splitlines()), len(source.read_bytes().splitlines()))
+            self.assertIn('TEST-MIGRATION.md', bundle.namelist())
+            self.assertNotIn('private.txt', bundle.namelist())
+            self.assertNotIn(original.name, bundle.namelist())
+
     def test_invalid_identifier_and_unrelated_repository(self):
         uid, source = self.fixture()
         for identifier in ('WG-001/../../tmp', 'WG-001/R1', '/tmp/example', 'WG-001-R00', 'WG-001-R2/x'):

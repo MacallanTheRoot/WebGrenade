@@ -1,0 +1,28 @@
+{
+  "name": "webgrenade-development",
+  "version": "4.2.0",
+  "private": true,
+  "engines": { "node": ">=24 <25" },
+  "scripts": {
+    "test": "python3 -B scripts/verify-development.py test",
+    "test:unit": "python3 -B scripts/verify-development.py unit",
+    "test:integration": "python3 -B scripts/verify-development.py integration",
+    "test:archive": "python3 -B scripts/verify-development.py archive",
+    "test:browser": "python3 -B scripts/verify-development.py browser",
+    "test:chromium": "python3 -B scripts/verify-development.py chromium",
+    "test:firefox": "python3 -B scripts/verify-development.py firefox",
+    "test:full": "python3 -B scripts/verify-development.py full",
+    "lint": "python3 -B scripts/verify-development.py lint",
+    "verify:resources": "python3 -B scripts/check-extension-resources.py --tracked",
+    "verify:manifests": "python3 -B scripts/check-extension-policy.py manifests",
+    "verify:parity": "python3 -B scripts/check-extension-policy.py parity",
+    "verify:packages": "python3 -B scripts/verify-development.py packages",
+    "verify": "python3 -B scripts/verify-development.py verify",
+    "coverage": "python3 -B scripts/verify-development.py coverage",
+    "package:dev": "python3 -B scripts/verify-extension-packages.py"
+  },
+  "devDependencies": {
+    "playwright": "1.66.1",
+    "web-ext": "10.10.0"
+  }
+}

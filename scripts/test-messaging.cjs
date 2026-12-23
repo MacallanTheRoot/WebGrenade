@@ -104,7 +104,7 @@ function fixture(distribution = 'chrome') {
       : 'synthetic response'))
   });
   function load(name) {
-    vm.runInContext(readFileSync(join(__dirname, '..', distribution, name), 'utf8'), context, { filename: name });
+    vm.runInContext(readFileSync(join(__dirname, '..', distribution, name), 'utf8'), context, { filename: join(__dirname, '..', distribution, name) });
   }
   function stubFocus() {
     context.wgFocusCommand = traced('focus.command', () => ({ success: true, state: { status: 'idle' }, sites: [] }));

@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Run packaged WebExtension cases in Firefox Release or ESR via geckodriver."""
+import json
+import os
+from pathlib import Path
+import shutil
+import struct
+import subprocess
+import sys
+import traceback
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+try:
+    from selenium import webdriver
+    from selenium.webdriver.common.by import By
+    from selenium.webdriver.firefox.service import Service
+    from selenium.webdriver.support.ui import WebDriverWait
+except ModuleNotFoundError as error:
+    sys.exit(f'Firefox Python dependency missing: {error.name}. Install tests/browser/requirements.txt in a virtual environment.')
+
+
+HERE = Path(__file__).resolve().parent
+CASE_SOURCE = (HERE / 'smoke-cases.js').read_text()
+CASES = json.loads((HERE / 'smoke-cases.json').read_text())
+PACKAGE, SCRATCH, TIER, EDITION = sys.argv[1:]
+SCRATCH = Path(SCRATCH)
+ORIGIN = os.environ['WG_FIXTURE_ORIGIN']
+PROXY = urlsplit(os.environ['WG_FIXTURE_PROXY'])
+ADDON = 'WebBomb@macallan.dev'
+EXTENSION = str(uuid4())
+ROOT = f'moz-extension://{EXTENSION}/'
+
+
+def required(program, setting):
+    binary = shutil.which(os.environ.get(setting, program))
+    if not binary:
+        raise RuntimeError(f'{program} is missing. Install it or set {setting}.')
+    return binary
+
+
+def start(downloads, *, legacy=False):
+    executable = required('firefox-esr' if EDITION == 'esr' else 'firefox',
+                          'WG_FIREFOX_ESR_BINARY' if EDITION == 'esr' else 'WG_FIREFOX_BINARY')
+    version = subprocess.check_output([executable, '--version'], text=True).strip()
+    if ('esr' in version.lower()) != (EDITION == 'esr'):
+        raise RuntimeError(f'{EDITION} requires a matching Firefox binary, found {version}')
+    options = webdriver.FirefoxOptions()
+    options.binary_location = executable
+    options.page_load_strategy = 'eager'
+    options.add_argument('-headless')
+    options.add_argument('-remote-allow-system-access')
+    for key, value in {
+        'extensions.webextensions.uuids': json.dumps({ADDON: EXTENSION}),
+        'network.proxy.type': 1, 'network.proxy.http': PROXY.hostname, 'network.proxy.http_port': PROXY.port,
+        'network.proxy.ssl': PROXY.hostname, 'network.proxy.ssl_port': PROXY.port,
+        'network.proxy.no_proxies_on': 'localhost,127.0.0.1', 'network.trr.mode': 5,
+        'network.disable-localhost-when-offline': True, 'media.autoplay.default': 0,
+        'browser.download.folderList': 2, 'browser.download.dir': str(downloads),
+        'browser.helperApps.neverAsk.saveToDisk': 'image/png',
+    }.items():
+        options.set_preference(key, value)
+    if legacy:
+        options.set_preference('extensions.dataCollectionPermissions.enabled', False)
+    driver = webdriver.Firefox(service=Service(required('geckodriver', 'WG_GECKODRIVER')), options=options)
+    try:
+        driver.set_window_size(1100, 950)
+        driver.set_script_timeout(10)
+        driver.set_page_load_timeout(12)
+        if driver.install_addon(PACKAGE, temporary=True) != ADDON:
+            raise RuntimeError('Wrong Firefox add-on identity')
+        print(f'{version}, temporary XPI installation', flush=True)
+        return driver
+    except BaseException:
+        driver.quit()
+        raise
+
+
+def wait(driver, check):
+    return WebDriverWait(driver, 8, poll_frequency=0.08).until(check)
+
+
+def evaluate(driver, script, *args):
+    result = driver.execute_async_script(
+        '''const inputs = Array.from(arguments); const done = inputs.pop();
+        Promise.resolve().then(() => ('''+script+''')(...inputs)).then(
+          value => done({value}), error => done({error: String(error.message || error)}));''', *args)
+    if 'error' in result:
+        raise AssertionError(result['error'])
+    return result.get('value')
+
+
+def load(driver, url):
+    with driver.context('chrome'):
+        driver.execute_script(
+            'gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0]), '
+            '{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()})', url)
+    wait(driver, lambda d: d.current_url == url)
+
+
+def offline(driver, enabled):
+    with driver.context('chrome'):
+        driver.execute_script('Services.io.manageOfflineStatus=false; Services.io.offline=arguments[0]', enabled)
+
+
+def prompt(driver, action):
+    with driver.context('chrome'):
+        wait(driver, lambda d: d.execute_script('''
+            const node = PopupNotifications.panel.firstElementChild;
+            if (node?.id !== 'addon-webext-permissions-notification' ||
+                PopupNotifications.panel.state !== 'open') return false;
+            (arguments[0] === 'allow' ? node.button : node.secondaryButton).click();
+            return true;
+        ''', action))
+
+
+def click(driver, selector):
+    def ready(d):
+        elements = d.find_elements(By.CSS_SELECTOR, selector)
+        return next((element for element in elements if element.is_displayed() and element.is_enabled()), False)
+    wait(driver, ready).click()
+
+
+def run_smoke(driver, downloads, name):
+    if name == 'notes-restored':
+        driver.refresh()
+    if name == 'options':
+        handles = set(driver.window_handles)
+        evaluate(driver, '() => chrome.runtime.openOptionsPage()')
+        handle = wait(driver, lambda d: next(iter(set(d.window_handles) - handles), False))
+        driver.switch_to.window(handle)
+        # The browser opens options.html, which asynchronously redirects to the dashboard.
+        wait(driver, lambda d: 'module=settings' in d.current_url)
+    if name == 'link-offline':
+        offline(driver, True)
+    try:
+        assert evaluate(driver, CASE_SOURCE, {'name': name, 'origin': ORIGIN})
+        if name == 'link-offline':
+            click(driver, '#download-qr-btn')
+            image = wait(driver, lambda _: next((file for file in downloads.glob('qrcode*.png')
+                                                 if file.stat().st_size > 24), False))
+            data = image.read_bytes()
+            assert data.startswith(b'\x89PNG\r\n\x1a\n') and min(struct.unpack('>II', data[16:24])) >= 100
+            if os.environ.get('WG_QR_DECODE') == '1':
+                decoded = subprocess.check_output(['zbarimg', '--quiet', '--raw', str(image)], text=True, timeout=5)
+                assert decoded.strip() == ORIGIN + '/page?q=synthetic#qr'
+                print('  Independent QR payload decode verified', flush=True)
+    finally:
+        if name == 'link-offline':
+            offline(driver, False)
+
+
+def run_extension_errors(driver):
+    with driver.context('chrome'):
+        count = driver.execute_script('''
+            return Services.console.getMessageArray().filter(message =>
+                message instanceof Ci.nsIScriptError && !(message.flags & (Ci.nsIScriptError.warningFlag | Ci.nsIScriptError.infoFlag)) &&
+                message.sourceName?.startsWith(arguments[0])).length;
+        ''', ROOT)
+    assert count == 0, f'{count} extension-origin script errors'
+
+
+def main():
+    downloads = SCRATCH / 'firefox-downloads'
+    downloads.mkdir()
+    counts = {'pass': 0, 'fail': 0, 'skip': 0}
+
+    def scenario(name, run):
+        try:
+            run()
+        except Exception as error:
+            counts['fail'] += 1
+            detail = str(error).split('Stacktrace:')[0].replace(str(SCRATCH), '[temporary browser workspace]')
+            locations = [f'{Path(frame.filename).name}:{frame.lineno}' for frame in traceback.extract_tb(error.__traceback__)
+                         if Path(frame.filename).parent == HERE]
+            print(f'FAIL {name}: {detail.strip() or type(error).__name__} ({", ".join(locations)})', flush=True)
+        else:
+            counts['pass'] += 1
+            print(f'PASS {name}', flush=True)
+
+    try:
+        driver = start(downloads)
+        try:
+            load(driver, ROOT + 'popup.html')
+            for case in CASES:
+                scenario(case, lambda: run_smoke(driver, downloads, case))
+            if TIER == 'full':
+                from firefox_extended import scenarios
+                for name, test in scenarios(driver):
+                    scenario(name, test)
+                counts['skip'] += 1
+                print('SKIP signed persistent Firefox restart requires a signed test package', flush=True)
+            scenario('extension-errors', lambda: run_extension_errors(driver))
+        finally:
+            driver.quit()
+        if TIER == 'full':
+            def legacy_consent():
+                from firefox_extended import legacy_settings
+
+                legacy = start(downloads, legacy=True)
+                try:
+                    load(legacy, ROOT + 'popup.html?view=full&module=settings')
+                    legacy_settings(legacy)
+                finally:
+                    legacy.quit()
+            scenario('legacy-consent-on-current-engine', legacy_consent)
+    except Exception as error:
+        counts['fail'] += 1
+        message = str(error).split('Stacktrace:')[0].replace(str(SCRATCH), '[temporary browser workspace]')
+        print(f'FAIL browser setup or cleanup: {message.strip() or type(error).__name__}', flush=True)
+    print(f'SUMMARY Firefox {EDITION} ' + ' '.join(f'{key}={count}' for key, count in counts.items()), flush=True)
+    return int(counts['fail'] > 0)
+
+
+if __name__ == '__main__':
+    # The extended suite imports the helpers without re-running this entry point.
+    sys.modules['firefox'] = sys.modules[__name__]
+    sys.exit(main())

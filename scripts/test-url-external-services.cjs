@@ -8,7 +8,7 @@ const source = (browser, file) => readFileSync(join(__dirname, '..', browser, fi
 function fixture(fetch = () => { throw new Error('Unexpected fixture network request'); }) {
   const context = vm.createContext({ AbortController, Blob, TextDecoder, TextEncoder, setTimeout,
     clearTimeout, URL, URLSearchParams, fetch });
-  for (const file of ['url-policy.js', 'external-services.js']) vm.runInContext(source('chrome', file), context);
+  for (const file of ['url-policy.js', 'external-services.js']) vm.runInContext(source('chrome', file), context, { filename: join(__dirname, '..', 'chrome', file) });
   return { urls: context.WGUrls, external: context.WGExternal, context };
 }
 const base = 'https://fixture.test/synthetic';
@@ -253,7 +253,7 @@ test('QR001 local encoder renders bytes with quiet zones and rejects oversized U
   const rectangles = [];
   const drawing = { fillRect(...args) { rectangles.push([this.fillStyle, ...args]); } };
   context.document = { createElement: () => ({ setAttribute() {}, getContext: () => drawing }) };
-  for (const file of ['vendor/qrcode-generator.js', 'local-qr.js']) vm.runInContext(source('chrome', file), context);
+  for (const file of ['vendor/qrcode-generator.js', 'local-qr.js']) vm.runInContext(source('chrome', file), context, { filename: join(__dirname, '..', 'chrome', file) });
   assert.equal(context.WGQR.render('https://fixture.test/?query=synthetic#fragment').width, 400);
   assert.deepEqual(rectangles[0], ['#fff', 0, 0, 400, 400]);
   assert.ok(rectangles.slice(1).every(([, x, y, width]) => x >= width * 4 && y >= width * 4));
@@ -284,9 +284,9 @@ test('URL009 reverse image actions use fixed destinations and disclose only the 
   };
   context.chrome = api;
   context.importScripts = (...files) => {
-    for (const file of files.filter(file => file !== 'focus-background.js')) vm.runInContext(source('chrome', file), context);
+    for (const file of files.filter(file => file !== 'focus-background.js')) vm.runInContext(source('chrome', file), context, { filename: join(__dirname, '..', 'chrome', file) });
   };
-  vm.runInContext(source('chrome', 'background.js'), context);
+  vm.runInContext(source('chrome', 'background.js'), context, { filename: join(__dirname, '..', 'chrome', 'background.js') });
   for (const listener of installed) listener();
   const destinations = {
     google: ['lens.google.com', 'url'], bing: ['www.bing.com', 'imgurl'],

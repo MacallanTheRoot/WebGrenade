@@ -91,9 +91,9 @@ function fixture(initial = {}) {
       console: { error: (_message, error) => warnings.push(error), warn: () => {} }
     });
     context.importScripts = (...names) => {
-      for (const name of names) vm.runInContext(readFileSync(join(__dirname, '..', 'chrome', name), 'utf8'), context);
+      for (const name of names) vm.runInContext(readFileSync(join(__dirname, '..', 'chrome', name), 'utf8'), context, { filename: join(__dirname, '..', 'chrome', name) });
     };
-    vm.runInContext(readFileSync(join(__dirname, '..', 'chrome', 'background.js'), 'utf8'), context);
+    vm.runInContext(readFileSync(join(__dirname, '..', 'chrome', 'background.js'), 'utf8'), context, { filename: join(__dirname, '..', 'chrome', 'background.js') });
   }
 
   function invoke(message, sender, respond) {

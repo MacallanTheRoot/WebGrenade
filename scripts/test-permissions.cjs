@@ -94,7 +94,7 @@ function fixture(dist, { legacy = false, missing = false } = {}) {
         return typeof recordedFetch === 'function' ? recordedFetch(options) : recordedFetch;
       } });
     for (const name of ['url-policy.js', 'permissions.js', 'page-access.js', 'external-services.js'])
-      vm.runInContext(file(dist, name), context);
+      vm.runInContext(file(dist, name), context, { filename: join(__dirname, '..', dist, name) });
     return context;
   }
   return { manifest, stored, writes, calls, requests, registrations, onAdded, onRemoved, boot, grant, revoke,

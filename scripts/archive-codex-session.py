@@ -53,6 +53,11 @@ REVIEW_REPORTS = {
     'PERMISSION-INVENTORY.md', 'HOST-ACCESS-DECISIONS.md', 'PERMISSION-LIFECYCLE.md',
     'PERMISSION-UX.md', 'PRIVACY-REVIEW.md', 'MANIFEST-COMPARISON.md',
 }
+WG005_REPORTS = {
+    'TEST-ARCHITECTURE.md', 'TEST-MIGRATION.md', 'CI-VERIFICATION.md', 'CLEAN-CHECKOUT.md',
+    'MANIFEST-VERIFICATION.md', 'CROSS-BROWSER-PARITY.md', 'REPRODUCIBILITY.md', 'COVERAGE.md',
+    'DEPENDENCIES.md', 'LINT-RESULTS.md', 'STABILITY.md',
+}
 
 
 def redact(value):
@@ -68,6 +73,29 @@ def redact(value):
         value = URL_CREDENTIALS.sub(r'\1[REDACTED]@', value)
         return re.sub(r'(?i)(--(?:password|token|api-key|secret)\s+)\S+', r'\1[REDACTED]', value)
     return value
+
+
+def wg005_share(row):
+    """Keep the public conversation and omit tool payloads and internal metadata."""
+    kind = row.get('type')
+    payload = row.get('payload', {})
+    share = {'type': kind, 'payload': {}}
+    if kind == 'session_meta':
+        share['payload'] = {'id': payload['id']}
+    elif kind == 'response_item' and isinstance(payload, dict) and payload.get('type') == 'message':
+        role = payload.get('role')
+        phase = payload.get('phase')
+        if role == 'user' or (role == 'assistant' and phase in {'commentary', 'final_answer'}):
+            share['payload'] = {
+                'type': 'message', 'role': role, 'phase': phase,
+                'content': [
+                    {'type': item.get('type'), 'text': redact(item['text']).replace(str(Path.home()), '~')}
+                    for item in payload.get('content', [])
+                    if isinstance(item, dict) and isinstance(item.get('text'), str)
+                    and not item['text'].lstrip().startswith('<environment_context>')
+                ],
+            }
+    return share
 
 
 def common_git_dir(cwd):
@@ -227,8 +255,9 @@ def review_bundle(directory, share, session_id, snapshot, records, closed, compl
     atomic_write(directory / 'test-archive-snapshot.json', (json.dumps(status, indent=2) + '\n').encode())
 
     bundle_name = f'{directory.parent.name}-{directory.name}-REVIEW.zip' if REVISION.fullmatch(directory.name) else f'{directory.name}-REVIEW.zip'
+    reports = REVIEW_REPORTS | WG005_REPORTS if directory.name == 'WG-005' else REVIEW_REPORTS
     allowed = [path for path in directory.iterdir() if path.is_file() and not path.is_symlink() and (
-        path.name in REVIEW_REPORTS or re.fullmatch(r'test-[a-z0-9-]+\.(?:log|json|py|cjs|txt)', path.name)
+        path.name in reports or re.fullmatch(r'test-[a-z0-9-]+\.(?:log|json|py|cjs|txt)', path.name)
     )]
     # Checksums inside the sharing bundle cover only included artifacts.
     files = {path.name: path.read_bytes() for path in [*allowed, share]}
@@ -287,7 +316,8 @@ def archive(session_id, cwd, transcript, evidence, root=None, *, review=False, c
             raise ValueError('transcript source must be separate from archive outputs')
         if original.exists() and not snapshot.startswith(original.read_bytes()):
             raise ValueError('live transcript diverged from the archived snapshot')
-        shared = ''.join(json.dumps(redact(row), ensure_ascii=True) + '\n' for row in records)
+        sanitize = wg005_share if directory.name == 'WG-005' else redact
+        shared = ''.join(json.dumps(sanitize(row), ensure_ascii=True) + '\n' for row in records)
         atomic_write(original, snapshot)
         atomic_write(share, shared.encode())
         if closed and source.read_bytes() != original.read_bytes():
