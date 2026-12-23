@@ -41,7 +41,9 @@ KNOWN_SECRET = re.compile(
 )
 URL_CREDENTIALS = re.compile(r'(://)[^\s/@]+:[^\s/@]+@')
 REDACTED = '[REDACTED]'
-WORK_ID = re.compile(r'(WG-[0-9]{3,12})(?:-(R[1-9][0-9]{0,8}))?')
+WORK_ID = re.compile(r'(WG-(?:008[A-H]|[0-9]{3,12}))(?:-(R[1-9][0-9]{0,8}))?')
+IMAGE_DATA = re.compile(r'data:image/[a-z+.0-9-]+;base64,[A-Za-z0-9+/_=-]+', re.I)
+IMAGE_ATTACHMENT = re.compile(r'(\[Image #[0-9]+\]) path="[^"\n]+"')
 REVISION = re.compile(r'R[1-9][0-9]{0,8}')
 PRIVATE_FIELDS = {'encrypted_content', 'image_url', 'audio_url'}
 REVIEW_REPORTS = {
@@ -72,7 +74,16 @@ WG007_REPORTS = {
     'TEST-MIGRATION.md', 'COVERAGE.md', 'CI-VERIFICATION.md', 'CLEAN-CHECKOUT.md',
     'DEVELOPER-WORKFLOW.md', 'ARCHITECTURE-METRICS.md', 'WG-008-UI-HANDOFF.md',
 }
-PHASE_REPORTS = {'WG-005': WG005_REPORTS, 'WG-006': WG006_REPORTS, 'WG-007': WG007_REPORTS}
+WG008A_REPORTS = {
+    'SKILL-INVENTORY.md', 'MCP-VERIFICATION.md', 'DESIGN-REFERENCE-AUDIT.md', 'CURRENT-UI-AUDIT.md',
+    'DESIGN-TOKENS.md', 'TYPOGRAPHY.md', 'BRAND-GUIDELINES.md', 'ICONOGRAPHY.md', 'GEOMETRY-AND-SPACING.md',
+    'COMPONENT-LIBRARY.md', 'TOPOGRAPHIC-ASSET.md', 'FOCUS-RULER.md', 'MOTION-FOUNDATIONS.md',
+    'CSS-ARCHITECTURE.md', 'DESIGN-SHOWCASE.md', 'ACCESSIBILITY.md', 'UNSLOP-REVIEW.md', 'VISUAL-REGRESSION.md',
+    'PERFORMANCE.md', 'CLEAN-CHECKOUT.md', 'WG-008B-HANDOFF.md',
+}
+PHASE_REPORTS = {
+    'WG-005': WG005_REPORTS, 'WG-006': WG006_REPORTS, 'WG-007': WG007_REPORTS, 'WG-008A': WG008A_REPORTS,
+}
 
 
 def redact(value):
@@ -90,6 +101,12 @@ def redact(value):
     return value
 
 
+def share_text(text):
+    text = IMAGE_DATA.sub('[image data omitted]', text)
+    text = IMAGE_ATTACHMENT.sub(r'\1 [attachment path omitted]', text)
+    return redact(text).replace(str(Path.home()), '~')
+
+
 def conversation_share(row):
     """Keep the public conversation and omit tool payloads and internal metadata."""
     kind = row.get('type')
@@ -104,9 +121,10 @@ def conversation_share(row):
             share['payload'] = {
                 'type': 'message', 'role': role, 'phase': phase,
                 'content': [
-                    {'type': item.get('type'), 'text': redact(item['text']).replace(str(Path.home()), '~')}
+                    {'type': item.get('type'), 'text': share_text(item['text'])}
                     for item in payload.get('content', [])
                     if isinstance(item, dict) and isinstance(item.get('text'), str)
+                    and item.get('type') in {'input_text', 'output_text', 'text'}
                     and not item['text'].lstrip().startswith('<environment_context>')
                 ],
             }
@@ -270,7 +288,7 @@ def review_bundle(directory, share, session_id, snapshot, records, closed, compl
     atomic_write(directory / 'test-archive-snapshot.json', (json.dumps(status, indent=2) + '\n').encode())
 
     bundle_name = f'{directory.parent.name}-{directory.name}-REVIEW.zip' if REVISION.fullmatch(directory.name) else f'{directory.name}-REVIEW.zip'
-    reports = REVIEW_REPORTS | PHASE_REPORTS.get(directory.name, set())
+    reports = REVIEW_REPORTS | PHASE_REPORTS.get(directory.parent.name if REVISION.fullmatch(directory.name) else directory.name, set())
     allowed = [path for path in directory.iterdir() if path.is_file() and not path.is_symlink() and (
         path.name in reports or re.fullmatch(r'test-[a-z0-9-]+\.(?:log|json|py|cjs|txt)', path.name)
     )]
@@ -331,7 +349,8 @@ def archive(session_id, cwd, transcript, evidence, root=None, *, review=False, c
             raise ValueError('transcript source must be separate from archive outputs')
         if original.exists() and not snapshot.startswith(original.read_bytes()):
             raise ValueError('live transcript diverged from the archived snapshot')
-        sanitize = conversation_share if directory.name in PHASE_REPORTS else redact
+        phase = directory.parent.name if REVISION.fullmatch(directory.name) else directory.name
+        sanitize = conversation_share if phase in PHASE_REPORTS else redact
         shared = ''.join(json.dumps(sanitize(row), ensure_ascii=True) + '\n' for row in records)
         atomic_write(original, snapshot)
         atomic_write(share, shared.encode())

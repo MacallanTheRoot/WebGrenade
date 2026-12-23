@@ -156,6 +156,42 @@ class ArchiveTests(unittest.TestCase):
             self.assertNotIn(b'private fixture', transcript)
             self.assertIsNone(bundle.testzip())
 
+    def test_obsidian_review_excludes_image_payloads_and_visual_bundle(self):
+        uid, source = self.fixture()
+        private_path = '/private/workspace/reference.png'
+        embedded = 'data:image/png;base64,AAAA1234'
+        source.write_bytes(source.read_bytes() + records(
+            {'type': 'response_item', 'payload': {
+                'type': 'message', 'role': 'user', 'content': [
+                    {'type': 'input_text', 'text': f'Inspect this concept [Image #1] path="{private_path}" {embedded}'},
+                    {'type': 'input_image', 'image_url': embedded, 'text': private_path},
+                ]}}) + records(
+            {'type': 'response_item', 'payload': {
+                'type': 'message', 'role': 'assistant', 'phase': 'final_answer',
+                'content': [{'type': 'output_text', 'text': 'Obsidian reviewed'}]}},
+        ))
+        for letter in 'ABCDEFGH':
+            self.assertEqual(archiver.evidence_path(f'WG-008{letter}-R2'), Path(f'WG-008{letter}/R2'))
+        for invalid in ('WG-008I', 'WG-007A', 'WG-008a'):
+            with self.assertRaises(ValueError):
+                archiver.evidence_path(invalid)
+        original = self.archive(uid, source, 'WG-008A')
+        for filename in ('DESIGN-REFERENCE-AUDIT.md', 'WG-008B-HANDOFF.md', 'WG-008A-VISUAL-REVIEW.zip'):
+            (original.parent / filename).write_text('Synthetic fixture')
+        self.archive(uid, source, 'WG-008A', review=True, closed=True)
+        self.assertEqual(original.read_bytes(), source.read_bytes())
+        with zipfile.ZipFile(original.parent / 'WG-008A-REVIEW.zip') as bundle:
+            self.assertIsNone(bundle.testzip())
+            self.assertIn('DESIGN-REFERENCE-AUDIT.md', bundle.namelist())
+            self.assertIn('WG-008B-HANDOFF.md', bundle.namelist())
+            self.assertNotIn('WG-008A-VISUAL-REVIEW.zip', bundle.namelist())
+            share = bundle.read(original.stem + '-share.jsonl')
+            self.assertNotIn(private_path.encode(), share)
+            self.assertNotIn(embedded.encode(), share)
+            self.assertIn(b'Obsidian reviewed', share)
+            self.assertEqual(json.loads(bundle.read('test-archive-snapshot.json'))['status'],
+                             'closed-source-verified')
+
     def test_invalid_identifier_and_unrelated_repository(self):
         uid, source = self.fixture()
         for identifier in ('WG-001/../../tmp', 'WG-001/R1', '/tmp/example', 'WG-001-R00', 'WG-001-R2/x'):
