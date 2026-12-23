@@ -234,6 +234,9 @@ def run_focus_expiry(driver):
         wait(driver, lambda d: d.title == 'WebGrenade fixture'
              and d.find_elements(By.CSS_SELECTOR, 'input[name=email]'))
         driver.switch_to.window(observer)
+        # Marionette can select a script context while its tab is still backgrounded.
+        evaluate(driver, 'async () => chrome.tabs.update((await chrome.tabs.getCurrent()).id, {active: true})')
+        wait(driver, lambda d: d.execute_script('return !document.hidden'))
         click(driver, '.sidebar-btn[data-module=utils]')
         wait(driver, lambda d: d.find_element(By.ID, 'focus-timer-display').text.startswith('Break ·'))
     finally:
