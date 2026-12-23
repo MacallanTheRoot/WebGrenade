@@ -771,7 +771,7 @@ async function loadLinkHistory() {
     const copyBtn = document.createElement('button');
     copyBtn.className = 'btn btn-icon link-copy-btn';
     copyBtn.setAttribute('data-url', safeUrl.href);
-    copyBtn.setAttribute('title', 'Copy');
+    copyBtn.setAttribute('aria-label', `Copy ${safeUrl.href}`);
     copyBtn.appendChild(createCopyIconSVG());
 
     // Delete button
@@ -779,7 +779,7 @@ async function loadLinkHistory() {
     deleteBtn.className = 'btn btn-icon btn-danger link-delete-btn';
     deleteBtn.setAttribute('data-index', String(index));
     deleteBtn.setAttribute('title', 'Delete');
-    deleteBtn.setAttribute('aria-label', `Delete ${cookie.name}`);
+    deleteBtn.setAttribute('aria-label', `Delete ${safeUrl.href}`);
     deleteBtn.appendChild(createDeleteIconSVG());
 
     actions.appendChild(copyBtn);

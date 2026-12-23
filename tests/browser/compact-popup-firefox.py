@@ -119,29 +119,6 @@ def exercise(fx, driver, output, origin):
         fx.evaluate(driver, '''selector => chrome.extension.getViews({type:'popup'})[0].document
           .querySelector(selector).click()''', selector)
 
-    routes = ('media', 'lyrics', 'link', 'color', 'quicknotes', 'password', 'cookies', 'utils', 'rss', 'settings')
-    inventory = fx.evaluate(driver, '''async routes => {
-      const popup = chrome.extension.getViews({type:'popup'})[0];
-      const doc = popup.document;
-      const active = () => doc.querySelector('.module-content.active');
-      const rows = [];
-      for (const id of routes) {
-        doc.querySelector('[data-popup-route=compact-tools]').click();
-        doc.querySelector(`#wg-compact-directory button[data-module="${id}"]`).click();
-        await new Promise(resolve => popup.requestAnimationFrame(() => popup.requestAnimationFrame(resolve)));
-        const main = doc.querySelector('main');
-        rows.push({ route: active().dataset.module, heading: Boolean(active().querySelector('h1')),
-          width: main.clientWidth, scroll: main.scrollWidth });
-        doc.getElementById('wg-compact-back').click();
-        if (active().dataset.module !== 'compact-home') throw new Error('Back must return Home');
-      }
-      return rows;
-    }''', routes)
-    assert tuple(row['route'] for row in inventory) == routes, inventory
-    assert all(row['heading'] and row['scroll'] == row['width'] for row in inventory), inventory
-    (output / f'firefox-{fx.EDITION}-native-modules.json').write_text(json.dumps(inventory, indent=2) + '\n')
-    print('PASS all ten modules and Back through the native Firefox toolbar', flush=True)
-
     def stored(key, value):
         fx.wait(driver, lambda current: fx.evaluate(current, '''async (name, expected) => {
           const stored = (await chrome.storage.local.get(name))[name];
@@ -199,6 +176,29 @@ def exercise(fx, driver, output, origin):
         raise
     capture(output, f'native-firefox-{fx.EDITION}-keyboard')
     print('PASS X11 QR search and Enter in the actual toolbar popup', flush=True)
+    routes = ('media', 'lyrics', 'link', 'color', 'quicknotes', 'password', 'cookies', 'utils', 'rss', 'settings')
+    inventory = fx.evaluate(driver, '''routes => {
+      const popup = chrome.extension.getViews({type:'popup'})[0];
+      const doc = popup.document;
+      const active = () => doc.querySelector('.module-content.active');
+      doc.getElementById('wg-compact-back').click();
+      const rows = [];
+      for (const id of routes) {
+        doc.querySelector('[data-popup-route=compact-tools]').click();
+        doc.querySelector(`#wg-compact-directory button[data-module="${id}"]`).click();
+        const main = doc.querySelector('main');
+        rows.push({ route: active().dataset.module, heading: Boolean(active().querySelector('h1')),
+          width: main.clientWidth, scroll: main.scrollWidth });
+        doc.getElementById('wg-compact-back').click();
+        if (active().dataset.module !== 'compact-home') throw new Error('Back must return Home');
+      }
+      return rows;
+    }''', routes)
+    assert tuple(row['route'] for row in inventory) == routes, inventory
+    assert all(row['heading'] and row['scroll'] == row['width'] for row in inventory), inventory
+    (output / f'firefox-{fx.EDITION}-native-modules.json').write_text(json.dumps(inventory, indent=2) + '\n')
+    print('PASS all ten modules and Back through the native Firefox toolbar', flush=True)
+
     (output / f'firefox-{fx.EDITION}-native-metrics.json').write_text(json.dumps({
         'restricted': native, 'authorized': authorized,
     }, indent=2) + '\n')

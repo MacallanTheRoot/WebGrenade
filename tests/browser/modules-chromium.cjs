@@ -155,6 +155,22 @@ async function run() {
     assert.equal(await locator('#qr-container canvas').count(), 0);
     console.log('PASS local QR, Unicode, arbitrary QR text, long text and empty reset');
 
+    await storage({ linkHistory: [{ shortened: 'https://is.gd/fixture', timestamp: 1780000000000 }] });
+    await open('link', 'compact');
+    const historyCopy = page.getByRole('button', { name: 'Copy https://is.gd/fixture' });
+    await historyCopy.waitFor();
+    await page.evaluate(() => {
+      navigator.clipboard.writeText = async () => { throw new Error('Synthetic clipboard denial'); };
+      document.execCommand = () => false;
+    });
+    await historyCopy.click();
+    await locator('#toast-container').filter({ hasText: 'Clipboard unavailable.' }).waitFor();
+    assert.equal(await historyCopy.evaluate(button => button === document.activeElement), true);
+    await page.getByRole('button', { name: 'Delete https://is.gd/fixture' }).click();
+    await locator('#link-history-list').filter({ hasText: 'No shortened links yet' }).waitFor();
+    console.log('PASS existing link history, clipboard denial, focus restoration and row deletion');
+
+
     await open('quicknotes', 'compact');
     assert.equal(await locator('#quick-notes-textarea').inputValue(), note);
     await locator('#quick-notes-textarea').fill(note + 'First draft');
