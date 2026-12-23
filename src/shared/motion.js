@@ -12,7 +12,7 @@ const WGMotion = (() => {
   function play(element, frames, duration = 'standard', easing = 'enter') {
     cancel(element);
     if (!enabled()) return;
-    const style = getComputedStyle(document.documentElement);
+    const style = getComputedStyle(document.body);
     const milliseconds = parseFloat(style.getPropertyValue(`--wg-motion-${duration}`));
     if (!milliseconds) return;
     const animation = element.animate(frames, {
@@ -75,10 +75,10 @@ const WGMotion = (() => {
 
   reduced.addEventListener('change', settle);
   document.addEventListener('visibilitychange', () => {
-    document.documentElement.toggleAttribute('data-motion-hidden', document.hidden);
+    document.body.toggleAttribute('data-motion-hidden', document.hidden);
     if (document.hidden) settle();
   });
-  document.documentElement.toggleAttribute('data-motion-hidden', document.hidden);
+  document.body.toggleAttribute('data-motion-hidden', document.hidden);
   window.addEventListener('pagehide', settle);
 
   return { play, cancel, measure, reposition, dialogOpen, dialogClose };
