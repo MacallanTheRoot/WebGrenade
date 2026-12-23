@@ -117,11 +117,14 @@ async function run(extension, runIndex) {
     }, { auditApis: audit, milestones: detailedStartup });
     const cdp = await context.newCDPSession(page);
     await cdp.send('Performance.enable');
-    const commandLine = detailedStartup
-      ? (await cdp.send('Browser.getBrowserCommandLine')).arguments.slice(1).map(argument =>
+    const browserCommand = detailedStartup
+      ? await cdp.send('Browser.getBrowserCommandLine').catch(error => ({ unavailable: error.message }))
+      : {};
+    const commandLine = browserCommand.arguments
+      ? browserCommand.arguments.slice(1).map(argument =>
         /^(--(?:load-extension|disable-extensions-except|user-data-dir))=/.test(argument)
           ? argument.replace(/=.*/, '=<isolated>') : argument)
-      : undefined;
+      : browserCommand.unavailable;
     if (cpuRate !== 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: cpuRate });
     const startup = [];
     const entries = Object.entries(routes);
