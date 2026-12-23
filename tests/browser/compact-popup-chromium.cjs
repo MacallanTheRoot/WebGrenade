@@ -265,29 +265,6 @@ async function main() {
       const authorized = await native(origin + '/long', 'native-chromium-long-title');
       assert.equal(authorized.context, 'page');
       assert.ok(authorized.title.includes('<img src=x onerror=alert(1)>'));
-      const nativeInventory = await page.evaluate(async routes => {
-        const popup = chrome.extension.getViews({ type: 'popup' })[0];
-        const panel = () => popup.document.querySelector('.module-content.active');
-        const measurements = [];
-        for (const id of routes) {
-          popup.document.querySelector('[data-popup-route=compact-tools]').click();
-          popup.document.querySelector(`#wg-compact-directory button[data-module="${id}"]`).click();
-          await new Promise(resolve => popup.requestAnimationFrame(() => popup.requestAnimationFrame(resolve)));
-          const main = popup.document.getElementById('wg-main');
-          measurements.push({ route: panel().dataset.module, heading: Boolean(panel().querySelector('h1')),
-            width: main.clientWidth, scroll: main.scrollWidth });
-          popup.document.getElementById('wg-compact-back').click();
-          if (panel().dataset.module !== 'compact-home') throw new Error('Native back did not return Home');
-        }
-        return measurements;
-      }, compactRoutes.map(route => route.id));
-      for (const [index, row] of nativeInventory.entries()) {
-        assert.equal(row.route, compactRoutes[index].id);
-        assert.equal(row.heading, true);
-        assert.equal(row.scroll, row.width, JSON.stringify(row));
-      }
-      await writeFile(join(output, 'native-chromium-module-inventory.json'), JSON.stringify(nativeInventory, null, 2) + '\n');
-      pass('all ten modules and Back through the native Chromium toolbar');
       const toggle = (key, desired) => page.evaluate(async ({ key, desired }) => {
         const popup = chrome.extension.getViews({ type: 'popup' })[0];
         const control = popup.document.querySelector(`[data-page-switch="${key}"]`);
@@ -329,6 +306,29 @@ async function main() {
       });
       nativeCapture('native-chromium-keyboard');
       await page.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('wg-compact-back').click());
+      const nativeInventory = await page.evaluate(async routes => {
+        const popup = chrome.extension.getViews({ type: 'popup' })[0];
+        const panel = () => popup.document.querySelector('.module-content.active');
+        const measurements = [];
+        for (const id of routes) {
+          popup.document.querySelector('[data-popup-route=compact-tools]').click();
+          popup.document.querySelector(`#wg-compact-directory button[data-module="${id}"]`).click();
+          await new Promise(resolve => popup.requestAnimationFrame(() => popup.requestAnimationFrame(resolve)));
+          const main = popup.document.getElementById('wg-main');
+          measurements.push({ route: panel().dataset.module, heading: Boolean(panel().querySelector('h1')),
+            width: main.clientWidth, scroll: main.scrollWidth });
+          popup.document.getElementById('wg-compact-back').click();
+          if (panel().dataset.module !== 'compact-home') throw new Error('Native back did not return Home');
+        }
+        return measurements;
+      }, compactRoutes.map(route => route.id));
+      for (const [index, row] of nativeInventory.entries()) {
+        assert.equal(row.route, compactRoutes[index].id);
+        assert.equal(row.heading, true);
+        assert.equal(row.scroll, row.width, JSON.stringify(row));
+      }
+      await writeFile(join(output, 'native-chromium-module-inventory.json'), JSON.stringify(nativeInventory, null, 2) + '\n');
+      pass('all ten modules and Back through the native Chromium toolbar');
       await storageSet({ lastActiveModule: 'overview' });
       const [opened] = await Promise.all([
         context.waitForEvent('page'),
