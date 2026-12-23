@@ -4,6 +4,8 @@
   "private": true,
   "engines": { "node": ">=24 <25" },
   "scripts": {
+    "design:showcase": "python3 -B scripts/design-showcase.py",
+    "test:visual": "node tests/browser/design-showcase.cjs",
     "build": "python3 -B scripts/extension_build.py build",
     "build:chrome": "python3 -B scripts/extension_build.py build --browser chrome",
     "build:firefox": "python3 -B scripts/extension_build.py build --browser firefox",

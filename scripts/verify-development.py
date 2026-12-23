@@ -129,7 +129,8 @@ def fixture_environment():
         yield fixture, f'http://127.0.0.1:{fixture.server_port}'
 
 
-UNITS = ['scripts/test-focus-timer.cjs', 'scripts/test-url-external-services.cjs', 'tests/unit/preferences.test.cjs']
+UNITS = ['scripts/test-focus-timer.cjs', 'scripts/test-url-external-services.cjs', 'tests/unit/preferences.test.cjs',
+         'tests/unit/design-primitives.test.cjs']
 INTEGRATION = ['scripts/test-messaging.cjs', 'scripts/test-permissions.cjs']
 NETWORK = 'tests/integration/loopback.test.cjs'
 

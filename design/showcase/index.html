@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<link rel="icon" href="assets/brand/monogram.svg" type="image/svg+xml">
+<link rel="stylesheet" href="obsidian.css">
+<link rel="stylesheet" href="showcase.css">
+<title>Obsidian V4 · WebGrenade design system</title>
+<body class="wg-obsidian">
+<!-- Local SVG symbols -->
+<a class="skip-link" href="#content">Skip to content</a>
+<header class="showcase-bar">
+  <a href="#top" aria-label="WebGrenade design system">
+    <img src="assets/brand/wordmark.svg" width="164" height="24" alt="WebGrenade">
+  </a>
+  <nav aria-label="Showcase sections">
+    <a href="#identity">Identity</a><a href="#controls">Components</a><a href="#layouts">Layouts</a>
+  </nav>
+</header>
+<main id="content">
+  <div class="intro" id="top">
+    <div class="intro-copy">
+      <p class="intro-context">WebGrenade design system</p>
+      <h1>Obsidian V4</h1>
+      <p>Graphite surfaces, orange controls and a focus display shaped like an instrument.</p>
+      <a class="wg-button" href="#controls">Explore components
+        <svg class="wg-icon" aria-hidden="true"><use href="#expand"></use></svg>
+      </a>
+    </div>
+    <section class="wg-widget showcase-focus" id="artwork" aria-labelledby="focus-heading">
+      <div class="wg-focus-face">
+        <h2 id="focus-heading" class="wg-widget-heading"><span class="focus-indicator" aria-hidden="true"></span> Focus session</h2>
+        <div class="wg-timer">18:42</div>
+        <div class="control-line">
+          <button class="wg-button wg-button--primary" id="focus-preview" type="button"
+                  aria-describedby="focus-preview-hint">
+            <svg class="wg-icon" aria-hidden="true"><use href="#pause"></use></svg>
+            <span>Pause preview</span>
+          </button>
+          <button class="wg-icon-button" id="reset-preview" type="button" aria-label="Reset preview ruler">
+            <svg class="wg-icon" aria-hidden="true"><use href="#reset"></use></svg>
+          </button>
+        </div>
+        <div class="wg-ruler" data-progress=".25">
+          <span class="wg-ruler-ticks" aria-hidden="true"></span>
+          <progress class="wg-visually-hidden" aria-label="Example focus phase elapsed" max="1" value=".25"></progress>
+        </div>
+      </div>
+      <p id="focus-preview-hint">Static timer with a sample progress value</p>
+    </section>
+  </div>
+
+  <section id="identity" class="gallery-section" aria-labelledby="identity-heading">
+    <h2 class="wg-section-heading" id="identity-heading">Identity</h2>
+    <div class="identity-pair">
+      <article class="wg-widget" id="brand">
+        <h3 class="wg-widget-heading">Brand and logo</h3>
+        <img class="lockup" src="assets/brand/wordmark.svg" width="244" height="36" alt="WebGrenade">
+        <div class="mark-variants">
+          <figure><img src="assets/brand/monogram.svg" width="64" height="34" alt=""><figcaption>Primary</figcaption></figure>
+          <figure><img src="assets/brand/monogram-white.svg" width="64" height="34" alt=""><figcaption>Light ink</figcaption></figure>
+          <figure class="light-fixture"><img src="assets/brand/monogram-dark.svg" width="64" height="34" alt=""><figcaption>Dark ink</figcaption></figure>
+        </div>
+        <div class="toolbar-proof">
+          <span><img src="icon-16.png" width="16" height="16" alt=""> Light toolbar</span>
+          <span><img src="icon-16.png" width="16" height="16" alt=""> Dark toolbar</span>
+        </div>
+      </article>
+      <article class="wg-widget" id="colors">
+        <h3 class="wg-widget-heading">Color tokens</h3>
+        <dl class="swatches">
+          <div><dt><span style="--sample:var(--wg-canvas)"></span> Canvas</dt><dd data-token="--wg-canvas"></dd></div>
+          <div><dt><span style="--sample:var(--wg-sidebar)"></span> Sidebar</dt><dd data-token="--wg-sidebar"></dd></div>
+          <div><dt><span style="--sample:var(--wg-surface)"></span> Surface</dt><dd data-token="--wg-surface"></dd></div>
+          <div><dt><span style="--sample:var(--wg-line)"></span> Divider</dt><dd data-token="--wg-line"></dd></div>
+          <div><dt><span style="--sample:var(--wg-text)"></span> Primary text</dt><dd data-token="--wg-text"></dd></div>
+          <div><dt><span style="--sample:var(--wg-muted)"></span> Muted text</dt><dd data-token="--wg-muted"></dd></div>
+          <div><dt><span style="--sample:var(--wg-accent)"></span> Accent</dt><dd data-token="--wg-accent"></dd></div>
+          <div><dt><span style="--sample:var(--wg-focus)"></span> Keyboard focus</dt><dd data-token="--wg-focus"></dd></div>
+        </dl>
+      </article>
+      <article class="wg-widget" id="type">
+        <h3 class="wg-widget-heading">Typography</h3>
+        <div class="type-row"><span class="wg-heading">Focus session</span><small>Space Grotesk</small></div>
+        <div class="type-row"><span>Şimdi odaklan · Keep focus</span><small>Inter</small></div>
+        <div class="type-row"><span class="wg-technical">İğdır · 18:42</span><small>JetBrains Mono</small></div>
+        <p class="type-key"><kbd class="wg-keycap">Ctrl</kbd> <kbd class="wg-keycap">K</kbd> <span>Keyboard shortcut treatment</span></p>
+      </article>
+      <article class="wg-widget" id="geometry">
+        <h3 class="wg-widget-heading">Surfaces and chamfers</h3>
+        <div class="surface-samples">
+          <div class="wg-widget">Widget <small>13 px</small></div>
+          <div class="wg-surface">Surface <small>9 px</small></div>
+          <div class="wg-button">Control <small>5 px</small></div>
+        </div>
+      </article>
+    </div>
+    <article class="wg-widget icon-gallery" id="icons">
+      <h3 class="wg-widget-heading">Iconography</h3>
+      <ul id="icon-inventory"></ul>
+    </article>
+  </section>
+
+  <section id="controls" class="gallery-section" aria-labelledby="controls-heading">
+    <h2 class="wg-section-heading" id="controls-heading">Components</h2>
+    <div class="identity-pair">
+      <article class="wg-widget" id="buttons">
+        <h3 class="wg-widget-heading">Buttons and actions</h3>
+        <div class="control-line">
+          <button class="wg-button wg-button--primary" id="show-toast" type="button">Apply</button>
+          <button class="wg-button" id="open-dialog" type="button">Open dialog</button>
+          <button class="wg-action" id="clear-sample" type="button">Clear feedback</button>
+          <button class="wg-button wg-button--danger" id="open-reset" type="button">Reset example</button>
+        </div>
+        <div class="control-line">
+          <button class="wg-button" disabled>Unavailable</button>
+          <button class="wg-button" disabled aria-busy="true">Saving…</button>
+          <span class="wg-tooltip-anchor">
+            <button class="wg-icon-button" id="copy-sample" type="button" aria-label="Copy example" aria-describedby="tip-copy">
+              <svg class="wg-icon" aria-hidden="true"><use href="#copy"></use></svg>
+            </button>
+            <span class="wg-tooltip" role="tooltip" id="tip-copy">Copy the sample URL</span>
+          </span>
+          <button class="wg-action" id="show-status" type="button">
+            <svg class="wg-icon" aria-hidden="true"><use href="#permissions"></use></svg> Toggle permission sample
+          </button>
+        </div>
+        <div id="button-feedback" role="status" aria-atomic="true"></div>
+      </article>
+
+      <article class="wg-widget" id="forms">
+        <h3 class="wg-widget-heading">Form controls</h3>
+        <form class="form-demo">
+          <label>Search tools <input class="wg-field" type="search" name="tool-search" placeholder="Find a tool…" autocomplete="off"></label>
+          <label>Page URL <input class="wg-field" type="url" name="page-url" value="https://" aria-invalid="true" aria-describedby="url-error" spellcheck="false" autocomplete="off"></label>
+          <span class="form-error" id="url-error">Enter a complete URL</span>
+          <label>Provider <select class="wg-field" name="provider"><option>Local</option><option>Ask each time</option></select></label>
+          <label>Quick note <textarea class="wg-field" name="note" rows="2" placeholder="Add a note…"></textarea></label>
+          <div class="control-line">
+            <label class="wg-choice"><input type="checkbox" class="wg-check" name="include-title" checked> Include title</label>
+            <label class="wg-choice"><input type="radio" class="wg-radio" name="format" checked> Link</label>
+            <label class="wg-choice"><input type="radio" class="wg-radio" name="format"> Markdown</label>
+          </div>
+          <div class="control-line">
+            <label class="wg-switch">
+              <input type="checkbox" role="switch" aria-labelledby="dark-label" checked>
+              <span class="wg-switch-track" aria-hidden="true"></span>
+            </label>
+            <span id="dark-label">Dark mode</span>
+          </div>
+        </form>
+      </article>
+
+      <article class="wg-widget" id="status">
+        <h3 class="wg-widget-heading">Permission and status</h3>
+        <p class="wg-permission" id="permission-example" data-granted="true">
+          <svg class="wg-icon" aria-hidden="true"><use href="#permissions"></use></svg>
+          <span>Permission granted</span>
+        </p>
+        <p class="wg-feedback" data-tone="success">Saved to this device</p>
+        <p class="wg-feedback" data-tone="warning">A site grant is required</p>
+        <p class="wg-state">No notes yet</p>
+        <p class="wg-state" data-tone="error">Feed unavailable. Try again.</p>
+        <p class="wg-state" aria-busy="true">Loading local notes…</p>
+      </article>
+
+      <article class="wg-widget" id="ruler">
+        <h3 class="wg-widget-heading">Focus progress ruler</h3>
+        <label class="progress-label" for="progress-value">Adjust sample progress <output for="progress-value" id="progress-output">25%</output></label>
+        <input id="progress-value" type="range" min="0" max="100" value="25">
+        <div id="input-ruler" class="wg-ruler" data-progress=".25">
+          <span class="wg-ruler-ticks" aria-hidden="true"></span>
+          <progress class="wg-visually-hidden" aria-label="Example elapsed progress" max="1" value=".25"></progress>
+        </div>
+        <hr class="wg-divider">
+        <div id="ruler-samples" aria-label="Reference progress values"></div>
+      </article>
+    </div>
+  </section>
+
+  <section id="layouts" class="gallery-section" aria-labelledby="layouts-heading">
+    <h2 class="wg-section-heading" id="layouts-heading">Layout samples</h2>
+    <div class="layout-samples">
+      <article class="wg-widget sample-dashboard">
+        <h3 class="wg-widget-heading">Dashboard sample</h3>
+        <div class="dashboard-layout">
+          <nav aria-label="Dashboard sample navigation">
+            <a class="wg-nav-item" href="#layouts" aria-current="page"><svg class="wg-icon" aria-hidden="true"><use href="#overview"></use></svg> Overview</a>
+            <a class="wg-nav-item" href="#artwork"><svg class="wg-icon" aria-hidden="true"><use href="#focus"></use></svg> Focus</a>
+            <a class="wg-nav-item" href="#status"><svg class="wg-icon" aria-hidden="true"><use href="#settings"></use></svg> Settings</a>
+          </nav>
+          <div class="sample-dashboard-content">
+            <div class="sample-toolbar"><svg class="wg-icon" aria-hidden="true"><use href="#search"></use></svg> <a href="#forms">Search tools</a> <kbd class="wg-keycap">Ctrl K</kbd></div>
+            <div class="wg-surface sample-active-tab"><div>WebGrenade sandbox</div><small class="wg-technical">example.test</small></div>
+            <div class="wg-surface">
+              <h4>Quick Notes</h4>
+              <label class="wg-choice"><input class="wg-check" type="checkbox" checked> Review typography</label>
+              <label class="wg-choice"><input class="wg-check" type="checkbox"> Verify popup at 420 px</label>
+            </div>
+          </div>
+        </div>
+      </article>
+      <article class="wg-widget sample-popup">
+        <h3 class="wg-widget-heading">Compact popup sample</h3>
+        <img src="assets/brand/wordmark.svg" width="148" height="22" alt="WebGrenade">
+        <a class="wg-action mini-search" href="#forms"><svg class="wg-icon" aria-hidden="true"><use href="#search"></use></svg> Find a tool</a>
+        <div class="sample-tool-grid">
+          <a class="wg-button" href="#icons"><svg class="wg-icon" aria-hidden="true"><use href="#qr"></use></svg> QR code</a>
+          <a class="wg-button" href="#colors"><svg class="wg-icon" aria-hidden="true"><use href="#picker"></use></svg> Color picker</a>
+          <a class="wg-button" href="#forms"><svg class="wg-icon" aria-hidden="true"><use href="#password"></use></svg> Password</a>
+          <a class="wg-button" href="#type"><svg class="wg-icon" aria-hidden="true"><use href="#notes"></use></svg> Quick Notes</a>
+        </div>
+        <div class="wg-focus-face wg-focus-face--compact">
+          <div class="wg-timer">18:42</div>
+          <div class="wg-ruler" data-progress=".25">
+            <span class="wg-ruler-ticks" aria-hidden="true"></span>
+            <progress class="wg-visually-hidden" aria-label="Compact example phase elapsed" max="1" value=".25"></progress>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>
+</main>
+<dialog class="wg-dialog" id="sample-dialog" aria-labelledby="dialog-heading">
+  <h2 class="wg-widget-heading" id="dialog-heading">Example dialog</h2>
+  <p id="dialog-message">Dismiss with Escape or the Close button.</p>
+  <form method="dialog" class="control-line">
+    <button class="wg-button" value="cancel" autofocus>Close</button>
+    <button class="wg-button wg-button--danger" id="confirm-reset" value="reset" hidden>Reset</button>
+  </form>
+</dialog>
+<script src="design-primitives.js"></script>
+<script src="showcase.js"></script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+const assert = require('node:assert/strict');
+const { execFileSync } = require('node:child_process');
+const { mkdtemp, mkdir, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join, resolve } = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright');
+
+const evidence = process.env.WG_VISUAL_OUTPUT && resolve(process.env.WG_VISUAL_OUTPUT);
+const extension = process.env.WG_VISUAL_CHROME && resolve(process.env.WG_VISUAL_CHROME);
+const stage = process.env.WG_VISUAL_STAGE || 'after';
+
+async function screenshot(target, name, fullPage = false) {
+  if (evidence) await target.screenshot({ path: join(evidence, name + '.png'), animations: 'disabled', fullPage });
+}
+
+function checkPage(page) {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('request', request => {
+    if (/^https?:/.test(request.url())) errors.push('Unexpected page network request: ' + request.url());
+  });
+  return errors;
+}
+
+async function metrics(page) {
+  return page.evaluate(async () => {
+    await document.fonts.ready;
+    const navigation = performance.getEntriesByType('navigation')[0];
+    return {
+      width: innerWidth,
+      height: innerHeight,
+      scrollWidth: document.documentElement.scrollWidth,
+      font: getComputedStyle(document.body).fontFamily,
+      loaded: [...document.fonts].filter(face => face.status === 'loaded').map(face => face.family),
+      fontsRequested: performance.getEntriesByType('resource').filter(r => r.name.endsWith('.woff2')).length,
+      domReadyMs: Math.round(navigation.domContentLoadedEventEnd),
+      uiMs: Math.round(performance.now()),
+    };
+  });
+}
+
+async function showcase(work) {
+  const folder = join(work, 'showcase');
+  execFileSync('python3', ['-B', 'scripts/design-showcase.py', '--export', folder]);
+  const browser = await chromium.launch({ channel: 'chromium' });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    const errors = checkPage(page);
+    const fontRequests = [];
+    page.on('request', request => {
+      if (request.resourceType() === 'font') fontRequests.push(request.url());
+    });
+    await page.goto(pathToFileURL(join(folder, 'index.html')).href);
+    const desktop = await metrics(page);
+    assert.deepEqual(new Set(desktop.loaded), new Set(['WG Inter', 'WG Space Grotesk', 'WG JetBrains Mono']));
+    assert.equal(new Set(fontRequests).size, 3);
+    assert.ok(fontRequests.every(url => url.startsWith(pathToFileURL(folder).href + '/assets/fonts/')));
+    assert.equal(await page.locator('#icons li').count(), 40);
+    assert.equal(await page.locator('.ruler-sample progress').evaluateAll(nodes => nodes.map(el => el.value).join(',')),
+                 '0,0.01,0.25,0.5,0.75,0.99,1');
+    for (const name of ['brand', 'colors', 'type', 'icons', 'artwork', 'ruler', 'controls', 'layouts']) {
+      await screenshot(page.locator('#' + name), 'showcase-' + name);
+    }
+    for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768], [480, 800], [460, 800], [420, 800], [320, 700]]) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      assert.equal((await metrics(page)).scrollWidth, width, 'Unexpected showcase overflow at ' + width);
+      if (width !== 320) await screenshot(page, 'showcase-' + width, width > 1000);
+    }
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.locator('#progress-value').focus();
+    await page.keyboard.press('End');
+    assert.equal(await page.locator('#input-ruler progress').evaluate(el => el.value), 1);
+    await page.keyboard.press('Home');
+    assert.equal(await page.locator('#input-ruler progress').evaluate(el => el.value), 0);
+
+    await page.locator('#open-dialog').focus();
+    await page.keyboard.press('Enter');
+    assert.equal(await page.locator('dialog').evaluate(el => el.open), true);
+    assert.equal(await page.evaluate(() => document.activeElement.value), 'cancel');
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('dialog').evaluate(el => el.open), false);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'open-dialog');
+    const toggle = page.getByRole('switch', { name: 'Dark mode' });
+    await toggle.focus();
+    await page.keyboard.press('Space');
+    assert.equal(await toggle.isChecked(), false);
+    assert.equal(await toggle.evaluate(el => getComputedStyle(el.nextElementSibling).outlineStyle), 'solid');
+    await screenshot(page, 'keyboard-focus');
+    await page.locator('#copy-sample').focus();
+    assert.equal(await page.getByRole('tooltip').isVisible(), true);
+    await page.keyboard.press('Escape');
+    assert.equal(await page.getByRole('tooltip').isVisible(), false);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    assert.equal(await toggle.evaluate(el => getComputedStyle(el.nextElementSibling).transitionDuration), '0s');
+    await screenshot(page, 'reduced-motion');
+    await page.emulateMedia({ forcedColors: 'active' });
+    assert.equal(await page.evaluate(() => matchMedia('(forced-colors: active)').matches), true);
+    assert.equal(await page.locator('.wg-ruler').first().evaluate(el => getComputedStyle(el).forcedColorAdjust), 'none');
+    await screenshot(page, 'forced-colors');
+    assert.deepEqual(errors, []);
+    console.log('PASS Chromium offline showcase: layout, semantics, interaction, fonts, media modes', JSON.stringify(desktop));
+  } finally {
+    await browser.close();
+  }
+}
+
+async function installed(work) {
+  const context = await chromium.launchPersistentContext(join(work, 'profile'), {
+    channel: 'chromium',
+    headless: true,
+    args: [`--load-extension=${extension}`, `--disable-extensions-except=${extension}`,
+      '--proxy-server=http://127.0.0.1:9'],
+  });
+  try {
+    const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
+    const url = worker.url().replace(/background\.js$/, 'popup.html');
+    const page = context.pages()[0];
+    const errors = checkPage(page);
+    for (const [label, route, module, width, height] of [
+      ['popup', '', 'media', 600, 560], ['dashboard', '?view=full', 'media', 1440, 900],
+      ['settings', '?view=full&module=settings', 'settings', 1440, 900],
+      ['utilities', '?view=full', 'utils', 1440, 900], ['dense', '?view=full', 'password', 1280, 800],
+      ['dashboard-1024', '?view=full', 'media', 1024, 768],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(url + route);
+      await page.locator('.module-content.active').waitFor();
+      if (module !== 'media' || label === 'dashboard-1024') {
+        await page.locator(`button[data-module="${module}"]`).click();
+      }
+      if (module === 'utils') {
+        await page.locator('#focus-timer-display').evaluate(el => el.scrollIntoView({ block: 'center' }));
+      }
+      const data = await metrics(page);
+      assert.equal(data.scrollWidth, width);
+      if (stage === 'after') {
+        assert.ok(data.loaded.includes('WG Inter') && data.loaded.includes('WG Space Grotesk'));
+        assert.equal(await page.locator('button[aria-current=page]').getAttribute('data-module'), module);
+        if (module === 'utils') {
+          const ruler = page.locator('#focus-progress-ruler');
+          await ruler.waitFor({ state: 'visible' });
+          assert.equal(await ruler.locator('progress').evaluate(el => el.value), 0);
+          assert.equal(await page.locator('#focus-start-btn').isEnabled(), true);
+        }
+      }
+      await screenshot(page, stage + '-' + label + '-chromium');
+      if (module === 'utils' && stage === 'after') await screenshot(page.locator('.wg-focus-face'), 'after-focus-chromium');
+      console.log(stage, label, context.browser().version(), JSON.stringify(data));
+    }
+    if (stage === 'after') {
+      await page.evaluate(async () => {
+        const tab = await chrome.tabs.getCurrent();
+        await chrome.tabs.setZoom(tab.id, 2);
+      });
+      const zoomed = await metrics(page);
+      assert.ok(zoomed.width <= 512);
+      assert.equal(zoomed.width, zoomed.scrollWidth);
+      await screenshot(page, 'dashboard-chromium-zoom-200');
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await context.close();
+  }
+}
+
+async function main() {
+  const work = await mkdtemp(join(tmpdir(), 'wg-visual-'));
+  try {
+    if (evidence) await mkdir(evidence, { recursive: true });
+    if (stage !== 'before') await showcase(work);
+    if (extension) await installed(work);
+  } finally {
+    await rm(work, { recursive: true, force: true, maxRetries: 5 });
+  }
+}
+
+main().catch(error => {
+  console.error(error);
+  process.exitCode = 1;
+});
