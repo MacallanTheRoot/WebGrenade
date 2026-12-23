@@ -5,20 +5,24 @@
 }
 
 html:not(.wg-fullview) {
-  inline-size: 380px;
+  inline-size: var(--wg-popup-width, 380px);
   max-inline-size: 100%;
   block-size: 560px;
   min-block-size: 0;
 }
 
 html:not(.wg-fullview) body {
-  inline-size: 380px;
+  inline-size: var(--wg-popup-width, 380px);
   max-inline-size: 100vw;
   block-size: 100%;
   min-block-size: 0;
   max-block-size: 100vh;
   background: var(--wg-canvas);
 }
+
+/* Firefox measures a new action against a provisional 300px viewport. */
+html.wg-native-popup,
+html.wg-native-popup body { max-inline-size: none; }
 
 html:not(.wg-fullview) :is(.sidebar, #wg-open-dashboard[hidden], #wg-compact-back[hidden]) {
   display: none;

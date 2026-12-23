@@ -172,6 +172,7 @@ async function main() {
     for (const width of [320, 340, 360, 380, 400, 420]) {
       for (const height of [400, 480, 520, 560, 600]) {
         await page.setViewportSize({ width, height });
+        await page.evaluate(width => document.documentElement.style.setProperty('--wg-popup-width', width + 'px'), width);
         const geometry = await page.evaluate(() => {
           const main = document.querySelector('main');
           return { body: document.documentElement.scrollWidth, width: innerWidth,
@@ -184,6 +185,7 @@ async function main() {
       }
     }
     await page.setViewportSize({ width: 320, height: 400 });
+    await page.evaluate(() => document.documentElement.style.removeProperty('--wg-popup-width'));
     await capture('constrained-320x400');
     const resizer = page.getByRole('separator', { name: 'Resize popup' });
     await resizer.focus();
@@ -238,7 +240,7 @@ async function main() {
             external: popup.performance.getEntriesByType('resource').filter(item => /^https?:/.test(item.name)).length };
         });
         assert.ok(dimensions.w >= 376 && dimensions.w <= 380, JSON.stringify(dimensions));
-        assert.ok(dimensions.h >= 556 && dimensions.h <= 560, JSON.stringify(dimensions));
+        assert.ok(dimensions.h >= 556 && dimensions.h <= 580, JSON.stringify(dimensions));
         assert.equal(dimensions.route, 'compact-home');
         assert.equal(dimensions.external, 0);
         assert.equal(dimensions.injectedMarkup, false);

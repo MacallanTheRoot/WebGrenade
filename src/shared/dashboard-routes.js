@@ -72,6 +72,8 @@
     globalThis.WGRoutes = api;
     if (new URLSearchParams(location.search).get('view') === 'full') {
       document.documentElement.classList.add('wg-fullview');
+    } else if (globalThis.chrome?.extension?.getViews?.({ type: 'popup' }).includes(window)) {
+      document.documentElement.classList.add('wg-native-popup');
     }
   }
 })();
