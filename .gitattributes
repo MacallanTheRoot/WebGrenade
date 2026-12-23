@@ -1,0 +1,2 @@
+# The assembler uses source bytes as-is, including on autocrlf checkouts.
+src/** -text

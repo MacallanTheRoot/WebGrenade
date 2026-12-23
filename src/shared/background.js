@@ -1,4 +1,3 @@
-// WebGrenade background
 
 /* Context menus */
 

@@ -8,7 +8,7 @@ const origin = new URL(process.env.WG_FIXTURE_ORIGIN);
 assert.equal(origin.hostname, '127.0.0.1', 'This suite only accepts a numeric loopback fixture');
 assert.equal(origin.protocol, 'http:');
 
-const filename = resolve(__dirname, '../../chrome/external-services.js');
+const filename = resolve(__dirname, '../../src/shared/external-services.js');
 const context = vm.createContext({ AbortController, TextDecoder, setTimeout, clearTimeout, fetch });
 vm.runInContext(readFileSync(filename, 'utf8'), context, { filename });
 

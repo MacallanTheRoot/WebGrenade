@@ -7,11 +7,12 @@ import importlib.util
 import json
 from pathlib import Path
 import subprocess
+import re
+import tempfile
 import sys
 
-REPO = Path(__file__).resolve().parent.parent
+from extension_build import BROWSERS, REPO, assemble, materialize, source_files
 FIXTURES = REPO / 'tests' / 'fixtures'
-BROWSERS = ('chrome', 'firefox')
 SPEC = importlib.util.spec_from_file_location('extension_resources', Path(__file__).with_name('check-extension-resources.py'))
 RESOURCES = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(RESOURCES)
@@ -67,30 +68,51 @@ def check_manifest(browser, data, policy):
     return errors
 
 
-def manifests(root):
+def check_load_order(directory, browser, policy):
+    errors = []
+    for page, expected in policy['pageScripts'].items():
+        html = RESOURCES.HtmlResources()
+        html.feed((directory / page).read_text(encoding='utf-8'))
+        scripts = [url for label, url, _ in html.references if label.endswith('script.src')]
+        if scripts != expected:
+            errors.append(f'{page}: script loading order differs from reviewed policy')
+    if browser == 'chrome':
+        worker = (directory / 'background.js').read_text(encoding='utf-8')
+        imports = [RESOURCES.JS_LITERAL.findall(call[1]) for call in RESOURCES.JS_IMPORT_SCRIPTS.finditer(worker)]
+        if imports != [policy['background']['firefox']['scripts'][:-1]]:
+            errors.append('background.js: worker import order differs from reviewed policy')
+    access = (directory / 'permissions.js').read_text(encoding='utf-8')
+    match = re.search(r'\bconst contentFiles = Object\.freeze\(\[([^\]]*)\]\)', access)
+    content = RESOURCES.JS_LITERAL.findall(match[1]) if match else []
+    if content != policy['dynamicContentFiles']:
+        errors.append('permissions.js: dynamic script loading order differs from reviewed policy')
+    errors.extend(f'permissions.js: missing dynamic script {name}' for name in content
+                  if not (directory / name).is_file())
+    return errors
+
+
+def manifests(root, browsers=BROWSERS):
     policy = read_json(FIXTURES / 'extension-policy.json')
     errors = []
-    for browser in BROWSERS:
-        data = read_json(root / browser / 'manifest.json')
+    for browser in browsers:
+        directory = root / browser
+        data = read_json(directory / 'manifest.json')
         errors.extend(f'{browser}: {error}' for error in check_manifest(browser, data, policy))
-        distribution = RESOURCES.Distribution(root, browser, None)
+        errors.extend(f'{browser}/{error}' for error in check_load_order(directory, browser, policy))
+        distribution = RESOURCES.Distribution(root, browser)
         distribution.scan()
         errors.extend(sorted(distribution.errors))
     return errors
 
 
-def inventories(root, tracked):
-    if tracked:
-        paths = subprocess.check_output(['git', '-C', str(root), 'ls-files', '-z', '--', *BROWSERS])
-        names = [entry.decode().split('/', 1) for entry in paths.split(b'\0') if entry]
-        return {browser: {name for folder, name in names if browser == folder} for browser in BROWSERS}
+def inventories(root):
     return {browser: {p.relative_to(root / browser).as_posix() for p in (root / browser).rglob('*')
                       if p.is_file() or p.is_symlink()} for browser in BROWSERS}
 
 
-def parity(root, tracked=False):
+def parity(root):
     exceptions = read_json(FIXTURES / 'distribution-differences.json')
-    files = inventories(root, tracked)
+    files = inventories(root)
     errors, identical = [], 0
     for name in sorted(set.union(*files.values())):
         paths = {browser: root / browser / name for browser in BROWSERS}
@@ -119,11 +141,23 @@ def parity(root, tracked=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('check', choices=('manifests', 'parity'))
-    parser.add_argument('--root', type=Path, default=REPO)
-    parser.add_argument('--tracked', action='store_true', help='use tracked parity inventory')
+    parser.add_argument('--root', type=Path, help='verify an existing generated pair')
+    parser.add_argument('--tracked', action='store_true', help='require the source inventory to match the Git index')
+    parser.add_argument('--browser', choices=BROWSERS, action='append', help='select manifest targets')
     args = parser.parse_args()
     try:
-        errors = manifests(args.root) if args.check == 'manifests' else parity(args.root, args.tracked)
+        if args.browser and args.check == 'parity':
+            parser.error('parity requires both browsers')
+        browsers = tuple(args.browser or BROWSERS)
+        if args.root is not None:
+            if args.tracked:
+                parser.error('--tracked applies to source assembly without --root')
+            errors = manifests(args.root, browsers) if args.check == 'manifests' else parity(args.root)
+        else:
+            with tempfile.TemporaryDirectory(prefix='wg-policy-') as directory:
+                root = Path(directory)
+                materialize(root, assemble(source_files(REPO, tracked=args.tracked), browsers))
+                errors = manifests(root, browsers) if args.check == 'manifests' else parity(root)
     except (OSError, ValueError, TypeError, AttributeError, KeyError, subprocess.SubprocessError) as error:
         print(f'{args.check}: {error}', file=sys.stderr)
         return 1

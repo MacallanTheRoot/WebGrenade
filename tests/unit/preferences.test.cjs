@@ -4,7 +4,7 @@ const { resolve } = require('node:path');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-const filename = resolve(__dirname, '../../chrome/popup-support.js');
+const filename = resolve(__dirname, '../../src/shared/popup-support.js');
 
 function preferences(initial) {
   const stored = structuredClone(initial);

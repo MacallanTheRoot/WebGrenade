@@ -1,17 +1,15 @@
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
+const { loadShared, manifest: readManifest, readShared } = require('../tests/helpers/runtime.cjs');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-const file = (dist, name) => readFileSync(join(__dirname, '..', dist, name), 'utf8');
 const url = 'http://127.0.0.1:8443/feed?fixture=1';
 const patternFor = dist => dist === 'chrome' ? 'http://127.0.0.1:8443/*' : 'http://127.0.0.1/*';
 const copy = value => JSON.parse(JSON.stringify(value));
 
 function fixture(dist, { legacy = false, missing = false } = {}) {
   const firefox = dist === 'firefox';
-  const manifest = JSON.parse(file(dist, 'manifest.json'));
+  const manifest = readManifest(dist);
   const granted = new Set();
   const requests = [];
   const registrations = new Map();
@@ -94,7 +92,7 @@ function fixture(dist, { legacy = false, missing = false } = {}) {
         return typeof recordedFetch === 'function' ? recordedFetch(options) : recordedFetch;
       } });
     for (const name of ['url-policy.js', 'permissions.js', 'page-access.js', 'external-services.js'])
-      vm.runInContext(file(dist, name), context, { filename: join(__dirname, '..', dist, name) });
+      loadShared(name, context);
     return context;
   }
   return { manifest, stored, writes, calls, requests, registrations, onAdded, onRemoved, boot, grant, revoke,
@@ -113,7 +111,7 @@ for (const dist of ['chrome', 'firefox']) {
     };
     assert.deepEqual([...manifest.permissions].sort(), Object.keys(callers).sort());
     const packaged = ['permissions.js', 'focus-background.js', 'popup.js', 'background.js']
-      .map(name => file(dist, name)).join('\n');
+      .map(readShared).join('\n');
     for (const caller of Object.values(callers)) assert.match(packaged, caller);
     const access = fixture(dist).boot().WGAccess;
     for (const name of ['notifications', 'history', 'cookies']) {

@@ -167,7 +167,7 @@ async function main() {
   let context = await open();
   try {
     const root = await workerRoot(context);
-    console.log('Chromium ' + await context.browser().version() + ', committed unpacked package');
+    console.log('Chromium ' + await context.browser().version() + ', generated unpacked package');
     let popup = context.pages()[0];
     await popup.goto(root + '/popup.html');
     for (const name of cases) {

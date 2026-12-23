@@ -3,6 +3,7 @@
 
 import argparse
 from contextlib import contextmanager
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -15,7 +16,7 @@ import tempfile
 from time import monotonic
 
 
-ROOT = Path(__file__).resolve().parent.parent
+from extension_build import REPO as ROOT, assemble, materialize, source_files
 TESTS = ROOT / 'tests'
 sys.path.insert(0, str(TESTS / 'helpers'))
 from browser_fixtures import DeniedProxy, Fixture, serve
@@ -59,7 +60,7 @@ def tracked():
     return [Path(os.fsdecode(name)) for name in subprocess.check_output(['git', 'ls-files', '-z'], cwd=ROOT).split(b'\0') if name]
 
 
-def lint(strict):
+def lint(strict, distribution):
     if not shutil.which('node'):
         raise VerificationError('Node 24 is required')
     extensions = {'.js', '.cjs', '.mjs', '.py', '.json', '.sh'}
@@ -80,7 +81,7 @@ def lint(strict):
     web_ext = ROOT / 'node_modules' / '.bin' / 'web-ext'
     if not web_ext.is_file():
         raise VerificationError('web-ext is missing. Run npm ci --ignore-scripts.')
-    output = run([str(web_ext), 'lint', '--source-dir', 'firefox', '--output', 'json'],
+    output = run([str(web_ext), 'lint', '--source-dir', str(distribution / 'firefox'), '--output', 'json'],
                  capture=True, label='Firefox web-ext lint')
     report = json.loads(output)
     expected = {tuple(item) for item in json.loads((TESTS / 'fixtures/firefox-lint-warnings.json').read_text())}
@@ -104,8 +105,8 @@ def lint(strict):
 def node_tests(files, strict, env=None, coverage=False):
     flags = ['--test', '--test-timeout=10000', '--test-reporter=tap']
     if coverage:
-        flags.extend(['--experimental-test-coverage', '--test-coverage-include=chrome/*.js',
-                      '--test-coverage-include=firefox/*.js'])
+        flags.extend(['--experimental-test-coverage', '--test-coverage-include=src/shared/*.js',
+                      '--test-coverage-include=src/browsers/**/*.js'])
     output = run(['node', *flags, *files], env=env, capture=True, timeout=55, label='Node deterministic tests')
     print(output, end='')
     if strict and re.search(r'^# (?:skipped|todo|cancelled) [1-9]\d*$', output, flags=re.M):
@@ -114,12 +115,12 @@ def node_tests(files, strict, env=None, coverage=False):
 
 def disk_packages(path, *args, quiet=False):
     run(python('scripts/verify-extension-packages.py', '--output', str(path), *args),
-        label='Committed development packages', capture=quiet)
+        label='Source-mapped development packages', capture=quiet)
 
 
-def packages():
+def packages(*args):
     with tempfile.TemporaryDirectory(prefix='wg-packages-') as path:
-        disk_packages(Path(path), '--reproduce')
+        disk_packages(Path(path), '--reproduce', *args)
 
 
 @contextmanager
@@ -174,8 +175,12 @@ def browsers(selections, tier):
     with tempfile.TemporaryDirectory(prefix='wg-browser-') as workspace:
         root = Path(workspace)
         disk_packages(root, '--extract-to', str(root / 'unpacked'), quiet=True)
+        chrome_zip = root / 'webgrenade-chrome-development.zip'
+        firefox_zip = root / 'webgrenade-firefox-development.zip'
+        digests = {key: hashlib.sha256(path.read_bytes()).hexdigest()
+                   for key, path in [('chromium', chrome_zip), ('firefox', firefox_zip)]}
         xpi = root / 'firefox-unpublished.xpi'
-        (root / 'webgrenade-firefox-development.zip').rename(xpi)
+        firefox_zip.rename(xpi)
         for browser in selections:
             scratch = root / browser
             scratch.mkdir()
@@ -184,9 +189,13 @@ def browsers(selections, tier):
                 # Playwright's installed browser cache is a tool dependency and is independent of the browser profile.
                 if browser == 'chromium':
                     environment.setdefault('PLAYWRIGHT_BROWSERS_PATH', str(Path.home() / '.cache/ms-playwright'))
-                    command = ['node', 'tests/browser/chromium.cjs', str(root / 'unpacked/chrome'), str(scratch), tier]
+                    artifact = root / 'unpacked/chrome'
+                    command = ['node', 'tests/browser/chromium.cjs', str(artifact), str(scratch), tier]
                 else:
-                    command = python('tests/browser/firefox.py', str(xpi), str(scratch), tier, browser)
+                    artifact = xpi
+                    command = python('tests/browser/firefox.py', str(artifact), str(scratch), tier, browser)
+                archive_digest = digests['chromium' if browser == 'chromium' else 'firefox']
+                print(f'{browser} installed artifact {artifact}; archive SHA256 {archive_digest}')
                 try:
                     run(command, env=environment, timeout=180, label=f'{browser} {tier}')
                     if tier == 'smoke' and fixture.observed:
@@ -221,19 +230,25 @@ def main():
     start = monotonic()
     try:
         if args.job in ('lint', 'verify'):
-            lint(strict)
+            with tempfile.TemporaryDirectory(prefix='wg-static-') as directory:
+                distribution = Path(directory)
+                materialize(distribution, assemble(source_files(ROOT, tracked=True)))
+                lint(strict, distribution)
+                if args.job == 'verify':
+                    run(python('scripts/check-extension-resources.py', '--root', directory),
+                        label='Tracked source resources')
+                    for check in ('manifests', 'parity'):
+                        run(python('scripts/check-extension-policy.py', check, '--root', directory), label=check)
         if args.job in ('test', 'verify', 'unit'):
             node_tests(UNITS, strict)
         if args.job in ('test', 'verify', 'integration'):
             integration(strict)
         if args.job in ('test', 'verify', 'archive'):
             archive(strict)
-        if args.job == 'verify':
-            run(python('scripts/check-extension-resources.py', '--tracked'), label='Tracked extension resources')
-            for check in ('manifests', 'parity'):
-                run(python('scripts/check-extension-policy.py', check), label=check)
-        if args.job in ('packages', 'verify'):
+        if args.job == 'packages':
             packages()
+        if args.job == 'verify':
+            packages('--working-tree')
         if args.job == 'coverage':
             with fixture_environment() as (_, origin):
                 node_tests([*UNITS, *INTEGRATION, NETWORK], strict, coverage=True,
@@ -244,7 +259,7 @@ def main():
             if args.job in ('browser', 'full'):
                 selected = ('chromium', *firefox)
             browsers(selected, 'full' if args.job == 'full' else args.tier)
-    except (OSError, ValueError, SyntaxError, subprocess.SubprocessError, VerificationError) as error:
+    except (OSError, ValueError, TypeError, AttributeError, KeyError, SyntaxError, subprocess.SubprocessError, VerificationError) as error:
         print(f'{args.job}: FAIL ({monotonic() - start:.2f}s): {error}', file=sys.stderr)
         return 1
     print(f'{args.job}: PASS ({monotonic() - start:.2f}s)')

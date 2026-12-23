@@ -9,11 +9,12 @@ from pathlib import Path
 import re
 import struct
 import subprocess
+import tempfile
 import sys
 from urllib.parse import unquote, urlsplit
 
 
-REPO = Path(__file__).resolve().parent.parent
+from extension_build import BROWSERS, REPO, assemble, materialize, source_files
 CSS_URL = re.compile(r'''url\(\s*["']?([^\s"')]+)''', re.I)
 JS_IMPORT_SCRIPTS = re.compile(r'''\bimportScripts\(\s*((?:['"][^'"\n]+['"]\s*,?\s*)+)\)''')
 JS_LITERAL = re.compile(r'''['"]([^'"\n]+)['"]''')
@@ -61,10 +62,9 @@ class HtmlResources(HTMLParser):
 
 
 class Distribution:
-    def __init__(self, root, browser, tracked):
+    def __init__(self, root, browser):
         self.browser = browser
         self.root = root / browser
-        self.tracked = tracked
         self.errors = set()
         self.version = None
 
@@ -90,15 +90,11 @@ class Distribution:
         if not files:
             self.error(source, f'missing local resource {value!r} (check filename and case)')
             return None
-        for item in files:
-            package_path = f'{self.browser}/{item.relative_to(self.root).as_posix()}'
-            if self.tracked is not None and package_path not in self.tracked:
-                self.error(source, f'{package_path} is absent from the Git index')
         return files[0]
 
     def manifest(self):
         try:
-            data = json.loads((self.root / 'manifest.json').read_text(), object_pairs_hook=unique_object)
+            data = json.loads((self.root / 'manifest.json').read_text(encoding='utf-8'), object_pairs_hook=unique_object)
             self.version = data['version']
             if not re.fullmatch(r'(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){0,3}', self.version) or (
                 not any(map(int, self.version.split('.'))) or max(map(int, self.version.split('.'))) > 65535
@@ -150,7 +146,7 @@ class Distribution:
             if path.suffix not in ('.html', '.css', '.js') or not path.is_file():
                 continue
             name = path.relative_to(self.root)
-            text = path.read_text()
+            text = path.read_text(encoding='utf-8')
             if path.suffix == '.html':
                 html = HtmlResources()
                 html.feed(text)
@@ -180,16 +176,8 @@ class Distribution:
                         self.error(name, f'duplicate top-level function {fn}')
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--root', type=Path, default=REPO)
-    parser.add_argument('--tracked', action='store_true', help='also require resources in the Git index')
-    args = parser.parse_args()
-    root = args.root.resolve()
-    tracked = None
-    if args.tracked:
-        tracked = set(subprocess.check_output(['git', '-C', str(root), 'ls-files', '-z']).decode().split('\0'))
-    distributions = [Distribution(root, browser, tracked) for browser in ('chrome', 'firefox')]
+def scan(root):
+    distributions = [Distribution(root, browser) for browser in BROWSERS]
     for item in distributions:
         item.scan()
         if item.errors:
@@ -199,6 +187,25 @@ def main():
     if not same_version:
         print('chrome and firefox versions differ')
     return int(not same_version or any(item.errors for item in distributions))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--root', type=Path, help='verify an existing generated pair')
+    parser.add_argument('--tracked', action='store_true', help='require the source inventory to match the Git index')
+    args = parser.parse_args()
+    if args.root and args.tracked:
+        parser.error('--tracked applies to source assembly without --root')
+    try:
+        if args.root:
+            return scan(args.root.resolve())
+        with tempfile.TemporaryDirectory(prefix='wg-resources-') as directory:
+            root = Path(directory)
+            materialize(root, assemble(source_files(REPO, tracked=args.tracked)))
+            return scan(root)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, subprocess.SubprocessError) as error:
+        print(f'resources: {error}', file=sys.stderr)
+        return 1
 
 
 if __name__ == '__main__':

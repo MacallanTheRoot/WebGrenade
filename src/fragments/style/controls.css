@@ -1,0 +1,14 @@
+
+/* Checkbox group inline row */
+.checkbox-group-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 10px 0;
+}
+
+/* Small button variant */
+.btn-sm {
+  padding: 4px 10px;
+  font-size: 12px;
+}

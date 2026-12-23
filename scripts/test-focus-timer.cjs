@@ -1,12 +1,9 @@
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
+const { loadBackground, loadShared, isSharedRuntimeFile } = require('../tests/helpers/runtime.cjs');
 const { test } = require('node:test');
 const vm = require('node:vm');
 const { randomUUID } = require('node:crypto');
 
-const sources = ['chrome', 'firefox'].map(browser =>
-  readFileSync(join(__dirname, '..', browser, 'focus-background.js'), 'utf8'));
 const minute = 60_000;
 const alarmName = 'wg-focus-transition:';
 const recoveryName = 'wg-focus-recovery';
@@ -126,17 +123,7 @@ function fixture(initial = {}, distribution = 'chrome') {
       Date: class extends Date { static now() { return now; } },
       console: { error: (_message, error) => warnings.push(error), warn: message => warnings.push(message) }
     });
-    const load = name => {
-      const file = join(__dirname, '..', distribution, name);
-      vm.runInContext(readFileSync(file, 'utf8'), context, { filename: file });
-    };
-    context.importScripts = (...names) => names.forEach(load);
-    if (distribution === 'firefox') {
-      const manifest = require('../firefox/manifest.json');
-      manifest.background.scripts.forEach(load);
-    } else {
-      load('background.js');
-    }
+    loadBackground(distribution, context);
   }
 
   function invoke(message, sender, respond) {
@@ -178,7 +165,7 @@ function fixture(initial = {}, distribution = 'chrome') {
 }
 
 test('both distribution roots use the same Focus timer implementation', () => {
-  assert.equal(sources[0], sources[1]);
+  assert.ok(isSharedRuntimeFile('focus-background.js'));
 });
 
 for (const distribution of ['chrome', 'firefox']) {
@@ -605,7 +592,7 @@ for (const distribution of ['chrome', 'firefox']) {
   });
 }
 
-function popupFixture(distribution) {
+function popupFixture() {
   const fields = new Map();
   const timers = new Map();
   const events = new Map();
@@ -640,8 +627,7 @@ function popupFixture(distribution) {
     clearTimeout: id => timers.delete(id),
     showToast: (text, kind) => toasts.push({ text, kind })
   });
-  const file = join(__dirname, '..', distribution, 'popup-support.js');
-  vm.runInContext(readFileSync(file, 'utf8'), context, { filename: file });
+  loadShared('popup-support.js', context);
   return {
     activate: vm.runInContext('initializeFocusTimer()', context), fields, timers, events, requests, toasts, document,
     text: () => fields.get('focus-timer-display').textContent,
@@ -669,7 +655,7 @@ const settlePopup = () => new Promise(resolve => setImmediate(resolve));
 
 for (const distribution of ['chrome', 'firefox']) {
   test(`${distribution}: Focus popup uses one timer, rounds up, and refreshes on route and reopen`, async () => {
-    const first = popupFixture(distribution);
+    const first = popupFixture();
     assert.equal(first.requests.length, 0);
     first.activate(true);
     first.requests.shift().resolve(first.snapshot('running', 1001));
@@ -686,7 +672,7 @@ for (const distribution of ['chrome', 'firefox']) {
     first.document.hidden = true;
     first.events.get('visibilitychange')();
     assert.equal(first.timers.size, 0);
-    const reopened = popupFixture(distribution);
+    const reopened = popupFixture();
     reopened.activate(true);
     reopened.requests.shift().resolve(reopened.snapshot('paused', 850));
     await settlePopup();
@@ -702,7 +688,7 @@ for (const distribution of ['chrome', 'firefox']) {
   });
 
   test(`${distribution}: Focus popup discards outdated state replies and preserves a draft list`, async () => {
-    const f = popupFixture(distribution);
+    const f = popupFixture();
     f.activate(true);
     const first = f.requests.shift();
     f.events.get('storage')({ focusTimerState: { newValue: { deadline: Infinity } } }, 'local');
@@ -723,7 +709,7 @@ for (const distribution of ['chrome', 'firefox']) {
   });
 
   test(`${distribution}: Focus popup retries a temporary error once and recovers after switching modules`, async () => {
-    const f = popupFixture(distribution);
+    const f = popupFixture();
     f.activate(true);
     f.requests.shift().reject(new Error('Synthetic disconnection'));
     await settlePopup();

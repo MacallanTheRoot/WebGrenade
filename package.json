@@ -4,6 +4,11 @@
   "private": true,
   "engines": { "node": ">=24 <25" },
   "scripts": {
+    "build": "python3 -B scripts/extension_build.py build",
+    "build:chrome": "python3 -B scripts/extension_build.py build --browser chrome",
+    "build:firefox": "python3 -B scripts/extension_build.py build --browser firefox",
+    "clean": "python3 -B scripts/extension_build.py clean",
+    "verify:build": "python3 -B scripts/extension_build.py verify",
     "test": "python3 -B scripts/verify-development.py test",
     "test:unit": "python3 -B scripts/verify-development.py unit",
     "test:integration": "python3 -B scripts/verify-development.py integration",

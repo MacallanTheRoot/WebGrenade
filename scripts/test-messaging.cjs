@@ -1,6 +1,5 @@
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
+const { loadBackground, loadShared } = require('../tests/helpers/runtime.cjs');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
@@ -103,22 +102,13 @@ function fixture(distribution = 'chrome') {
       ? JSON.stringify({ response: { sections: [{ hits: [{ type: 'song', result: { url: 'https://genius.com/synthetic' } }] }] } })
       : 'synthetic response'))
   });
-  function load(name) {
-    vm.runInContext(readFileSync(join(__dirname, '..', distribution, name), 'utf8'), context, { filename: join(__dirname, '..', distribution, name) });
-  }
-  function stubFocus() {
-    context.wgFocusCommand = traced('focus.command', () => ({ success: true, state: { status: 'idle' }, sites: [] }));
-  }
-  context.importScripts = (...names) => names.forEach(name => name === 'focus-background.js' ? stubFocus() : load(name));
-  if (gecko) {
-    load('url-policy.js');
-    load('permissions.js');
-    load('page-access.js');
-    load('external-services.js');
-    load('messaging.js');
-    stubFocus();
-  }
-  load('background.js');
+  loadBackground(distribution, context, name => {
+    if (name === 'focus-background.js') {
+      context.wgFocusCommand = traced('focus.command', () => ({ success: true, state: { status: 'idle' }, sites: [] }));
+    } else {
+      loadShared(name, context);
+    }
+  });
   function copy(message) {
     return vm.runInContext(`JSON.parse(${JSON.stringify(JSON.stringify(message))})`, context);
   }

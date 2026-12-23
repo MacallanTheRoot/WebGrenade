@@ -1,0 +1,65 @@
+{
+  "shared": [
+    "LICENSE",
+    "content.js",
+    "external-services.js",
+    "feed-content.js",
+    "focus-background.js",
+    "icons/icon-16.png",
+    "icons/icon-48.png",
+    "inject.js",
+    "local-qr.js",
+    "messaging.js",
+    "options.html",
+    "options.js",
+    "page-access.js",
+    "permission-settings.js",
+    "permissions.js",
+    "popup-support.js",
+    "popup.html",
+    "popup.js",
+    "url-policy.js",
+    "utils.js",
+    "vendor/qrcode-generator.js",
+    "volume-inject.js"
+  ],
+  "browsers": {
+    "chrome": {
+      "background.js": [
+        "fragments/background-header.txt",
+        "browsers/chrome/background-imports.js",
+        "shared/background.js"
+      ],
+      "icons/icon-128.png": [
+        "browsers/chrome/icons/icon-128.png"
+      ],
+      "manifest.json": [
+        "browsers/chrome/manifest.json"
+      ],
+      "style.css": [
+        "fragments/style/base.css",
+        "fragments/style/polish.css",
+        "fragments/style/controls.css",
+        "fragments/style/permissions.css"
+      ]
+    },
+    "firefox": {
+      "background.js": [
+        "fragments/background-header.txt",
+        "shared/background.js"
+      ],
+      "icons/icon-128.png": [
+        "browsers/firefox/icons/icon-128.png"
+      ],
+      "manifest.json": [
+        "browsers/firefox/manifest.json"
+      ],
+      "style.css": [
+        "fragments/style/base.css",
+        "fragments/style/controls.css",
+        "fragments/style/polish.css",
+        "fragments/style/permissions.css"
+      ]
+    }
+  }
+}

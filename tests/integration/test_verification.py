@@ -2,7 +2,6 @@
 import importlib.util
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -12,6 +11,8 @@ import zipfile
 
 REPO = Path(__file__).resolve().parents[2]
 SCRIPTS = REPO / 'scripts'
+sys.path.insert(0, str(SCRIPTS))
+from extension_build import assemble, materialize, source_files
 SPEC = importlib.util.spec_from_file_location('packages', SCRIPTS / 'verify-extension-packages.py')
 PACKAGES = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(PACKAGES)
@@ -22,8 +23,7 @@ class VerificationTests(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        for browser in ('chrome', 'firefox'):
-            shutil.copytree(REPO / browser, self.root / browser)
+        materialize(self.root, assemble(source_files(REPO)))
 
     def rejects(self, command, message):
         result = subprocess.run([sys.executable, '-B', str(SCRIPTS / command[0]), *command[1:],

@@ -102,7 +102,7 @@ jobs:
             printf 'WG_FIREFOX_ESR_BINARY=%s\n' "$RUNNER_TEMP/wg-firefox/firefox/firefox" >> "$GITHUB_ENV"
           fi
           printf 'WG_GECKODRIVER=%s\n' "$RUNNER_TEMP/wg-geckodriver/geckodriver" >> "$GITHUB_ENV"
-      - name: Run committed-package browser suite
+      - name: Build from committed sources and run the browser suite
         shell: bash
         env:
           WG_BROWSER: ${{ matrix.browser }}

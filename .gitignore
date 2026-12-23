@@ -61,7 +61,7 @@ secrets.json
 config.private.json
 
 # Build artifacts (if using build tools)
-dist/
+/dist/
 build/
 .cache/
 

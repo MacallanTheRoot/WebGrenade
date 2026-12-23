@@ -1,14 +1,12 @@
 const assert = require('node:assert/strict');
-const { readFileSync } = require('node:fs');
-const { join } = require('node:path');
+const { isSharedRuntimeFile, loadBackground, loadShared } = require('../tests/helpers/runtime.cjs');
 const { test } = require('node:test');
 const vm = require('node:vm');
 
-const source = (browser, file) => readFileSync(join(__dirname, '..', browser, file), 'utf8');
 function fixture(fetch = () => { throw new Error('Unexpected fixture network request'); }) {
   const context = vm.createContext({ AbortController, Blob, TextDecoder, TextEncoder, setTimeout,
     clearTimeout, URL, URLSearchParams, fetch });
-  for (const file of ['url-policy.js', 'external-services.js']) vm.runInContext(source('chrome', file), context, { filename: join(__dirname, '..', 'chrome', file) });
+  for (const file of ['url-policy.js', 'external-services.js']) loadShared(file, context);
   return { urls: context.WGUrls, external: context.WGExternal, context };
 }
 const base = 'https://fixture.test/synthetic';
@@ -19,7 +17,7 @@ const config = { apiHost: 'youtube-media-downloader.p.rapidapi.com', apiKey: 'fi
 
 test('URL001 both packages share the same policy, service helpers and local QR code', () => {
   for (const file of ['url-policy.js', 'external-services.js', 'feed-content.js', 'local-qr.js', 'vendor/qrcode-generator.js']) {
-    assert.equal(source('chrome', file), source('firefox', file));
+    assert.ok(isSharedRuntimeFile(file), file);
   }
 });
 
@@ -253,7 +251,7 @@ test('QR001 local encoder renders bytes with quiet zones and rejects oversized U
   const rectangles = [];
   const drawing = { fillRect(...args) { rectangles.push([this.fillStyle, ...args]); } };
   context.document = { createElement: () => ({ setAttribute() {}, getContext: () => drawing }) };
-  for (const file of ['vendor/qrcode-generator.js', 'local-qr.js']) vm.runInContext(source('chrome', file), context, { filename: join(__dirname, '..', 'chrome', file) });
+  for (const file of ['vendor/qrcode-generator.js', 'local-qr.js']) loadShared(file, context);
   assert.equal(context.WGQR.render('https://fixture.test/?query=synthetic#fragment').width, 400);
   assert.deepEqual(rectangles[0], ['#fff', 0, 0, 400, 400]);
   assert.ok(rectangles.slice(1).every(([, x, y, width]) => x >= width * 4 && y >= width * 4));
@@ -283,10 +281,9 @@ test('URL009 reverse image actions use fixed destinations and disclose only the 
     tabs: { create: details => { tabs.push(details); return Promise.resolve(); } }
   };
   context.chrome = api;
-  context.importScripts = (...files) => {
-    for (const file of files.filter(file => file !== 'focus-background.js')) vm.runInContext(source('chrome', file), context, { filename: join(__dirname, '..', 'chrome', file) });
-  };
-  vm.runInContext(source('chrome', 'background.js'), context, { filename: join(__dirname, '..', 'chrome', 'background.js') });
+  loadBackground('chrome', context, file => {
+    if (file !== 'focus-background.js') loadShared(file, context);
+  });
   for (const listener of installed) listener();
   const destinations = {
     google: ['lens.google.com', 'url'], bing: ['www.bing.com', 'imgurl'],
