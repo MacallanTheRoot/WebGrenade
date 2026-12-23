@@ -6,7 +6,7 @@
   },
   "style.css": {
     "reason": "Existing ordering difference for the inline checkbox group and small button styles.",
-    "chrome": "ac8763b0757bea71ef2bd26df5c78bef30abe25aeb8fafd65040bf58dec95e79",
-    "firefox": "6e4123f527c35f2111c2875356feb2bc1864ded09aba6dabe85cbe94759beea4"
+    "chrome": "f0c9dbfc86e728535f332f373be22a1188d00f460de31419af5bfb4de63ed85a",
+    "firefox": "aae7cf8b11c7a261adc74630174eca154022bc704b8cef11788ac95c987e4fac"
   }
 }

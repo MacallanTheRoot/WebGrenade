@@ -21,8 +21,10 @@ html:not(.wg-fullview) body {
 }
 
 /* Firefox measures a new action against a provisional 300px viewport. */
-html.wg-native-popup,
-html.wg-native-popup body { max-inline-size: none; }
+@supports (-moz-appearance: none) {
+  html.wg-native-popup,
+  html.wg-native-popup body { max-inline-size: none; }
+}
 
 html:not(.wg-fullview) :is(.sidebar, #wg-open-dashboard[hidden], #wg-compact-back[hidden]) {
   display: none;
@@ -102,7 +104,7 @@ html:not(.wg-fullview) .wg-resize-handle::after { content: none; }
 html:not(.wg-fullview) .module-content[data-module="compact-home"].active {
   display: grid !important;
   align-content: start;
-  gap: 10px;
+  gap: 8px;
   padding-block: 0 4px;
 }
 

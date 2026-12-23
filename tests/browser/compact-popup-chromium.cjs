@@ -148,7 +148,8 @@ async function main() {
     await capture('focus-idle');
     await primary.click();
     await page.waitForFunction(() => document.querySelector('#wg-compact-focus-primary').textContent.includes('Pause'));
-    await page.waitForFunction(() => Number(document.querySelector('#focus-progress-ruler progress').value) > 0);
+    await page.waitForFunction(() => document.querySelector('#focus-time').textContent !== '25:00');
+    await page.mouse.move(2, 2);
     await capture('focus-running');
     await primary.click();
     await page.waitForFunction(() => document.querySelector('#wg-compact-focus-primary').textContent.includes('Resume'));
@@ -233,6 +234,7 @@ async function main() {
           await popup.document.fonts.ready;
           await new Promise(resolve => popup.requestAnimationFrame(() => popup.requestAnimationFrame(resolve)));
           return { w: popup.innerWidth, h: popup.innerHeight,
+            client: popup.document.documentElement.clientWidth, scroll: popup.document.documentElement.scrollWidth,
             route: popup.document.querySelector('.module-content.active').dataset.module,
             context: popup.document.querySelector('#wg-compact-context').dataset.contextReady,
             title: popup.document.querySelector('#wg-compact-page-title').textContent,
@@ -241,10 +243,14 @@ async function main() {
         });
         assert.ok(dimensions.w >= 376 && dimensions.w <= 380, JSON.stringify(dimensions));
         assert.ok(dimensions.h >= 556 && dimensions.h <= 580, JSON.stringify(dimensions));
+        assert.equal(dimensions.scroll, dimensions.client, JSON.stringify(dimensions));
         assert.equal(dimensions.route, 'compact-home');
         assert.equal(dimensions.external, 0);
         assert.equal(dimensions.injectedMarkup, false);
-        if (name) nativeCapture(name);
+        if (name) {
+          nativeCapture(name);
+          await writeFile(join(output, name + '.json'), JSON.stringify(dimensions, null, 2) + '\n');
+        }
         return dimensions;
       };
       await storageSet({ lastActiveModule: 'overview' });
@@ -265,6 +271,19 @@ async function main() {
         while (control.disabled && Date.now() < limit) await new Promise(resolve => setTimeout(resolve, 25));
         if (desired !== control.checked) control.click();
       }, { key, desired });
+      await page.evaluate(() => {
+        const popup = chrome.extension.getViews({ type: 'popup' })[0];
+        const set = popup.chrome.storage.local.set.bind(popup.chrome.storage.local);
+        popup.chrome.storage.local.set = values => popup.failSwitchWrite && 'darkModeEnabled' in values ?
+          Promise.reject(new Error('Synthetic write failure')) : set(values);
+        popup.failSwitchWrite = true;
+      });
+      await toggle('darkModeEnabled', true);
+      await page.waitForFunction(() => chrome.extension.getViews({ type: 'popup' })[0].document
+        .getElementById('wg-compact-switch-status').textContent.includes('Could not save'));
+      assert.equal(await fixture.locator('#wg-dark-mode').count(), 0);
+      assert.equal(await storageGet('darkModeEnabled'), undefined);
+      await page.evaluate(() => { chrome.extension.getViews({ type: 'popup' })[0].failSwitchWrite = false; });
       await toggle('darkModeEnabled', true);
       await fixture.locator('#wg-dark-mode').waitFor({ state: 'attached' });
       await page.waitForFunction(async () => (await chrome.storage.local.get('darkModeEnabled')).darkModeEnabled);
