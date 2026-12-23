@@ -330,9 +330,11 @@ def review_bundle(directory, share, session_id, snapshot, records, closed, compl
     files = {path.name: path.read_bytes() for path in [*allowed, share]}
     files['SHA256SUMS'] = archive_checksums(files)
     data = io.BytesIO()
-    with zipfile.ZipFile(data, 'w', zipfile.ZIP_DEFLATED) as bundle:
+    with zipfile.ZipFile(data, 'w') as bundle:
         for name, content in sorted(files.items()):
-            bundle.writestr(name, content)
+            member = zipfile.ZipInfo(name, (1980, 1, 1, 0, 0, 0))
+            member.external_attr = 0o100644 << 16
+            bundle.writestr(member, content, compress_type=zipfile.ZIP_DEFLATED)
     with zipfile.ZipFile(data) as bundle:
         if bundle.testzip() or sorted(bundle.namelist()) != sorted(files):
             raise ValueError('review bundle failed integrity verification')
