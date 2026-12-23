@@ -349,6 +349,18 @@ class ArchiveTests(unittest.TestCase):
             self.assertEqual(metadata, {'type': 'session_meta', 'payload': {'id': session_id}})
         self.assert_checksums(original.parent)
 
+    def test_wg008g_r1_uses_requested_flat_directory(self):
+        session_id, source = self.fixture()
+        original = self.archive(session_id, source, 'WG-008G-R1')
+        self.assertEqual(original.parent, self.root / 'WG-008G-R1')
+        (original.parent / 'NOISE-CONTROL.md').write_text('Synthetic observation\n')
+        self.archive(session_id, source, 'WG-008G-R1', review=True)
+        with zipfile.ZipFile(original.parent / 'WG-008G-R1-REVIEW.zip') as bundle:
+            self.assertIn('NOISE-CONTROL.md', bundle.namelist())
+            self.assertNotIn(original.name, bundle.namelist())
+        self.assertFalse((self.root / 'WG-008G' / 'R1').exists())
+        self.assert_checksums(original.parent)
+
     def test_wg008b_review_includes_shell_reports_and_excludes_preview_and_raw(self):
         uid, source = self.fixture()
         archived = self.archive(uid, source, 'WG-008B')

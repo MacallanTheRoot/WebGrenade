@@ -145,6 +145,23 @@ async function main() {
     pass('every module, saved module restoration, Settings readiness and notes continuity');
 
     await openHome();
+    await search.fill('quick notes');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('End');
+    await page.keyboard.type('!');
+    await isRoute('quicknotes');
+    const editor = page.locator('#quick-notes-textarea');
+    assert.equal(await editor.evaluate(element => document.activeElement === element), true);
+    const edited = 'Synthetic saved note <b>literal</b>!';
+    assert.equal(await editor.inputValue(), edited);
+    await page.waitForFunction(value => chrome.storage.local.get('quickNotes').then(saved => saved.quickNotes === value), edited);
+    await load();
+    await isRoute('quicknotes');
+    assert.equal(await editor.inputValue(), edited);
+    pass('keyboard search, immediate Notes typing and reopen continuity');
+
+    await openHome();
     const primary = page.locator('#wg-compact-focus-primary');
     await page.getByRole('button', { name: 'Start', exact: true }).waitFor();
     await capture('focus-idle');

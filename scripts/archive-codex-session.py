@@ -45,7 +45,7 @@ WORK_ID = re.compile(r'(WG-(?:008[A-H]|[0-9]{3,12}))(?:-(R[1-9][0-9]{0,8}))?')
 IMAGE_DATA = re.compile(r'data:image/[a-z+.0-9-]+;base64,[A-Za-z0-9+/_=-]+', re.I)
 IMAGE_ATTACHMENT = re.compile(r'(\[Image #[0-9]+\]) path="[^"\n]+"')
 REVISION = re.compile(r'R[1-9][0-9]{0,8}')
-FLAT_REVISION_DIRECTORIES = {'WG-008E-R1'}
+FLAT_REVISION_DIRECTORIES = {'WG-008E-R1', 'WG-008G-R1'}
 PRIVATE_FIELDS = {'encrypted_content', 'image_url', 'audio_url'}
 REVIEW_REPORTS = {
     'REPORT.md', 'BASELINE.md', 'FOCUS-ARCHITECTURE.md', 'RESOURCE-AUDIT.md',
@@ -143,6 +143,12 @@ PHASE_REPORTS = {
 
 
 REVISION_REPORTS = {
+    ('WG-008G', 'R1'): {
+        'ROOT-CAUSE.md', 'BENCHMARK-ENVIRONMENT.md', 'NOISE-CONTROL.md', 'STARTUP-TAIL-LATENCY.md',
+        'SIDEBAR-COMPARISON.md', 'RENDERING-TRADEOFFS.md', 'FRAME-DISTRIBUTION.md',
+        'LIFECYCLE-CLOSURE.md', 'MEMORY-VALIDATION.md', 'NOTES-REGRESSION.md',
+        'RESPONSIVE-REGRESSION.md', 'WG-008G-R1-PERFORMANCE-REPORT.html', 'finalize-WG-008G-R1.sh',
+    },
     ('WG-008E', 'R1'): {
         'ROOT-CAUSE.md', 'WG-008D-COMPARISON.md', 'FIREFOX-RELEASE.md', 'FIREFOX-ESR.md',
         'POPUP-LIFECYCLE.md', 'DRIVER-ENVIRONMENT.md', 'CONSOLE-DIAGNOSTICS.md',
