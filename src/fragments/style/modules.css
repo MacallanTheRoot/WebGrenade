@@ -374,3 +374,11 @@
 .wg-module-dialog :focus-visible { outline: 2px solid var(--wg-focus); outline-offset: 2px; }
 .wg-module-dialog :is(.whitelist-list, .modal-body) { max-block-size: none; overflow: visible; }
 .wg-module-dialog .whitelist-domain { overflow-wrap: anywhere; }
+
+@media (forced-colors: active) {
+  body:has(.wg-module.active) :is(.wg-compact-header img, .wg-sidebar-wordmark) {
+    forced-color-adjust: none;
+    background-color: var(--wg-sidebar);
+    outline: 3px solid var(--wg-sidebar);
+  }
+}

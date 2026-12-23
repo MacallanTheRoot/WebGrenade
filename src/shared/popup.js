@@ -356,28 +356,34 @@ const boosterToggle = document.getElementById('toggle-volume-booster');
 async function sniffPageVideos() {
   const section = document.getElementById('native-video-section');
   const listEl = document.getElementById('native-video-list');
-  if (!section || !listEl || !isInjectableUrl(state.currentUrl)) return;
+  if (!isInjectableUrl(state.currentUrl)) {
+    section.style.display = 'none';
+    return;
+  }
 
-  // Hide section until we know there are results
-  section.style.display = 'none';
-  listEl.textContent = '';
+  const source = state.currentUrl;
+  section.style.display = 'block';
+  showStatus('wg-page-media-status', 'Looking for video sources…', 'info');
+  listEl.replaceChildren();
 
   let response;
   try {
     response = await sendToPage(state.currentTab?.id, { action: 'sniffVideos' });
   } catch {
-    return; // content script not reachable (e.g., chrome:// page)
+    if (state.activeModule === 'media' && state.currentUrl === source) {
+      showStatus('wg-page-media-status', 'Could not read media from this page. Reopen the toolbar to retry.', 'info');
+    }
+    return;
   }
 
-  const videos = response?.videos;
-  if (!Array.isArray(videos) || state.activeModule !== 'media') return;
+  if (state.activeModule !== 'media' || state.currentUrl !== source) return;
+  const videos = Array.isArray(response?.videos) ? response.videos : [];
 
   videos.slice(0, 40).forEach(video => {
     if (!Array.isArray(video?.urls)) return;
     const urls = video.urls.slice(0, 12).map(value => WGUrls.download(value)?.href).filter(Boolean);
     if (!urls.length) return;
     const label = WGExternal.boundedText(video.label, 80) || 'Video';
-    section.style.display = 'block';
     const card = document.createElement('div');
     card.className = 'history-item';
     card.style.cssText = 'flex-direction:column;align-items:flex-start;gap:6px;padding:10px;';
@@ -399,7 +405,7 @@ async function sniffPageVideos() {
     openBtn.href = primaryUrl;
     openBtn.target = '_blank';
     openBtn.rel = 'noopener noreferrer';
-    openBtn.textContent = '▶ Open';
+    openBtn.textContent = 'Open';
 
     const dlBtn = document.createElement('a');
     dlBtn.className = 'btn btn-primary';
@@ -407,7 +413,7 @@ async function sniffPageVideos() {
     dlBtn.href = primaryUrl;
     dlBtn.referrerPolicy = 'no-referrer';
     dlBtn.download = label.replace(/[^a-z0-9 _-]/gi, '_').trim() || 'video';
-    dlBtn.textContent = '⬇ Download';
+    dlBtn.textContent = 'Download';
 
     actionsRow.appendChild(openBtn);
     actionsRow.appendChild(dlBtn);
@@ -429,6 +435,8 @@ async function sniffPageVideos() {
 
     listEl.appendChild(card);
   });
+  if (listEl.childElementCount) hideStatus('wg-page-media-status');
+  else showStatus('wg-page-media-status', 'No downloadable video sources found.', 'info');
 }
 
 function clearThumbnail() {
