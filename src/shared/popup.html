@@ -412,8 +412,38 @@
               <label class="checkbox-label"><input type="checkbox" id="include-symbols" checked><span>Symbols
                 (!@#$%)</span></label>
             </div>
+            <fieldset class="wg-password-rules">
+              <legend>Minimum characters</legend>
+              <div class="wg-module-fields">
+                <div class="form-group">
+                  <label for="rule-min-uppercase">Uppercase</label>
+                  <input type="number" id="rule-min-uppercase" class="input-field" min="0" max="64" value="0" inputmode="numeric">
+                </div>
+                <div class="form-group">
+                  <label for="rule-min-lowercase">Lowercase</label>
+                  <input type="number" id="rule-min-lowercase" class="input-field" min="0" max="64" value="0" inputmode="numeric">
+                </div>
+                <div class="form-group">
+                  <label for="rule-min-numbers">Numbers</label>
+                  <input type="number" id="rule-min-numbers" class="input-field" min="0" max="64" value="0" inputmode="numeric">
+                </div>
+                <div class="form-group">
+                  <label for="rule-min-symbols">Symbols</label>
+                  <input type="number" id="rule-min-symbols" class="input-field" min="0" max="64" value="0" inputmode="numeric">
+                </div>
+              </div>
+            </fieldset>
+            <p id="password-rule-status" class="wg-module-caption" role="status"></p>
           </div>
         </div>
+        <section id="legacy-passwords" class="wg-module-section" aria-labelledby="legacy-passwords-heading" hidden>
+          <div class="history-header">
+            <h2 class="section-title" id="legacy-passwords-heading">Saved by an earlier version</h2>
+            <button type="button" id="legacy-passwords-clear" class="btn btn-danger btn-sm">Delete saved passwords</button>
+          </div>
+          <p class="wg-module-caption">WebGrenade no longer saves generated passwords. Copy any you still need, then delete this list.</p>
+          <ul id="legacy-passwords-list" class="wg-legacy-passwords"></ul>
+        </section>
       </div>
 
       <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -430,6 +460,7 @@
           <input type="text" id="cookie-search" class="input-field" placeholder="Name or domain" aria-label="Search cookies" autocomplete="off">
           <div class="button-group">
             <button id="export-cookies-btn" class="btn btn-secondary" title="Export to JSON">Export JSON</button>
+            <button id="export-curl-btn" class="btn btn-secondary" title="Copy a cURL command with these cookies">Export cURL</button>
             <button id="import-cookies-btn" class="btn btn-secondary" title="Import from JSON">Import JSON</button>
             <button id="add-cookie-btn" class="btn btn-secondary">Add Cookie</button>
             <button id="delete-all-cookies-btn" class="btn btn-danger">Delete All</button>

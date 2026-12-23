@@ -280,8 +280,37 @@ async function run() {
     assert.equal(await locator('#edit-cookie-samesite option[value="unspecified"]').getAttribute('hidden'), '');
     console.log('PASS cookie edits keep encoded values, SameSite and the local expiry');
 
-    // Every enabled-looking control must have an implementation, and actions share the product typeface.
-    assert.equal(await locator('#security-nuke-btn, #export-curl-btn, .wg-password-unavailable').count(), 0);
+    // Cookie text comes from the site and must stay one shell word.
+    await page.evaluate(() => {
+      const send = chrome.runtime.sendMessage;
+      chrome.runtime.sendMessage = async (message, ...args) => message.action === 'getCookies'
+        ? { cookies: [{ name: 'a', value: "1'$(id)`id`\"" }, { name: 'b', value: '2' }] } : send(message, ...args);
+      globalThis.copyToClipboard = async text => { globalThis.copiedText = text; return true; };
+    });
+    await locator('#export-curl-btn').click();
+    await page.waitForFunction(() => globalThis.copiedText);
+    const words = execFileSync('sh', ['-c', `curl() { printf '%s\\n' "$@"; }; ${await page.evaluate(() => globalThis.copiedText)}`],
+      { encoding: 'utf8' }).trimEnd().split('\n');
+    assert.deepEqual(words, ['-H', "Cookie: a=1'$(id)`id`\"; b=2", 'https://example.test']);
+    console.log('PASS cURL export quotes site-controlled cookie text');
+
+    await storage({ securityHubRules: { length: 20, includeUppercase: true, includeLowercase: false, includeNumbers: true,
+      includeSymbols: false, minUppercase: 0, minLowercase: 0, minNumbers: 18, minSymbols: 5 } });
+    await open('password', 'dashboard');
+    await page.waitForFunction(() => /^[A-Z0-9]{20}$/.test(document.querySelector('#generated-password').value));
+    assert.ok((await locator('#generated-password').inputValue()).replace(/\D/g, '').length >= 18);
+    await locator('#rule-min-uppercase').fill('9');
+    assert.equal(await locator('#generated-password').inputValue(), '');
+    assert.match(await locator('#password-rule-status').textContent(), /27 characters/);
+    await capture('password-rules-conflict');
+    await locator('#rule-min-uppercase').fill('2');
+    assert.equal((await locator('#generated-password').inputValue()).length, 20);
+    await page.waitForFunction(() => chrome.storage.local.get('securityHubRules').then(data => data.securityHubRules.minUppercase === 2));
+    assert.equal(await locator('#legacy-passwords').isVisible(), false);
+    console.log('PASS password minimums restore, validate and persist');
+
+    // Controls without an implementation stay absent, and actions share the product typeface.
+    assert.equal(await locator('#security-nuke-btn, .wg-password-unavailable').count(), 0);
     assert.equal(await locator('#focus-blocked-sites').getAttribute('placeholder'), 'facebook.com\nyoutube.com');
     const fonts = await page.evaluate(() => [...new Set([...document.querySelectorAll('.wg-module :is(.btn, .btn-text)')]
       .map(button => getComputedStyle(button).fontFamily))]);

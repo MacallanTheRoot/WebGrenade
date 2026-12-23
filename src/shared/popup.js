@@ -995,16 +995,39 @@ async function clearColorHistory() {
 // MODULE 4: SECURITY HUB (Password Generator)
 // ============================================================================
 
+const passwordRulesKey = 'securityHubRules';
+const passwordSets = [
+  ['Uppercase', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'],
+  ['Lowercase', 'abcdefghijklmnopqrstuvwxyz'],
+  ['Numbers', '0123456789'],
+  ['Symbols', '!@#$%^&*()_+-=[]{}|;:,.<>?']
+].map(([name, chars]) => ({ chars, include: `include${name}`, minimum: `min${name}`,
+  toggle: `include-${name.toLowerCase()}`, field: `rule-min-${name.toLowerCase()}` }));
+
+function boundedInteger(value, min, max) {
+  const number = Number.parseInt(value, 10);
+  return Number.isNaN(number) ? min : Math.max(min, Math.min(max, number));
+}
+
+function readPasswordRules() {
+  const rules = { length: boundedInteger(document.getElementById('password-length').value, 8, 64) };
+  for (const set of passwordSets) {
+    rules[set.include] = document.getElementById(set.toggle).checked;
+    rules[set.minimum] = boundedInteger(document.getElementById(set.field).value, 0, 64);
+  }
+  return rules;
+}
+
 function initializeSecurityHub() {
-  const generateBtn = document.getElementById('generate-password-btn');
   const copyBtn = document.getElementById('copy-password-btn');
   const lengthSlider = document.getElementById('password-length');
   const lengthValue = document.getElementById('password-length-value');
+  let changed = false;
 
-  // Initialize with a password
   generatePassword();
+  showLegacyPasswords().catch(() => showToast('Could not read saved passwords', 'error'));
 
-  generateBtn?.addEventListener('click', generatePassword);
+  document.getElementById('generate-password-btn').addEventListener('click', generatePassword);
   copyBtn?.addEventListener('click', async () => {
     const password = document.getElementById('generated-password').value;
     if (password) {
@@ -1013,49 +1036,97 @@ function initializeSecurityHub() {
     }
   });
 
-  lengthSlider?.addEventListener('input', () => {
+  const update = () => {
+    changed = true;
     lengthValue.textContent = lengthSlider.value;
     generatePassword();
-  });
+    chrome.storage.local.set({ [passwordRulesKey]: readPasswordRules() })
+      .catch(() => showToast('Could not save password settings', 'error'));
+  };
+  lengthSlider.addEventListener('input', update);
+  for (const set of passwordSets) {
+    document.getElementById(set.toggle).addEventListener('change', update);
+    document.getElementById(set.field).addEventListener('input', update);
+  }
 
-  // Re-generate on option change
-  document.querySelectorAll('#include-uppercase, #include-lowercase, #include-numbers, #include-symbols')
-    .forEach(checkbox => {
-      checkbox.addEventListener('change', generatePassword);
+  chrome.storage.local.get(passwordRulesKey).then(({ [passwordRulesKey]: saved }) => {
+    if (changed || !saved || typeof saved !== 'object') return;
+    lengthSlider.value = boundedInteger(saved.length ?? 16, 8, 64);
+    lengthValue.textContent = lengthSlider.value;
+    for (const set of passwordSets) {
+      document.getElementById(set.toggle).checked = saved[set.include] !== false;
+      document.getElementById(set.field).value = boundedInteger(saved[set.minimum], 0, 64);
+    }
+    generatePassword();
+  }).catch(() => showToast('Could not read password settings', 'error'));
+}
+
+// Published versions through 4.2.0 saved generated passwords. Keep them reachable until the user deletes them.
+async function showLegacyPasswords() {
+  const key = 'securityHubPasswordHistory';
+  const section = document.getElementById('legacy-passwords');
+  const { [key]: saved } = await chrome.storage.local.get(key);
+  const passwords = (Array.isArray(saved) ? saved : []).map(item => item?.password)
+    .filter(password => typeof password === 'string' && password);
+  section.hidden = !passwords.length;
+  if (!passwords.length) return;
+
+  document.getElementById('legacy-passwords-list').replaceChildren(...passwords.map(password => {
+    const row = document.createElement('li');
+    const text = document.createElement('code');
+    text.textContent = password;
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'btn-text';
+    copy.textContent = 'Copy';
+    copy.setAttribute('aria-label', `Copy ${password}`);
+    copy.addEventListener('click', async () => {
+      const copied = await copyToClipboard(password);
+      showToast(copied ? 'Password copied.' : 'Clipboard unavailable.', copied ? 'success' : 'error');
     });
+    row.append(text, copy);
+    return row;
+  }));
+  document.getElementById('legacy-passwords-clear').onclick = async () => {
+    if (!confirm('Delete the passwords saved by the earlier version?')) return;
+    try {
+      await chrome.storage.local.remove(key);
+    } catch {
+      showToast('Could not delete saved passwords', 'error');
+      return;
+    }
+    section.hidden = true;
+    document.getElementById('generate-password-btn').focus();
+    showToast('Saved passwords deleted', 'success');
+  };
 }
 
 function generatePassword() {
-  const length = parseInt(document.getElementById('password-length').value);
-  const includeUppercase = document.getElementById('include-uppercase').checked;
-  const includeLowercase = document.getElementById('include-lowercase').checked;
-  const includeNumbers = document.getElementById('include-numbers').checked;
-  const includeSymbols = document.getElementById('include-symbols').checked;
-
-  let charset = '';
-  if (includeUppercase) charset += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  if (includeLowercase) charset += 'abcdefghijklmnopqrstuvwxyz';
-  if (includeNumbers) charset += '0123456789';
-  if (includeSymbols) charset += '!@#$%^&*()_+-=[]{}|;:,.<>?';
-
-  if (charset.length === 0) {
-    document.getElementById('generated-password').value = '';
+  const rules = readPasswordRules();
+  const output = document.getElementById('generated-password');
+  const status = document.getElementById('password-rule-status');
+  const sets = passwordSets.filter(set => rules[set.include]);
+  const required = sets.reduce((sum, set) => sum + rules[set.minimum], 0);
+  status.textContent = !sets.length ? 'Select at least one character type.'
+    : required > rules.length ? `The minimums need ${required} characters. Increase the length or lower a minimum.` : '';
+  if (status.textContent) {
+    output.value = '';
     updateStrengthMeter(0, 'none');
     return;
   }
 
-  let password = '';
-  const array = new Uint32Array(length);
-  crypto.getRandomValues(array);
-
-  for (let i = 0; i < length; i++) {
-    password += charset[array[i] % charset.length];
+  const random = max => crypto.getRandomValues(new Uint32Array(1))[0] % max;
+  const charset = sets.map(set => set.chars).join('');
+  const characters = sets.flatMap(set => Array.from({ length: rules[set.minimum] }, () => set.chars[random(set.chars.length)]));
+  while (characters.length < rules.length) characters.push(charset[random(charset.length)]);
+  for (let index = characters.length - 1; index > 0; index--) {
+    const other = random(index + 1);
+    [characters[index], characters[other]] = [characters[other], characters[index]];
   }
-
-  document.getElementById('generated-password').value = password;
+  output.value = characters.join('');
 
   // Calculate and display strength
-  const strength = calculatePasswordStrength(password, charset.length);
+  const strength = calculatePasswordStrength(output.value, charset.length);
   updateStrengthMeter(strength.score, strength.label);
 }
 
@@ -1148,6 +1219,7 @@ function initializeCookieManager() {
   addBtn?.addEventListener('click', showAddCookieForm);
   deleteAllBtn?.addEventListener('click', deleteAllCookies);
   exportBtn?.addEventListener('click', exportCookiesToJSON);
+  document.getElementById('export-curl-btn').addEventListener('click', exportCookiesAsCurl);
   importBtn?.addEventListener('click', openImportModal);
   saveCookieBtn?.addEventListener('click', saveCookie);
   cancelEditBtn?.addEventListener('click', cancelEdit);
@@ -1332,6 +1404,25 @@ async function exportCookiesToJSON() {
 
   } catch {
     showToast('Failed to export cookies', 'error');
+  }
+}
+
+// The command holds site-controlled text, so every value is a single-quoted POSIX shell word.
+async function exportCookiesAsCurl() {
+  try {
+    const response = await chrome.runtime.sendMessage({ action: 'getCookies', url: state.currentUrl });
+    if (!Array.isArray(response?.cookies)) throw new Error('Cookie export failed');
+    if (!response.cookies.length) {
+      showToast('No cookies to export', 'warning');
+      return;
+    }
+    const quote = text => `'${text.replaceAll("'", "'\\''")}'`;
+    const header = response.cookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ');
+    const command = `curl -H ${quote(`Cookie: ${header}`)} ${quote(new URL(state.currentUrl).origin)}`;
+    if (!await copyToClipboard(command)) throw new Error('Clipboard unavailable');
+    showToast('cURL command copied. It contains your cookies.', 'success');
+  } catch {
+    showToast('Failed to build the cURL command', 'error');
   }
 }
 

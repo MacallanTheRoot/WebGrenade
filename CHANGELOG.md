@@ -8,5 +8,7 @@
 - Focus Timer keeps accurate time while the popup is closed and after a browser restart.
 - External services run only after the matching action is selected. Firefox adds data sharing consent.
 - Editing a cookie keeps its encoded value, SameSite state and exact expiry unless you change them. The expiry field uses local time.
-- Removed the cURL export, password rule and password history controls, which had no working implementation.
+- Notes, Focus durations, password rules and other settings from 4.2.0 carry over.
+- Generated passwords are no longer saved. Passwords saved by 4.2.0 stay visible in Security Hub until you delete them.
+- Removed sending a page to Obsidian, full-page Markdown capture and the button that cleared all local data. Copy as Markdown now copies the page title and link.
 - Improved keyboard use, reduced motion, high zoom and forced colors support.

@@ -15,6 +15,7 @@ function preferences(initial) {
       storage: { local: {
         get: async keys => Object.fromEntries([keys].flat().filter(key => key in stored).map(key => [key, stored[key]])),
         set: async data => Object.assign(stored, data),
+        remove: async key => { delete stored[key]; },
       } },
       runtime: { sendMessage: async data => { sent.push(data); return { success: true }; } },
     },
@@ -54,4 +55,29 @@ test('empty notes initialize and a save can be read by a new popup without chang
   const reopened = preferences(fixture.stored);
   await vm.runInContext('initializeNotes()', reopened.context);
   assert.equal(reopened.fields.get('quick-notes-textarea').value, 'Synthetic note');
+});
+
+test('notes saved by 4.2.0 move to the current key once without replacing newer text', async () => {
+  const editor = fixture => fixture.fields.get('quick-notes-textarea').value;
+  const load = async stored => {
+    const fixture = preferences(stored);
+    await vm.runInContext('initializeNotes()', fixture.context);
+    return fixture;
+  };
+  const upgraded = await load({ quickNotesText: 'Published note\nالعربية' });
+  assert.equal(editor(upgraded), 'Published note\nالعربية');
+  assert.deepEqual(upgraded.stored, { quickNotes: 'Published note\nالعربية' });
+  assert.equal(editor(await load(upgraded.stored)), 'Published note\nالعربية');
+  assert.equal(editor(await load({ quickNotes: 'Newer', quickNotesText: 'Published' })), 'Newer\n\nPublished');
+  // An interrupted upgrade can leave both keys behind.
+  assert.equal(editor(await load({ quickNotes: 'Published', quickNotesText: 'Published' })), 'Published');
+});
+
+test('text typed before notes finish loading follows the saved text and is stored', async () => {
+  const fixture = preferences({ quickNotes: 'Saved' });
+  const loading = vm.runInContext('initializeNotes()', fixture.context);
+  fixture.fields.get('quick-notes-textarea').value = '!';
+  await loading;
+  await fixture.fields.get('quick-notes-save-btn').handlers.click();
+  assert.equal(fixture.stored.quickNotes, 'Saved!');
 });

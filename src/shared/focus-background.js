@@ -7,6 +7,8 @@
   const recoveryName = 'wg-focus-recovery';
   const stateKey = 'focusTimerState';
   const sitesKey = 'focusBlockedSites';
+  // Published versions through 4.2.0 kept the chosen durations here.
+  const legacyConfigKey = 'focusTimerConfig';
   const minute = 60_000;
   const maxTimestamp = 8_640_000_000_000_000;
   const ruleId = 3000;
@@ -40,7 +42,8 @@
       runIdPattern.test(name.slice(alarmPrefix.length));
   }
 
-  function restore(saved, now) {
+  function restore(saved, now, legacyConfig) {
+    const durations = saved?.version === undefined && legacyConfig || saved;
     const state = {
       version: 2,
       status: 'idle',
@@ -49,8 +52,8 @@
       startedAt: null,
       deadline: null,
       remainingMs: 0,
-      focusMinutes: duration(saved?.focusMinutes, 120, 25),
-      breakMinutes: duration(saved?.breakMinutes, 60, 5)
+      focusMinutes: duration(durations?.focusMinutes, 120, 25),
+      breakMinutes: duration(durations?.breakMinutes, 60, 5)
     };
     if (!['focus', 'break'].includes(saved?.phase)) return state;
 
@@ -210,14 +213,14 @@
   }
 
   async function reconcile(command, payload, alarm) {
-    const data = await api.storage.local.get([stateKey, sitesKey]);
+    const data = await api.storage.local.get([stateKey, sitesKey, legacyConfigKey]);
     const saved = data[stateKey];
     const changes = {};
     let sites = normalizeSites(data[sitesKey]);
     let ignoredSites = 0;
     let inputError;
     const now = Date.now();
-    const restored = restore(saved, now);
+    const restored = restore(saved, now, data[legacyConfigKey]);
     let state = restored;
     let transitioned = false;
     const recovery = alarm?.name === recoveryName;

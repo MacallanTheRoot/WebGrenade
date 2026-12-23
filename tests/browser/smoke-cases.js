@@ -51,7 +51,7 @@ async ({ name, origin }) => {
     },
     async notes() {
       await route('quicknotes');
-      await wait(() => !select('#quick-notes-textarea').readOnly, 'Notes editor did not initialize');
+      await wait(() => !select('#quick-notes-save-btn').disabled, 'Notes editor did not initialize');
       value('#quick-notes-textarea', 'Synthetic browser note');
       click('#quick-notes-save-btn');
       await wait(async () => (await chrome.storage.local.get('quickNotes')).quickNotes === 'Synthetic browser note',

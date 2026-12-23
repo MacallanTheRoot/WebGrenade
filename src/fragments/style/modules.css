@@ -237,6 +237,21 @@
   gap: var(--wg-space-2);
 }
 
+.wg-module .wg-password-rules { margin-block-start: var(--wg-space-4); }
+.wg-module .wg-password-rules legend { margin-block-end: var(--wg-space-2); color: var(--wg-secondary); font-size: var(--wg-type-body); }
+.wg-module .wg-password-rules .wg-module-fields { grid-template-columns: repeat(auto-fit, minmax(min(100%, 96px), 1fr)); }
+.wg-module #password-rule-status:not(:empty) { margin-block-start: var(--wg-space-2); color: var(--wg-warning); }
+.wg-module .wg-legacy-passwords { list-style: none; margin: var(--wg-space-3) 0 0; padding: 0; }
+.wg-module .wg-legacy-passwords li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--wg-space-3);
+  padding-block: var(--wg-space-2);
+  border-block-end: 1px solid var(--wg-line);
+}
+.wg-module .wg-legacy-passwords code { min-inline-size: 0; overflow-wrap: anywhere; font-family: var(--wg-mono); }
+
 /* Cookies uses rows with separate name, value, scope, and actions. */
 .wg-module #cookie-access-status:not(:empty) { color: var(--wg-secondary); margin-block-end: var(--wg-space-3); }
 .wg-module #cookie-domain-display { color: var(--wg-text); }

@@ -1,6 +1,6 @@
 # WebGrenade Privacy Policy
 
-**Effective Date:** March 22, 2026
+**Effective Date:** December 24, 2026
 
 ## 1. Introduction
 
@@ -34,9 +34,9 @@ Firefox offers optional browser-managed consent for visited URLs, website conten
 
 ## 3. Data Storage
 
-The extension stores settings, notes, the latest copied Markdown link, shortened-link history, download history, selected colors, RSS subscriptions, Focus state and a lyrics cache locally in the browser profile. Saved links can include queries and fragments. RapidAPI settings include the key, host, endpoint path and method. The key is stored in extension-local storage. It can be read by someone with access to the profile. Use the available clear or remove controls to manage saved feature data. The browser manages extension storage. Exported files remain in the location where you saved them.
+The extension stores settings, notes, the latest copied Markdown link, shortened-link history, download history, selected colors, RSS subscriptions, Focus state and a lyrics cache locally in the browser profile. Saved links can include queries and fragments. RapidAPI settings include the key, host, endpoint path and method. The key is stored in extension-local storage. It can be read by someone with access to the profile. Use the available clear or remove controls to manage saved feature data. Security Hub saves the generator's length and character rules, not the passwords it creates. WebGrenade 4.2.0 and earlier saved up to ten generated passwords. They remain in extension storage until you delete them in Security Hub. The browser manages extension storage. Exported files remain in the location where you saved them.
 
-QR previews and PNG export are generated in the extension and can work offline. The input stays in the popup unless you copy, export or separately submit it through another feature. PNG export saves an image to your device. Clipboard actions write to the system clipboard, where other applications may have access under the operating system's rules. Popup styling uses locally available fonts.
+QR previews and PNG export are generated in the extension and can work offline. The input stays in the popup unless you copy, export or separately submit it through another feature. PNG export saves an image to your device. Cookie exports copy cookie names and values, which can include sign-in tokens. Clipboard actions write to the system clipboard, where other applications may have access under the operating system's rules. Popup styling uses locally available fonts.
 
 ## 4. Data Sent When You Use External Features
 

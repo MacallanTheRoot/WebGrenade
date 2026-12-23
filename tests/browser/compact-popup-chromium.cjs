@@ -136,12 +136,15 @@ async function main() {
       }
       await page.locator(back).click();
     }
+    // Saved text loads asynchronously after its module opens.
+    const notesHold = value => page.waitForFunction(
+      expected => document.querySelector('#quick-notes-textarea').value === expected, value);
     await storageSet({ lastActiveModule: 'color', quickNotes: 'Synthetic saved note <b>literal</b>' });
     await load();
     await isRoute('color');
     await page.locator(back).click();
     await page.locator('#wg-compact-favorites button[data-popup-route=quicknotes]').click();
-    assert.equal(await page.locator('#quick-notes-textarea').inputValue(), 'Synthetic saved note <b>literal</b>');
+    await notesHold('Synthetic saved note <b>literal</b>');
     pass('every module, saved module restoration, Settings readiness and notes continuity');
 
     await openHome();
@@ -154,7 +157,7 @@ async function main() {
     const editor = page.locator('#quick-notes-textarea');
     assert.equal(await editor.evaluate(element => document.activeElement === element), true);
     const edited = 'Synthetic saved note <b>literal</b>!';
-    assert.equal(await editor.inputValue(), edited);
+    await notesHold(edited);
     await page.waitForFunction(value => chrome.storage.local.get('quickNotes').then(saved => saved.quickNotes === value), edited);
     await load();
     await isRoute('quicknotes');

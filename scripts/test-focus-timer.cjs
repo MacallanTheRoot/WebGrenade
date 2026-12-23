@@ -276,6 +276,19 @@ for (const distribution of ['chrome', 'firefox']) {
     assert.equal(f.alarms.size, 0);
   });
 
+  run('durations saved by 4.2.0 replace its default state and yield to later choices', async () => {
+    for (const focusTimerState of [undefined, { isRunning: false, isPaused: false, phase: 'idle', remainingMs: 0,
+      focusMinutes: 25, breakMinutes: 5 }]) {
+      const f = setup({ focusTimerConfig: { focusMinutes: 50, breakMinutes: 10 }, ...(focusTimerState && { focusTimerState }) });
+      f.boot();
+      const { state } = await f.command();
+      assert.deepEqual([state.focusMinutes, state.breakMinutes], [50, 10]);
+      await f.command('start', { focusMinutes: 30, breakMinutes: 6 });
+      const later = (await f.command('reset')).state;
+      assert.deepEqual([later.focusMinutes, later.breakMinutes], [30, 6]);
+    }
+  });
+
   run('an interrupted blocking update is reconciled by the one named recovery alarm', async () => {
     const f = setup({ focusBlockedSites: ['blocked.example'] });
     f.boot();

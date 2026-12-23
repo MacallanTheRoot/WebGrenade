@@ -81,6 +81,23 @@ function initializeMarkdownCopier() {
   });
 }
 
+// Published versions through 4.2.0 stored the scratchpad under quickNotesText.
+async function loadNotes() {
+  const read = async () => {
+    const { quickNotes, quickNotesText } = await chrome.storage.local.get(['quickNotes', 'quickNotesText']);
+    const notes = typeof quickNotes === 'string' ? quickNotes : '';
+    if (typeof quickNotesText !== 'string') return notes;
+    const missing = quickNotesText.trim() && !notes.includes(quickNotesText);
+    const merged = missing ? [notes, quickNotesText].filter(Boolean).join('\n\n') : notes;
+    if (merged !== notes) await chrome.storage.local.set({ quickNotes: merged });
+    // Remove the old copy only after the current key holds its text.
+    await chrome.storage.local.remove('quickNotesText');
+    return merged;
+  };
+  // The popup and a dashboard tab can open together.
+  return globalThis.navigator?.locks ? navigator.locks.request('wg-notes-upgrade', read) : read();
+}
+
 async function initializeNotes(renderPreview) {
   const notes = document.getElementById('quick-notes-textarea');
   const save = document.getElementById('quick-notes-save-btn');
@@ -88,24 +105,25 @@ async function initializeNotes(renderPreview) {
   const clear = document.getElementById('quick-notes-clear-btn');
   const status = document.getElementById('quick-notes-status');
   const controls = [save, append, clear];
-  // Keep the editor focusable from the command menu while its saved text loads.
-  notes.readOnly = true;
+  // The editor accepts typing while its saved text loads. Early input continues after that text.
   controls.forEach(control => control.disabled = true);
   let writeTail = Promise.resolve();
   let pending = 0;
   let unsaved = false;
+  let early = '';
 
   try {
-    const { quickNotes = '' } = await chrome.storage.local.get('quickNotes');
-    notes.value = typeof quickNotes === 'string' ? quickNotes : '';
+    const saved = await loadNotes();
+    early = notes.value;
+    notes.value = saved + early;
     renderPreview?.(notes.value);
   } catch (error) {
+    notes.readOnly = true;
     renderPreview?.('', true);
     status.textContent = 'Could not load notes. Reopen to retry.';
     showToast(`Could not load notes: ${error.message}`, 'error');
     return;
   }
-  notes.readOnly = false;
   controls.forEach(control => control.disabled = false);
 
   if (renderPreview) {
@@ -140,6 +158,7 @@ async function initializeNotes(renderPreview) {
   }
 
   notes.addEventListener('input', persistNotes);
+  if (early) persistNotes();
   save.addEventListener('click', async () => {
     if (await persistNotes()) showToast('Notes saved.', 'success');
   });
