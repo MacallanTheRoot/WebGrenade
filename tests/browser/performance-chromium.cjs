@@ -1,6 +1,6 @@
 // An opt-in local benchmark. Keep browser suites and other loads off the host while it runs.
 const assert = require('node:assert/strict');
-const { mkdtemp, writeFile, rm } = require('node:fs/promises');
+const { mkdtemp, readFile, writeFile, rm } = require('node:fs/promises');
 const { tmpdir, platform, arch } = require('node:os');
 const { join, resolve } = require('node:path');
 const { performance } = require('node:perf_hooks');
@@ -158,8 +158,13 @@ async function run(extension, runIndex) {
     }
     return { browser: context.browser()?.version(), startup, interactions, idle, requests, errors };
   } finally {
-    await context?.close();
-    await rm(profile, { recursive: true, force: true });
+    try {
+      await context?.close();
+    } catch (error) {
+      if (context?.browser()?.isConnected()) throw error;
+    } finally {
+      await rm(profile, { recursive: true, force: true });
+    }
   }
 }
 
@@ -170,7 +175,18 @@ async function run(extension, runIndex) {
     rounds, cpuRate, audit, compact: [380, 560], full: [1440, 900], deviceScaleFactor: 1 }, blocks: [] };
   const blocks = candidate === '-' ? [['parent', parent]] :
     [['parent', parent], ['candidate', candidate], ['candidate', candidate], ['parent', parent]];
+  if (process.env.WG_PERF_RESUME === '1') {
+    const saved = JSON.parse(await readFile(resolve(output), 'utf8'));
+    assert.deepEqual(saved.environment, data.environment);
+    for (const [index, block] of saved.blocks.entries()) {
+      assert.equal(block.label, blocks[index]?.[0]);
+      assert.deepEqual(block.requests, []);
+      assert.deepEqual(block.errors, []);
+      data.blocks.push(block);
+    }
+  }
   for (const [index, [label, root]] of blocks.entries()) {
+    if (index < data.blocks.length) continue;
     console.log(`Block ${index + 1}: ${label}`);
     data.blocks.push({ label, ...await run(root, index) });
     await writeFile(resolve(output), JSON.stringify(data, null, 2) + '\n');
