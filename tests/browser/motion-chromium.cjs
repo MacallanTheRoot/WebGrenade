@@ -50,7 +50,9 @@ async function run() {
     const rulerPosition = await page.locator('#focus-progress-ruler').evaluate(ruler => {
       WGDesign.setRulerProgress(ruler, .5);
       const pointer = getComputedStyle(ruler, '::after');
-      const offset = new DOMMatrixReadOnly(pointer.transform).m41 + parseFloat(pointer.width) / 2;
+      const pointerWidth = parseFloat(pointer.width) + parseFloat(pointer.borderLeftWidth) +
+        parseFloat(pointer.borderRightWidth);
+      const offset = new DOMMatrixReadOnly(pointer.transform).m41 + pointerWidth / 2;
       const expected = ruler.clientWidth / 2;
       WGDesign.setRulerProgress(ruler, 0);
       return { offset, expected };
