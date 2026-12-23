@@ -315,6 +315,26 @@ class ArchiveTests(unittest.TestCase):
             entries = {row.split('  ', 1)[1] for row in bundle.read('SHA256SUMS').decode().splitlines()}
             self.assertEqual(entries, set(bundle.namelist()) - {'SHA256SUMS'})
 
+    def test_wg008a_revision_review_includes_correction_reports_only_in_r1(self):
+        parent_id, parent_source = self.fixture()
+        revision_id, revision_source = self.fixture()
+        parent = self.archive(parent_id, parent_source, 'WG-008A')
+        revision = self.archive(revision_id, revision_source, 'WG-008A-R1')
+        self.assertEqual(revision.parent, parent.parent / 'R1')
+        reports = archiver.REVISION_REPORTS[('WG-008A', 'R1')]
+        for directory in (parent.parent, revision.parent):
+            for name in reports | {'PRIVATE-DRAFT.md'}:
+                (directory / name).write_text('Synthetic evidence')
+        self.archive(parent_id, parent_source, 'WG-008A', review=True)
+        self.archive(revision_id, revision_source, 'WG-008A-R1', review=True)
+        with zipfile.ZipFile(parent.parent / 'WG-008A-REVIEW.zip') as bundle:
+            self.assertTrue(reports.isdisjoint(bundle.namelist()))
+        with zipfile.ZipFile(revision.parent / 'WG-008A-R1-REVIEW.zip') as bundle:
+            self.assertLessEqual(reports, set(bundle.namelist()))
+            self.assertNotIn('PRIVATE-DRAFT.md', bundle.namelist())
+            self.assertNotIn(revision.name, bundle.namelist())
+        self.assert_checksums(revision.parent)
+
     def test_concurrent_archives(self):
         uid, source = self.fixture()
         uid_other, source_other = self.fixture()

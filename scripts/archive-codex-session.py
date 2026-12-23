@@ -86,6 +86,14 @@ PHASE_REPORTS = {
 }
 
 
+REVISION_REPORTS = {
+    ('WG-008A', 'R1'): {
+        'FIREFOX-ESR-ROOT-CAUSE.md', 'VISUAL-READINESS.md', 'SETTINGS-REGRESSION.md',
+        'ARTWORK-COMPARISON.md', 'ARTWORK-EXPORT.md', 'TIMER-TYPOGRAPHY.md', 'COMPONENT-POLISH.md',
+    },
+}
+
+
 def redact(value):
     if isinstance(value, dict):
         return {key: REDACTED if key in PRIVATE_FIELDS or SECRET_FIELD.fullmatch(key) else redact(item)
@@ -287,8 +295,11 @@ def review_bundle(directory, share, session_id, snapshot, records, closed, compl
     }
     atomic_write(directory / 'test-archive-snapshot.json', (json.dumps(status, indent=2) + '\n').encode())
 
-    bundle_name = f'{directory.parent.name}-{directory.name}-REVIEW.zip' if REVISION.fullmatch(directory.name) else f'{directory.name}-REVIEW.zip'
-    reports = REVIEW_REPORTS | PHASE_REPORTS.get(directory.parent.name if REVISION.fullmatch(directory.name) else directory.name, set())
+    revision = directory.name if REVISION.fullmatch(directory.name) else None
+    phase = directory.parent.name if revision else directory.name
+    identifier = f'{phase}-{revision}' if revision else phase
+    bundle_name = f'{identifier}-REVIEW.zip'
+    reports = REVIEW_REPORTS | PHASE_REPORTS.get(phase, set()) | REVISION_REPORTS.get((phase, revision), set())
     allowed = [path for path in directory.iterdir() if path.is_file() and not path.is_symlink() and (
         path.name in reports or re.fullmatch(r'test-[a-z0-9-]+\.(?:log|json|py|cjs|txt)', path.name)
     )]
