@@ -27,6 +27,7 @@ async function main() {
   const requests = [];
   const errors = [];
   const results = [];
+  const nativePaint = [];
   const server = createServer((request, response) => {
     response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     response.end(`<!doctype html><meta charset=utf-8><title>${request.url === '/long' ? title : 'Field Manual'}</title>
@@ -224,6 +225,7 @@ async function main() {
         const { targetInfos } = await cdp.send('Target.getTargets', { filter: [{ type: 'tab' }] });
         const tab = targetInfos.find(item => item.url === fixture.url());
         assert.ok(tab);
+        const started = performance.now();
         await cdp.send('Extensions.triggerAction', { id: extId, targetId: tab.targetId });
         await page.waitForFunction(() => {
           const popup = chrome.extension.getViews({ type: 'popup' })[0];
@@ -240,8 +242,11 @@ async function main() {
             context: popup.document.querySelector('#wg-compact-context').dataset.contextReady,
             title: popup.document.querySelector('#wg-compact-page-title').textContent,
             injectedMarkup: popup.document.querySelector('#wg-compact-page-title img') !== null,
-            external: popup.performance.getEntriesByType('resource').filter(item => /^https?:/.test(item.name)).length };
+            external: popup.performance.getEntriesByType('resource').filter(item => /^https?:/.test(item.name)).length,
+            firstContentfulPaint: popup.performance.getEntriesByName('first-contentful-paint')[0]?.startTime };
         });
+        nativePaint.push({ scenario: name, dispatchToPaintOpportunity: performance.now() - started,
+          firstContentfulPaint: dimensions.firstContentfulPaint });
         assert.ok(dimensions.w >= 376 && dimensions.w <= 380, JSON.stringify(dimensions));
         assert.ok(dimensions.h >= 556 && dimensions.h <= 580, JSON.stringify(dimensions));
         assert.equal(dimensions.scroll, dimensions.client, JSON.stringify(dimensions));
@@ -345,7 +350,7 @@ async function main() {
     assert.deepEqual(errors, []);
     pass('zero external document requests and zero extension errors');
   } finally {
-    await writeFile(join(output, 'compact-results.json'), JSON.stringify({ results, errors, requests }, null, 2) + '\n');
+    await writeFile(join(output, 'compact-results.json'), JSON.stringify({ results, errors, requests, nativePaint }, null, 2) + '\n');
     await context?.close();
     server.close();
     await rm(profile, { recursive: true, force: true });

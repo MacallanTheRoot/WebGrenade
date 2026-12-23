@@ -14,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+from time import monotonic
 
 from PIL import ImageGrab
 from check_settings_pixels import check_pixels
@@ -207,6 +208,7 @@ class NativePopup:
           return [Math.round(mozInnerScreenX + r.x + r.width / 2), Math.round(mozInnerScreenY + r.y + r.height / 2)];
         """)
         self.event('physical toolbar click', point=point, selected=closed['selected'])
+        started = monotonic()
         self.keys(point=point)
         state = self.fx.wait(self.driver, lambda _: (state if (state := self.state())['panel'] == 'open' else False))
         self.view = state['view']
@@ -216,6 +218,7 @@ class NativePopup:
         assert 376 <= data['width'] <= 380 and data['bodyWidth'] == data['width'], data
         assert abs(data['height'] - height) <= (6 if height == 560 else 0), data
         self.capture(None, data)
+        self.evidence['open_to_paint_ms'].append({'route': route, 'ms': (monotonic() - started) * 1000})
         return data
 
     def finish_closure(self, reason):
@@ -556,7 +559,7 @@ def main():
         'harness_revision': sha256(Path(__file__).read_bytes()).hexdigest(),
         'package_sha256': sha256(args.package.read_bytes()).hexdigest(),
         'scenarios': [], 'timeline': [], 'unexpected_closures': [],
-        'console_errors': [], 'first_failure': None, 'disposition': 'FAIL',
+        'console_errors': [], 'open_to_paint_ms': [], 'first_failure': None, 'disposition': 'FAIL',
     }
     try:
         with tempfile.TemporaryDirectory(prefix='wg-native-firefox-') as scratch, \
