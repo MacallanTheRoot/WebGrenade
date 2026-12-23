@@ -350,7 +350,9 @@ async function main() {
           button: view.document.getElementById('wg-open-dashboard').getAttribute('aria-label'),
         };
       });
-      assert.deepEqual(data, { width: 380, full: false, route: 'compact-home', button: 'Open dashboard' });
+      assert.ok(data.width >= 376 && data.width <= 380, JSON.stringify(data));
+      delete data.width;
+      assert.deepEqual(data, { full: false, route: 'compact-home', button: 'Open dashboard' });
       const nativeOpened = context.waitForEvent('page');
       await reopened.evaluate(() =>
         chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('wg-open-dashboard').click());

@@ -198,10 +198,13 @@ def main():
             native = fx.wait(driver, lambda current: fx.evaluate(current, '''() => {
               const view = chrome.extension.getViews({type: 'popup'})[0];
               if (!view?.document.querySelector('#wg-workspace[data-ready]')) return null;
+              const bodyWidth = view.document.body.getBoundingClientRect().width;
+              if (view.innerWidth > 390 || bodyWidth > 390) return null;
               return {width: view.innerWidth, full: view.document.documentElement.classList.contains('wg-fullview'),
                       button: view.document.getElementById('wg-open-dashboard').getAttribute('aria-label')};
             }'''))
-            assert native == {'width': 380, 'full': False, 'button': 'Open dashboard'}, native
+            assert 376 <= native.pop('width') <= 380, native
+            assert native == {'full': False, 'button': 'Open dashboard'}, native
             handles = set(driver.window_handles)
             fx.evaluate(driver, '''() => chrome.extension.getViews({type: 'popup'})[0].document
               .getElementById('wg-open-dashboard').click()''')

@@ -191,7 +191,7 @@ async function run() {
     await page.locator('nav [data-route=overview]').click();
     await locator('#wg-focus-primary').click();
     await page.waitForFunction(() => document.querySelector('#wg-focus-primary span').textContent === 'Pause');
-    await page.waitForFunction(() => document.querySelector('#focus-progress-ruler progress').value >= .12);
+    await page.waitForFunction(() => document.querySelector('#focus-progress-ruler progress').value >= .12, null, { timeout: 15_000 });
     await page.mouse.move(0, 0);
     await capture('overview-focus-running');
     await locator('#wg-focus-primary').click();

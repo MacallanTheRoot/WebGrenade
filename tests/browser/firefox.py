@@ -41,7 +41,7 @@ def required(program, setting):
     return binary
 
 
-def start(downloads, *, legacy=False):
+def start(downloads, *, legacy=False, headed=False):
     executable = required('firefox-esr' if EDITION == 'esr' else 'firefox',
                           'WG_FIREFOX_ESR_BINARY' if EDITION == 'esr' else 'WG_FIREFOX_BINARY')
     version = subprocess.check_output([executable, '--version'], text=True).strip()
@@ -50,7 +50,8 @@ def start(downloads, *, legacy=False):
     options = webdriver.FirefoxOptions()
     options.binary_location = executable
     options.page_load_strategy = 'eager'
-    options.add_argument('-headless')
+    if not headed:
+        options.add_argument('-headless')
     for key, value in {
         'extensions.webextensions.uuids': json.dumps({ADDON: EXTENSION}),
         'network.proxy.type': 1, 'network.proxy.http': PROXY.hostname, 'network.proxy.http_port': PROXY.port,
@@ -164,12 +165,13 @@ def run_smoke(driver, downloads, name):
 
 def run_extension_errors(driver):
     with driver.context('chrome'):
-        count = driver.execute_script('''
+        errors = driver.execute_script('''
             return Services.console.getMessageArray().filter(message =>
                 message instanceof Ci.nsIScriptError && !(message.flags & (Ci.nsIScriptError.warningFlag | Ci.nsIScriptError.infoFlag)) &&
-                message.sourceName?.startsWith(arguments[0])).length;
+                message.sourceName?.startsWith(arguments[0])).map(message =>
+                    [message.sourceName, message.lineNumber, message.errorMessage]);
         ''', ROOT)
-    assert count == 0, f'{count} extension-origin script errors'
+    assert not errors, f'Extension-origin script errors: {errors}'
 
 
 def focus(driver, step, value=None):

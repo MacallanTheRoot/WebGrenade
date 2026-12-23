@@ -171,7 +171,7 @@ async function installed(work) {
     const page = context.pages()[0];
     const errors = checkPage(page);
     for (const [label, route, module, width, height] of [
-      ['popup', '', 'compact-home', 380, 560], ['dashboard', '?view=full', 'media', 1440, 900],
+      ['popup', '', 'compact-home', 380, 560], ['dashboard', '?view=full&module=media', 'media', 1440, 900],
       ['settings', '?view=full&module=settings', 'settings', 1440, 900],
       ['utilities', '?view=full', 'utils', 1440, 900], ['dense', '?view=full', 'password', 1280, 800],
       ['dashboard-1024', '?view=full', 'media', 1024, 768],

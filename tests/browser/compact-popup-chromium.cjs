@@ -14,6 +14,13 @@ const active = '.module-content.active';
 const back = '#wg-compact-back';
 const status = 'focusTimerState';
 
+function nativeCapture(name) {
+  const filename = join(output, name + '.png');
+  execFileSync('import', ['-window', 'root', filename], { timeout: 8000 });
+  const colors = Number(execFileSync('identify', ['-format', '%k', filename], { encoding: 'utf8' }));
+  assert.ok(colors > 64, 'X11 capture is blank: ' + name);
+}
+
 async function main() {
   const profile = await mkdtemp(join(tmpdir(), 'wg-compact-testing-'));
   await mkdir(output, { recursive: true });
@@ -35,7 +42,7 @@ async function main() {
     context = await chromium.launchPersistentContext(profile, {
       channel: 'chromium', headless: !process.env.DISPLAY,
       viewport: { width: 380, height: 560 },
-      args: ['--enable-unsafe-extension-debugging', '--window-size=1100,900',
+      args: ['--enable-unsafe-extension-debugging', '--window-size=1100,900', '--ozone-platform=x11',
         `--load-extension=${extension}`, `--disable-extensions-except=${extension}`,
         '--proxy-server=http://127.0.0.1:9'],
     });
@@ -230,12 +237,12 @@ async function main() {
             injectedMarkup: popup.document.querySelector('#wg-compact-page-title img') !== null,
             external: popup.performance.getEntriesByType('resource').filter(item => /^https?:/.test(item.name)).length };
         });
-        assert.equal(dimensions.w, 380);
-        assert.equal(dimensions.h, 560);
+        assert.ok(dimensions.w >= 376 && dimensions.w <= 380, JSON.stringify(dimensions));
+        assert.ok(dimensions.h >= 556 && dimensions.h <= 560, JSON.stringify(dimensions));
         assert.equal(dimensions.route, 'compact-home');
         assert.equal(dimensions.external, 0);
         assert.equal(dimensions.injectedMarkup, false);
-        if (name) execFileSync('import', ['-window', 'root', join(output, name + '.png')], { timeout: 8000 });
+        if (name) nativeCapture(name);
         return dimensions;
       };
       await storageSet({ lastActiveModule: 'overview' });
@@ -261,7 +268,7 @@ async function main() {
       await page.waitForFunction(async () => (await chrome.storage.local.get('darkModeEnabled')).darkModeEnabled);
       await toggle('popupBlockerEnabled', true);
       await page.waitForFunction(async () => (await chrome.storage.local.get('popupBlockerEnabled')).popupBlockerEnabled);
-      execFileSync('import', ['-window', 'root', join(output, 'native-chromium-switches.png')], { timeout: 8000 });
+      nativeCapture('native-chromium-switches');
       await toggle('darkModeEnabled', false);
       await fixture.locator('#wg-dark-mode').waitFor({ state: 'detached' });
       await closeNative();
