@@ -380,6 +380,17 @@ def review_bundle(directory, share, session_id, snapshot, records, closed, compl
     )]
     # Checksums inside the sharing bundle cover only included artifacts.
     files = {path.name: path.read_bytes() for path in [*allowed, share]}
+    if (phase, revision) == ('WG-008G', 'R1'):
+        for name in ('test-host-environment.sh', 'test-run-comparison.sh',
+                     'test-run-diagnostics.sh', 'test-run-verification.sh', 'BASELINE-PRODUCTION.patch'):
+            path = directory / name
+            if path.is_file() and not path.is_symlink():
+                files[name] = path.read_bytes()
+        raw = directory / 'raw'
+        if raw.is_dir() and not raw.is_symlink():
+            for path in raw.glob('*.json'):
+                if path.is_file() and not path.is_symlink():
+                    files[f'raw/{path.name}'] = path.read_bytes()
     files['SHA256SUMS'] = archive_checksums(files)
     data = io.BytesIO()
     with zipfile.ZipFile(data, 'w') as bundle:
