@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.3.1
+
+- The dashboard keeps working on the page you opened it from. Without a page, page tools are off and say why.
+- Switches show what runs on the current page. Right Click Unlocker can be turned off without a reload.
+- Page Cleaner no longer hides content whose class name only contains "ad-", such as "thread-list".
+- Feeds show readable text instead of HTML. Lyrics no longer start with Genius page text.
+- The Popup Blocker counter, volume booster and Picture-in-Picture report their real state.
+- Clearer messages for shortened links, trusted sites, cookies and User-Agent profiles.
+
 ## 4.3.0
 
 - Redesigned the dashboard and toolbar popup, with a customizable Overview and tool search.

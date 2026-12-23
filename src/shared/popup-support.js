@@ -42,7 +42,7 @@ async function initializeUserAgentSettings() {
       }
       profile.value = key;
       mask.checked = masking;
-      showToast(`User-Agent: ${key}`, 'success');
+      showToast(`User-Agent: ${profile.selectedOptions[0].textContent}`, 'success');
     } catch (error) {
       const { selectedUA = 'default', browserMaskEnabled = false } = await chrome.storage.local.get([
         'selectedUA', 'browserMaskEnabled'

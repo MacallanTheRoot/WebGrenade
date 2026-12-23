@@ -181,8 +181,8 @@ const WGCompact = (() => {
 function initializePageSwitches() {
   const status = document.getElementById('wg-compact-switch-status');
   const switches = [
-    { key: 'darkModeEnabled', id: 'toggle-dark-mode', suffix: 'DarkMode', label: 'Dark Mode' },
-    { key: 'popupBlockerEnabled', id: 'toggle-popup-killer', suffix: 'PopupBlocker', label: 'Popup Blocker' }
+    { key: 'darkModeEnabled', id: 'toggle-dark-mode', suffix: 'DarkMode', state: 'darkMode', label: 'Dark Mode' },
+    { key: 'popupBlockerEnabled', id: 'toggle-popup-killer', suffix: 'PopupBlocker', state: 'popupBlocker', label: 'Popup Blocker' }
   ];
   let available = false;
   let error = '';
@@ -190,15 +190,26 @@ function initializePageSwitches() {
   let pageUrl;
   const changed = new Set();
 
+  // A saved switch does not run on a page without access. Show the page's own state when it is readable.
+  async function readPage() {
+    const url = state.currentUrl;
+    for (const entry of switches) entry.page = undefined;
+    const page = await readPageState();
+    if (busy || !page || state.currentUrl !== url) return;
+    for (const entry of switches) entry.page = page[entry.state] === true;
+    render();
+  }
+
   function render() {
     if (pageUrl !== state.currentUrl) {
       pageUrl = state.currentUrl;
       error = '';
+      readPage();
     }
     const supported = Boolean(WGUrls.web(pageUrl));
     for (const entry of switches) {
       for (const input of entry.inputs) {
-        input.checked = entry.value === true;
+        input.checked = entry.page ?? entry.value === true;
         input.disabled = !supported || !available;
         if (busy) input.setAttribute('aria-disabled', 'true');
         else input.removeAttribute('aria-disabled');
@@ -215,7 +226,7 @@ function initializePageSwitches() {
     for (const input of entry.inputs) input.addEventListener('change', async () => {
       if (busy || !available || !WGUrls.web(state.currentUrl)) return render();
       const desired = input.checked;
-      const previous = entry.value === true;
+      const previous = entry.page ?? entry.value === true;
       const tabId = state.currentTab?.id;
       const url = state.currentUrl;
       const apply = enabled => sendToPage(tabId, { action: (enabled ? 'enable' : 'disable') + entry.suffix });
@@ -239,6 +250,7 @@ function initializePageSwitches() {
           throw new Error(error);
         }
         entry.value = desired;
+        entry.page = desired;
       } catch {
         error ||= `Could not apply ${entry.label}. Open a supported page from the toolbar and retry.`;
         if (!input.dataset.pageSwitch) showToast(error, 'warning');
@@ -258,6 +270,7 @@ function initializePageSwitches() {
       entry.value = changes[entry.key].newValue;
     }
     render();
+    if (!busy) readPage();
   };
   chrome.storage.onChanged.addListener(sync);
   window.addEventListener('pagehide', () => chrome.storage.onChanged.removeListener(sync), { once: true });

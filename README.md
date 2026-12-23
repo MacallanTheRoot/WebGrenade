@@ -3,10 +3,10 @@
 </div>
 
 <a name="en"></a>
-# 💣 WebGrenade v4.3.0
+# 💣 WebGrenade v4.3.1
 ### The Unified Power User Utility Suite
 
-![Version](https://img.shields.io/badge/version-4.3.0-orange?style=for-the-badge&logo=google-chrome)
+![Version](https://img.shields.io/badge/version-4.3.1-orange?style=for-the-badge&logo=google-chrome)
 ![Manifest](https://img.shields.io/badge/manifest-v3-green?style=for-the-badge&logo=webcomponents)
 ![License](https://img.shields.io/badge/license-MIT-orange?style=for-the-badge)
 ![Browser Support](https://img.shields.io/badge/browsers-chrome%20%7C%20firefox-blueviolet?style=for-the-badge)
@@ -21,7 +21,7 @@ Welcome to the official repository of **WebGrenade**, a comprehensive browser ut
 
 See [Testing WebGrenade](docs/TESTING.md) for local verification, browser regression tests and unsigned development packages.
 
-## 🛠️ What v4.3.0 Includes
+## 🛠️ What v4.3.1 Includes
 
 WebGrenade provides a wide array of tools to enhance browsing, development, and testing workflows. The current dashboard includes:
 
@@ -119,10 +119,10 @@ WebGrenade is open source. Contributions are welcome! If you find a bug or have 
 ---
 
 <a name="tr"></a>
-# 💣 WebGrenade v4.3.0
+# 💣 WebGrenade v4.3.1
 ### Birleşik İleri Düzey Kullanıcı Araç Seti
 
-![Version](https://img.shields.io/badge/version-4.3.0-orange?style=for-the-badge&logo=google-chrome)
+![Version](https://img.shields.io/badge/version-4.3.1-orange?style=for-the-badge&logo=google-chrome)
 ![Manifest](https://img.shields.io/badge/manifest-v3-green?style=for-the-badge&logo=webcomponents)
 ![License](https://img.shields.io/badge/license-MIT-orange?style=for-the-badge)
 ![Browser Support](https://img.shields.io/badge/browsers-chrome%20%7C%20firefox-blueviolet?style=for-the-badge)
@@ -136,7 +136,7 @@ Web geliştiricileri, QA test uzmanları ve ileri düzey kullanıcılar için ta
 
 Yerel doğrulama, tarayıcı testleri ve imzasız geliştirme paketleri için [test kılavuzuna](docs/TESTING.md) bakın.
 
-## 🛠️ 4.3.0 Sürümünde Neler Var?
+## 🛠️ 4.3.1 Sürümünde Neler Var?
 
 WebGrenade, tarama, geliştirme ve test iş akışlarınızı geliştirmek için geniş bir araç yelpazesi sunar. Mevcut pano şu modülleri içerir:
 

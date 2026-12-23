@@ -708,6 +708,13 @@
         }
     }
 
+    // The popup reads this in the same isolated world to show what runs on the page.
+    globalThis.wgPageState = () => ({
+        darkMode: Boolean(document.getElementById('wg-dark-mode')),
+        popupBlocker: Boolean(popupBlockerActive),
+        volume: volumeBoosterEnabled ? Math.round(targetGainValue * 100) : null
+    });
+
     const page = WGUrls.feed(window.location.href);
     const chromium = chrome.runtime.getURL('').startsWith('chrome-extension:');
     const originPattern = WGUrls.sitePattern(window.location.href, chromium);
@@ -765,7 +772,7 @@
         ].join(';');
 
         const heading = document.createElement('div');
-        heading.textContent = '\uD83D\uDCA3 WebGrenade blocked a popup.';
+        heading.textContent = 'WebGrenade blocked a popup.';
         heading.style.cssText = 'color:#ffffff;font-size:14px;font-weight:600;line-height:1.4;';
         toast.appendChild(heading);
 

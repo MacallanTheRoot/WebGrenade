@@ -80,7 +80,9 @@ let dashboardOpening = false;
 async function openFullViewDashboard() {
   if (dashboardOpening) return;
   dashboardOpening = true;
-  const url = chrome.runtime.getURL('popup.html?view=full');
+  // The dashboard keeps acting on the page the popup was opened on.
+  const source = isInjectableUrl(state.currentUrl) ? `#tab=${state.currentTab.id}` : '';
+  const url = chrome.runtime.getURL('popup.html?view=full') + source;
   try {
     await chrome.tabs.create({ url });
   } catch {
@@ -102,7 +104,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const access = checkPermissionAccess();
     const [stored] = await Promise.all([
       chrome.storage.local.get(keys),
-      full ? undefined : loadCurrentTab()
+      loadCurrentTab(full)
     ]);
     state.apiConfig = WGUrls.rapidConfig(stored);
     invalidSavedProvider = !state.apiConfig && Boolean(stored.apiKey || stored.apiHost);
@@ -140,8 +142,17 @@ document.addEventListener('DOMContentLoaded', async () => {
 // UTILITY FUNCTIONS
 // ============================================================================
 
-async function loadCurrentTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+// Read before routing replaces the URL. Session storage keeps the source across a dashboard reload.
+const dashboardSource = Number(/^#tab=(\d+)$/.exec(location.hash)?.[1] ?? sessionStorage.getItem('wgPageTab') ?? NaN);
+
+async function loadCurrentTab(full) {
+  let tab;
+  if (!full) {
+    [tab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  } else if (Number.isInteger(dashboardSource)) {
+    sessionStorage.setItem('wgPageTab', dashboardSource);
+    tab = await chrome.tabs.get(dashboardSource).catch(() => undefined);
+  }
   renderCurrentTab(tab);
   if (!Number.isInteger(tab?.id) || tab.url?.startsWith(chrome.runtime.getURL(''))) return;
   // Keep the original action target. Do not follow changes to which tab is selected.
@@ -173,6 +184,44 @@ function renderCurrentTab(tab) {
   }
   WGCompact.showContext(tab);
   updatePageSwitches?.();
+  updatePageControls();
+  if (state.currentUrl !== previousUrl && state.activeModule === 'cookies') loadCookies();
+}
+
+const pageControls = ['toggle-volume-booster', 'toggle-right-click', 'toggle-page-cleaner', 'pip-mode-btn',
+  'copy-markdown-btn', 'fill-forms-btn', 'whitelist-site-btn'];
+
+// Page tools stay off when there is no page to act on. Switches show what runs on that page now.
+async function updatePageControls() {
+  const url = state.currentUrl;
+  const available = isInjectableUrl(url);
+  for (const id of pageControls) document.getElementById(id).disabled = !available;
+  if (!canStartPiP) document.getElementById('pip-mode-btn').disabled = true;
+  for (const note of document.querySelectorAll('[data-page-note]')) note.hidden = available;
+  if (!['media', 'utils'].includes(state.activeModule)) return;
+  const page = await readPageState();
+  if (state.currentUrl !== url) return;
+  document.getElementById('toggle-right-click').checked = page?.rightClick === true;
+  document.getElementById('toggle-page-cleaner').checked = page?.cleaner === true;
+  document.getElementById('toggle-volume-booster').checked = Number.isFinite(page?.volume);
+  if (Number.isFinite(page?.volume)) document.getElementById('volume-boost-slider').value = page.volume;
+  showVolumeState();
+}
+
+// Reads without adding WebGrenade to a page that does not run it. Null means the page cannot be read.
+async function readPageState() {
+  if (!isInjectableUrl(state.currentUrl)) return null;
+  return chrome.scripting.executeScript({ target: { tabId: state.currentTab.id }, func: readPageTools })
+    .then(([frame]) => frame?.result ?? null, () => null);
+}
+
+function showVolumeState() {
+  const { checked } = document.getElementById('toggle-volume-booster');
+  const slider = document.getElementById('volume-boost-slider');
+  slider.disabled = !checked;
+  document.getElementById('volume-boost-value').textContent = slider.value + '%';
+  document.getElementById('volume-booster-status').textContent = checked
+    ? `Playing at ${slider.value}% on this page` : 'Turn on to change this page\'s volume (0–300%)';
 }
 
 function startNotes(name, full) {
@@ -265,6 +314,7 @@ function showModule(name, { persist = true, initial = false } = {}) {
       WGOverview.initialize();
       break;
     case 'media':
+      updatePageControls();
       updateMediaPanel();
       sniffPageVideos();
       break;
@@ -282,6 +332,7 @@ function showModule(name, { persist = true, initial = false } = {}) {
       detectMediaMetadataForLyrics();
       break;
     case 'utils':
+      updatePageControls();
       updateBlockedCountBadge();
       break;
     case 'settings':
@@ -322,63 +373,38 @@ function initializeMediaCenter() {
   formatSelect?.addEventListener('change', () => {
     qualitySelect.disabled = formatSelect.value === 'mp3';
   });
-const boosterToggle = document.getElementById('toggle-volume-booster');
+  const boosterToggle = document.getElementById('toggle-volume-booster');
   const boosterSlider = document.getElementById('volume-boost-slider');
-  const boosterStatus = document.getElementById('volume-booster-status');
 
-  // Restore saved toggle state
-  chrome.storage.local.get(['volumeBoosterEnabled', 'volumeBoosterLevel', 'volumeLevel'], (data) => {
-    const enabled = data.volumeBoosterEnabled || false;
-    const level = data.volumeBoosterLevel ?? data.volumeLevel ?? 100;
-    if (boosterToggle) boosterToggle.checked = enabled;
-    if (boosterSlider) { boosterSlider.value = level; boosterSlider.disabled = !enabled; }
-    if (boosterStatus) boosterStatus.textContent = enabled
-      ? `Booster active — ${level}% amplification`
-      : 'Toggle ON to amplify audio (0–300%)';
-    document.getElementById('volume-boost-value').textContent = level + '%';
-  });
+  chrome.storage.local.get(['volumeBoosterLevel', 'volumeLevel']).then(data => {
+    if (!boosterToggle.checked) boosterSlider.value = data.volumeBoosterLevel ?? data.volumeLevel ?? 100;
+    showVolumeState();
+  }).catch(() => showToast('Could not read the volume setting', 'error'));
 
-  boosterToggle?.addEventListener('change', async (e) => {
-    const enabled = e.target.checked;
-    const level = parseInt(boosterSlider?.value || 100);
-    await chrome.storage.local.set({ volumeBoosterEnabled: enabled });
-    if (boosterSlider) boosterSlider.disabled = !enabled;
-    if (boosterStatus) boosterStatus.textContent = enabled
-      ? `Booster active — ${level}% amplification`
-      : 'Toggle ON to amplify audio (0–300%)';
-
-    if (!isInjectableUrl(state.currentUrl)) {
-      showToast('Cannot boost audio on this page', 'warning');
+  boosterToggle.addEventListener('change', async () => {
+    const enabled = boosterToggle.checked;
+    const level = Number(boosterSlider.value);
+    const result = await sendMessageToAllFrames(state.currentTab?.id, enabled
+      ? { action: 'setVolume', level } : { action: 'resetVolume' });
+    if (!result.success) boosterToggle.checked = !enabled;
+    showVolumeState();
+    if (!result.success) {
+      showToast('Could not reach this page. Open WebGrenade from the toolbar and retry.', 'warning');
       return;
     }
-    try {
-      const result = await sendMessageToAllFrames(state.currentTab.id, {
-        action: enabled ? 'setVolume' : 'resetVolume',
-        level: enabled ? level : 100
-      });
-      if (result.success) {
-        showToast(`Booster ${enabled ? 'ON' : 'OFF'}`, enabled ? 'success' : 'info');
-      } else {
-        showToast('No playable media found in this tab yet', 'warning');
-      }
-    } catch (_) {
-      showToast('Reload the page to apply volume boost', 'warning');
+    await chrome.storage.local.set({ volumeBoosterEnabled: enabled });
+    if (enabled && !result.responses.some(response => response.count > 0)) {
+      showToast('No media is playing yet. The volume applies when it starts.', 'info');
+    } else {
+      showToast(`Volume booster ${enabled ? 'on' : 'off'}`, enabled ? 'success' : 'info');
     }
   });
 
-  // Volume slider — only active when toggle is ON
-  boosterSlider?.addEventListener('input', async () => {
-    const level = parseInt(boosterSlider.value);
-    document.getElementById('volume-boost-value').textContent = level + '%';
+  boosterSlider.addEventListener('input', async () => {
+    showVolumeState();
+    const level = Number(boosterSlider.value);
     await chrome.storage.local.set({ volumeBoosterLevel: level });
-
-    const enabled = boosterToggle?.checked;
-    if (!enabled) return; // slider disabled state, guard anyway
-    if (boosterStatus) boosterStatus.textContent = `Booster active — ${level}% amplification`;
-    if (!isInjectableUrl(state.currentUrl)) return;
-    try {
-      await sendMessageToAllFrames(state.currentTab.id, { action: 'setVolume', level });
-    } catch (_) { /* content script not ready */ }
+    if (boosterToggle.checked) await sendMessageToAllFrames(state.currentTab?.id, { action: 'setVolume', level });
   });
 
   // Load download history
@@ -721,10 +747,12 @@ async function shortenUrl() {
     generateQRCode(shortUrl);
     await addToLinkHistory({ original: url.href, shortened: shortUrl, timestamp: Date.now() });
     if (signal.aborted) return;
-    showToast('URL shortened!', 'success');
+    showToast('Short link created', 'success');
     loadLinkHistory();
   } catch (error) {
-    if (!signal.aborted) showToast(WGExternal.message(error), 'error');
+    if (signal.aborted) return;
+    const other = provider === 'isgd' ? 'TinyURL' : 'is.gd';
+    showToast(error?.code === 'NETWORK_ERROR' ? `Could not reach this service. Try ${other}.` : WGExternal.message(error), 'error');
   }
 }
 
@@ -877,7 +905,7 @@ if (window.EyeDropper) {
     const csv = colorHistory.join(', ');
     try {
       await navigator.clipboard.writeText(csv);
-      showToast(`${colorHistory.length} color(s) copied!`, 'success');
+      showToast(`${colorHistory.length} color${colorHistory.length === 1 ? '' : 's'} copied`, 'success');
     } catch {
       showToast('Clipboard access denied', 'error');
     }
@@ -1400,7 +1428,7 @@ async function exportCookiesToJSON() {
 
     const jsonString = JSON.stringify(exportData, null, 2);
     if (!await copyToClipboard(jsonString)) throw new Error('Clipboard unavailable');
-    showToast(`${cookies.length} cookies exported to clipboard!`, 'success');
+    showToast(`${cookies.length} cookie${cookies.length === 1 ? '' : 's'} copied as JSON`, 'success');
 
   } catch {
     showToast('Failed to export cookies', 'error');
@@ -1495,7 +1523,7 @@ async function importCookiesFromJSON() {
     }
 
     closeImportModal();
-    showToast(`Imported ${imported} cookies${errors > 0 ? ` (${errors} failed)` : ''}`, 'success');
+    showToast(`Imported ${imported} cookie${imported === 1 ? '' : 's'}${errors > 0 ? ` (${errors} failed)` : ''}`, 'success');
     loadCookies();
 
   } catch {
@@ -2001,6 +2029,8 @@ async function fetchLyrics() {
     const doc = WGFeed.inertHtml(page?.html);
     const modern = doc.querySelectorAll('[data-lyrics-container="true"]');
     const legacy = doc.querySelector('.lyrics, .song_body-lyrics');
+    // Genius marks its own heading and contributor count this way.
+    doc.querySelectorAll('[data-exclude-from-selection="true"]').forEach(node => node.remove());
     const containers = modern.length ? Array.from(modern).slice(0, 80) : (legacy ? [legacy] : []);
     const lyricsText = containers.map(extractTextPreservingBreaks).join('\n\n').trim().slice(0, 64 * 1024);
     if (!lyricsText) throw new WGExternal.ServiceError('INVALID_RESPONSE');
@@ -2044,6 +2074,12 @@ function initializeUtilities() {
   // PiP Mode (button)
   const pipBtn = document.getElementById('pip-mode-btn');
   pipBtn?.addEventListener('click', activatePiP);
+  if (!canStartPiP) {
+    document.getElementById('pip-description').textContent = 'Use the Picture-in-Picture button that Firefox shows on videos';
+  }
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.blockedCounts) updateBlockedCountBadge();
+  });
 
   // Whitelist buttons
   const whitelistSiteBtn = document.getElementById('whitelist-site-btn');
@@ -2067,55 +2103,23 @@ function initializeUtilities() {
       removeFromWhitelist(domain);
     }
   });
-
-  // Load saved toggle states on first use. The route refreshes its blocked count.
-  loadUtilityStates();
-}
-
-async function loadUtilityStates() {
-  const { utilityStates = {} } = await chrome.storage.local.get('utilityStates');
-
-  if (utilityStates.rightClickUnlocker) {
-    document.getElementById('toggle-right-click').checked = true;
-  }
-  if (utilityStates.pageCleaner) {
-    document.getElementById('toggle-page-cleaner').checked = true;
-  }
 }
 
 async function toggleUtility(name, enabled) {
-  const { utilityStates = {} } = await chrome.storage.local.get('utilityStates');
-  utilityStates[name] = enabled;
-  await chrome.storage.local.set({ utilityStates });
-
-  // Check if current page is injectable
-  if (!isInjectableUrl(state.currentUrl)) {
-    showToast(`Cannot use ${name} on this page`, 'warning');
-    // Revert toggle
-    const toggleElement = document.getElementById(
-      name === 'rightClickUnlocker' ? 'toggle-right-click' : 'toggle-page-cleaner'
-    );
-    if (toggleElement) toggleElement.checked = !enabled;
-    utilityStates[name] = !enabled;
-    await chrome.storage.local.set({ utilityStates });
-    return;
-  }
-
-  const tool = {
-    rightClickUnlocker: [disableRightClick, enableRightClick],
-    pageCleaner: [disablePageCleaner, enablePageCleaner]
+  const [label, disable, enable] = {
+    rightClickUnlocker: ['Right Click Unlocker', disableRightClick, enableRightClick],
+    pageCleaner: ['Page Cleaner', disablePageCleaner, enablePageCleaner]
   }[name];
   try {
     await chrome.scripting.executeScript({
       target: { tabId: state.currentTab.id },
-      func: tool[Number(enabled)]
+      func: enabled ? enable : disable
     });
+    showToast(`${label} ${enabled ? 'on' : 'off'} for this page`, 'success');
   } catch {
     showToast('This page does not allow extension tools. Try a supported tab from the toolbar.', 'warning');
-    return;
   }
-
-  showToast(`${name} ${enabled ? 'enabled' : 'disabled'}`, 'success');
+  await updatePageControls();
 }
 
 // Whitelist System
@@ -2141,7 +2145,7 @@ async function addCurrentSiteToWhitelist() {
 
   // Check if already whitelisted
   if (whitelist.some(entry => entry.domain === domain)) {
-    showToast('ℹ️ Site already whitelisted', 'info');
+    showToast('This site is already trusted', 'info');
     return;
   }
 
@@ -2152,7 +2156,7 @@ async function addCurrentSiteToWhitelist() {
   });
 
   await chrome.storage.local.set({ popupWhitelist: whitelist });
-  showToast(`${domain} added to whitelist`, 'success');
+  showToast(`${domain} added to trusted sites`, 'success');
 
   // Update modal if it's open
   const modal = document.getElementById('whitelist-modal');
@@ -2172,7 +2176,7 @@ async function removeFromWhitelist(domain) {
   const filtered = whitelist.filter(entry => entry.domain !== domain);
 
   await chrome.storage.local.set({ popupWhitelist: filtered });
-  showToast(`${domain} removed from whitelist`, 'success');
+  showToast(`${domain} removed from trusted sites`, 'success');
 
   // Update modal content
   await updateWhitelistContent();
@@ -2238,42 +2242,10 @@ function closeWhitelistModal() {
 
 // Blocked Counter System
 async function updateBlockedCountBadge() {
-  try {
-    const domain = getDomainFromUrl(state.currentUrl);
-    if (!domain) {
-      // Set badge to 0 for invalid domains
-      const badge = document.getElementById('blocked-count-badge');
-      if (badge) badge.textContent = '0';
-      return;
-    }
-
-    // Check if URL is injectable (skip chrome://, about:, edge:// etc.)
-    if (!isInjectableUrl(state.currentUrl)) {
-      const badge = document.getElementById('blocked-count-badge');
-      if (badge) badge.textContent = '0';
-      return;
-    }
-
-    // Inject script to read blocked count from localStorage
-    const results = await chrome.scripting.executeScript({
-      target: { tabId: state.currentTab.id },
-      func: () => {
-        const domain = window.location.hostname;
-        const stored = localStorage.getItem('webgrenade_blocked_' + domain);
-        return parseInt(stored) || 0;
-      }
-    });
-
-    const count = results[0]?.result || 0;
-    const badge = document.getElementById('blocked-count-badge');
-    if (badge) {
-      badge.textContent = count;
-    }
-  } catch (error) {
-    // Silently fail for restricted pages
-    const badge = document.getElementById('blocked-count-badge');
-    if (badge) badge.textContent = '0';
-  }
+  const domain = getDomainFromUrl(state.currentUrl);
+  const { blockedCounts } = await chrome.storage.local.get('blockedCounts').catch(() => ({}));
+  const count = domain && Object.hasOwn(blockedCounts ?? {}, domain) ? blockedCounts[domain] : 0;
+  document.getElementById('blocked-count-badge').textContent = Number.isSafeInteger(count) ? count : 0;
 }
 
 function isInjectableUrl(url) {
@@ -2358,325 +2330,40 @@ async function restoreCachedLyrics() {
 }
 
 // Utility injection functions
+// These functions run in the page's isolated world, so they cannot use popup helpers.
+function readPageTools() {
+  return {
+    ...globalThis.wgPageState?.(),
+    rightClick: Boolean(globalThis.wgRightClickUnlock),
+    cleaner: Boolean(document.getElementById('webgrenade-page-cleaner'))
+  };
+}
+
 function enableRightClick() {
-  document.addEventListener('contextmenu', (e) => e.stopPropagation(), true);
-  document.addEventListener('copy', (e) => e.stopPropagation(), true);
-  document.body.style.userSelect = 'auto';
-  document.body.style.webkitUserSelect = 'auto';
+  if (globalThis.wgRightClickUnlock) return;
+  const types = ['contextmenu', 'copy', 'cut', 'selectstart'];
+  const allow = event => event.stopImmediatePropagation();
+  const style = document.createElement('style');
+  style.textContent = '* { user-select: auto !important; -webkit-user-select: auto !important; }';
+  document.documentElement.append(style);
+  for (const type of types) window.addEventListener(type, allow, true);
+  globalThis.wgRightClickUnlock = () => {
+    for (const type of types) window.removeEventListener(type, allow, true);
+    style.remove();
+  };
 }
 
 function disableRightClick() {
-  // Cannot truly disable, page reload needed
-}
-
-function enableAggressivePopupKiller() {
-  const domain = window.location.hostname;
-  let blockedCount = 0;
-
-  // Load existing blocked count
-  try {
-    const stored = localStorage.getItem('webgrenade_blocked_' + domain);
-    if (stored) blockedCount = parseInt(stored) || 0;
-  } catch (e) { }
-
-  function saveCount() {
-    try {
-      localStorage.setItem('webgrenade_blocked_' + domain, blockedCount.toString());
-    } catch (e) { }
-  }
-
-  function blockPopup(logMsg) {
-    blockedCount++;
-    saveCount();
-  }
-
-  // ============= LAYER 1: Window API Override =============
-  const originalOpen = window.open;
-  const originalAlert = window.alert;
-  const originalConfirm = window.confirm;
-  const originalPrompt = window.prompt;
-
-  window.open = function (...args) {
-    // Allow specific user-initiated opens (within 1 second of click)
-    const timeSinceLastClick = Date.now() - (window._lastUserClick || 0);
-    if (timeSinceLastClick < 1000 && args[0]) {
-      // Check if it's a legit URL
-      try {
-        const url = new URL(args[0], window.location.href);
-        if (url.hostname === window.location.hostname) {
-          return originalOpen.apply(this, args);
-        }
-      } catch (e) { }
-    }
-
-    blockPopup('Blocked window.open()');
-    return null;
-  };
-
-  window.alert = function (...args) {
-    // Block all alerts except on user click
-    const timeSinceLastClick = Date.now() - (window._lastUserClick || 0);
-    if (timeSinceLastClick < 500) {
-      return originalAlert.apply(this, args);
-    }
-    blockPopup('Blocked alert()');
-  };
-
-  window.confirm = function () {
-    blockPopup('Blocked confirm()');
-    return false;
-  };
-
-  window.prompt = function () {
-    blockPopup('Blocked prompt()');
-    return null;
-  };
-
-  // Track user clicks
-  document.addEventListener('click', () => {
-    window._lastUserClick = Date.now();
-  }, true);
-
-  // ============= LAYER 2: Click Hijacking Prevention =============
-  document.addEventListener('click', (e) => {
-    const target = e.target.closest('a');
-    if (!target) return;
-
-    const href = target.getAttribute('href');
-    const targetAttr = target.getAttribute('target');
-
-    // Block suspicious patterns
-    if (targetAttr === '_blank' && (!href || href === '#' || href === 'javascript:void(0)')) {
-      e.preventDefault();
-      e.stopPropagation();
-      blockPopup('Blocked suspicious link click');
-      return false;
-    }
-
-    // Block popup window patterns
-    if (target.onclick?.toString().includes('window.open') ||
-      target.onclick?.toString().includes('popup')) {
-      e.preventDefault();
-      e.stopPropagation();
-      blockPopup('Blocked onclick popup');
-      return false;
-    }
-  }, true);
-
-  // ============= LAYER 3: Smart Overlay Detection =============
-  function isWebGrenadeElement(el) {
-    if (!el) return false;
-
-    let current = el;
-    while (current) {
-      const id = current.id?.toLowerCase() || '';
-      if (id.includes('webgrenade') || id.includes('import-modal') ||
-        id.includes('whitelist-modal') || id.includes('toast-container')) {
-        return true;
-      }
-      current = current.parentElement;
-    }
-    return false;
-  }
-
-  function getViewportCoverage(el) {
-    const rect = el.getBoundingClientRect();
-    const viewportArea = window.innerWidth * window.innerHeight;
-    const elementArea = rect.width * rect.height;
-    return (elementArea / viewportArea) * 100;
-  }
-
-  function isPopupOverlay(el) {
-    if (!el || el.nodeType !== 1 || isWebGrenadeElement(el)) return false;
-
-    const style = window.getComputedStyle(el);
-    const tag = el.tagName.toLowerCase();
-
-    // Ignore if hidden
-    if (style.display === 'none' || style.visibility === 'hidden' ||
-      parseFloat(style.opacity) < 0.1) return false;
-
-    // Ignore non-positioned or inline elements
-    const position = style.position;
-    if (position !== 'fixed' && position !== 'absolute') return false;
-
-    const zIndex = parseInt(style.zIndex) || 0;
-    const coverage = getViewportCoverage(el);
-
-    // RULE 1: Very high z-index (999+) + coverage > 50%
-    if (zIndex >= 999 && coverage > 50) return true;
-
-    // RULE 2: Full viewport coverage (95%+) with backdrop
-    if (coverage > 95) {
-      const bg = style.backgroundColor;
-      if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') {
-        return true;
-      }
-    }
-
-    // RULE 3: Keyword-based detection with strict validation
-    const className = el.className?.toString().toLowerCase() || '';
-    const id = el.id?.toLowerCase() || '';
-    const combined = className + ' ' + id;
-
-    const popupKeywords = [
-      'modal', 'popup', 'popover', 'overlay', 'backdrop',
-      'lightbox', 'dialog', 'subscribe', 'newsletter',
-      'interstitial', 'takeover', 'splash'
-    ];
-
-    for (const keyword of popupKeywords) {
-      if (combined.includes(keyword)) {
-        // Must be positioned and visible
-        if ((position === 'fixed' || position === 'absolute') &&
-          zIndex > 99 && coverage > 30) {
-          return true;
-        }
-      }
-    }
-
-    // RULE 4: Suspiciously large fixed element
-    if (position === 'fixed' && zIndex > 500) {
-      const width = parseInt(style.width);
-      const height = parseInt(style.height);
-      if ((width > window.innerWidth * 0.7 || style.width === '100%') &&
-        (height > window.innerHeight * 0.7 || style.height === '100%')) {
-        return true;
-      }
-    }
-
-    // RULE 5: Iframe with suspicious properties
-    if (tag === 'iframe' && (position === 'fixed' || position === 'absolute')) {
-      if (zIndex > 999 || coverage > 80) return true;
-    }
-
-    return false;
-  }
-
-  function removeElement(el, reason) {
-    if (!el || !el.parentNode) return false;
-
-    try {
-      el.remove();
-      blockPopup(`Removed ${reason}`);
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  // ============= LAYER 4: Aggressive DOM Scanner =============
-  let scanTimeout = null;
-
-  function aggressiveScan() {
-    // Debounce rapid scans
-    clearTimeout(scanTimeout);
-    scanTimeout = setTimeout(() => {
-      // Find all suspicious elements
-      const suspects = document.querySelectorAll(
-        'div[class*="modal"], div[class*="popup"], div[class*="overlay"], ' +
-        'div[id*="modal"], div[id*="popup"], div[id*="overlay"], ' +
-        'div[class*="backdrop"], div[class*="lightbox"], div[class*="dialog"], ' +
-        'iframe[style*="position"][style*="fixed"], iframe[style*="position"][style*="absolute"]'
-      );
-
-      suspects.forEach(el => {
-        if (isPopupOverlay(el)) {
-          removeElement(el, 'suspicious overlay');
-        }
-      });
-
-      // Fix body scroll lock
-      if (document.body.style.overflow === 'hidden' ||
-        document.body.style.overflowY === 'hidden') {
-        const bodyClass = document.body.className.toLowerCase();
-        if (!bodyClass.includes('webgrenade')) {
-          document.body.style.overflow = 'auto';
-          document.body.style.overflowY = 'auto';
-        }
-      }
-
-      // Remove position:fixed on html
-      if (document.documentElement.style.overflow === 'hidden') {
-        document.documentElement.style.overflow = 'auto';
-      }
-    }, 100);
-  }
-
-  // Initial aggressive scan
-  aggressiveScan();
-
-  // ============= LAYER 5: Mutation Observer =============
-  const observer = new MutationObserver((mutations) => {
-    let needsScan = false;
-
-    for (const mutation of mutations) {
-      // Check added nodes
-      for (const node of mutation.addedNodes) {
-        if (node.nodeType === 1) {
-          if (isPopupOverlay(node)) {
-            removeElement(node, 'new popup element');
-          } else {
-            needsScan = true;
-          }
-        }
-      }
-
-      // Check attribute changes (style, class changes can reveal popups)
-      if (mutation.type === 'attributes' && mutation.target.nodeType === 1) {
-        if (isPopupOverlay(mutation.target)) {
-          removeElement(mutation.target, 'modified to popup');
-        }
-      }
-    }
-
-    if (needsScan) {
-      aggressiveScan();
-    }
-  });
-
-  observer.observe(document.documentElement, {
-    childList: true,
-    subtree: true,
-    attributes: true,
-    attributeFilter: ['style', 'class', 'id']
-  });
-
-  // ============= LAYER 6: Event Prevention =============
-  // Block beforeunload popups
-  window.addEventListener('beforeunload', (e) => {
-    e.preventDefault();
-    delete e['returnValue'];
-  }, true);
-
-  // Periodic scan for persistent popups
-  const intervalId = setInterval(aggressiveScan, 3000);
-
-  // Store cleanup references
-  window._webgrenadePopupObserver = observer;
-  window._webgrenadePopupInterval = intervalId;
-  window._webgrenadeBlockedCount = blockedCount;
-}
-
-function disablePopupKiller() {
-  // Stop observer
-  if (window._webgrenadePopupObserver) {
-    window._webgrenadePopupObserver.disconnect();
-    delete window._webgrenadePopupObserver;
-  }
-
-  // Stop interval scanner
-  if (window._webgrenadePopupInterval) {
-    clearInterval(window._webgrenadePopupInterval);
-    delete window._webgrenadePopupInterval;
-  }
+  globalThis.wgRightClickUnlock?.();
+  delete globalThis.wgRightClickUnlock;
 }
 
 function enablePageCleaner() {
+  if (document.getElementById('webgrenade-page-cleaner')) return;
   const style = document.createElement('style');
   style.id = 'webgrenade-page-cleaner';
   style.textContent = `
-    [class*="ad-"], [class*="advertisement"], [id*="ad-"],
+    [class^="ad-"], [class*=" ad-"], [class*="advertisement"], [id^="ad-"],
     aside, [role="complementary"], .sidebar,
     [class*="popup"], [class*="modal"]:not([id*="webgrenade"]) {
       display: none !important;
@@ -2690,36 +2377,37 @@ function disablePageCleaner() {
   if (style) style.remove();
 }
 
+const canStartPiP = 'requestPictureInPicture' in HTMLVideoElement.prototype;
+
 async function activatePiP() {
-  // Check if current page is injectable
-  if (!isInjectableUrl(state.currentUrl)) {
-    showToast('Cannot use PiP on this page', 'warning');
-    return;
-  }
-
+  const messages = {
+    on: ['Picture-in-Picture on', 'success'],
+    off: ['Picture-in-Picture off', 'info'],
+    none: ['No video found on this page', 'warning'],
+    failed: ['This video cannot use Picture-in-Picture. Start playing it and retry.', 'warning']
+  };
+  let outcome = 'failed';
   try {
-    const [result] = await chrome.scripting.executeScript({
+    const [frame] = await chrome.scripting.executeScript({
       target: { tabId: state.currentTab.id },
-      func: () => {
-        const video = document.querySelector('video');
-        if (!video) return 'No video found';
-
-        if (document.pictureInPictureElement) {
-          document.exitPictureInPicture();
-          return 'PiP disabled';
-        } else {
-          video.requestPictureInPicture();
-          return 'PiP enabled';
+      func: async () => {
+        try {
+          if (document.pictureInPictureElement) {
+            await document.exitPictureInPicture();
+            return 'off';
+          }
+          const videos = [...document.querySelectorAll('video')];
+          if (!videos.length) return 'none';
+          await (videos.find(video => !video.paused) ?? videos[0]).requestPictureInPicture();
+          return 'on';
+        } catch {
+          return 'failed';
         }
       }
     });
-
-    showToast(result.result, 'success');
-
-  } catch (error) {
-    console.error('PiP error:', error);
-    showToast('PiP not available', 'error');
-  }
+    outcome = frame?.result ?? outcome;
+  } catch { /* The page no longer accepts tools. */ }
+  showToast(...messages[outcome]);
 }
 
 // ============================================================================
@@ -3001,7 +2689,7 @@ function initializeFakeFiller() {
 
   btn.addEventListener('click', async () => {
     btn.disabled = true;
-    showStatus('fakefiller-status', 'Injecting fake data...', 'info');
+    showStatus('fakefiller-status', 'Filling forms…', 'info');
 
     try {
       if (!state.currentTab || !state.currentTab.id) {
@@ -3013,8 +2701,8 @@ function initializeFakeFiller() {
       });
       
       if (response && response.success) {
-        showStatus('fakefiller-status', `Successfully filled ${response.count} input fields.`, 'success');
-        showToast(`Filled ${response.count} fields!`, 'success');
+        showStatus('fakefiller-status', `Filled ${response.count} field${response.count === 1 ? '' : 's'}.`, 'success');
+        showToast(`Filled ${response.count} field${response.count === 1 ? '' : 's'}`, 'success');
       } else {
         throw new Error((response && response.error) || 'Failed to communicate with content script. Try reloading the page.');
       }

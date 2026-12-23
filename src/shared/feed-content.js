@@ -20,6 +20,16 @@ globalThis.WGFeed = (() => {
     return null;
   }
 
+  // Feed descriptions usually carry HTML. Show its text, or the image description when it has none.
+  function plainText(markup) {
+    if (!markup || !/[<&]/.test(markup)) return markup;
+    const content = inertHtml(markup.slice(0, 64 * 1024));
+    content.querySelectorAll('script, style').forEach(node => node.remove());
+    content.querySelectorAll('p, br, div, li, tr, h1, h2, h3, h4, blockquote').forEach(node => node.after(' '));
+    const image = content.querySelector('img');
+    return (content.textContent.trim() || image?.title || image?.alt || '').replace(/\s+/g, ' ').trim();
+  }
+
   // A non-feed is distinguishable from a valid feed containing zero items.
   function read(text, feedUrl) {
     if (typeof text !== 'string' || /<!DOCTYPE\s/i.test(text)) return null;
@@ -53,7 +63,7 @@ globalThis.WGFeed = (() => {
       items.push({
         title: WGExternal.boundedText(getText('title'), 300) || 'Untitled',
         link: target.href,
-        description: WGExternal.boundedText(getText('description', 'summary'), 2000),
+        description: WGExternal.boundedText(plainText(getText('description', 'summary')), 2000),
         pubDate: WGExternal.boundedText(getText('pubDate', 'published', 'updated', 'date'), 120)
       });
       if (items.length === 20) break;
