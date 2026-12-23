@@ -69,6 +69,7 @@ async function initializeNotes(renderPreview) {
   const append = document.getElementById('quick-notes-append-md-btn');
   const clear = document.getElementById('quick-notes-clear-btn');
   const markdown = document.getElementById('copy-markdown-btn');
+  const status = document.getElementById('quick-notes-status');
   const controls = [notes, save, append, clear];
   controls.forEach(control => control.disabled = true);
   markdown.addEventListener('click', async () => {
@@ -79,7 +80,7 @@ async function initializeNotes(renderPreview) {
     }
     const link = `[${state.currentTab.title}](${target.href})`;
     try {
-      await copyToClipboard(link);
+      if (!await copyToClipboard(link)) throw new Error('Clipboard unavailable');
       await chrome.storage.local.set({ lastCopiedMarkdown: link });
       showToast('Copied as Markdown.', 'success');
     } catch (error) {
@@ -97,6 +98,7 @@ async function initializeNotes(renderPreview) {
     renderPreview?.(notes.value);
   } catch (error) {
     renderPreview?.('', true);
+    status.textContent = 'Could not load notes. Reopen to retry.';
     showToast(`Could not load notes: ${error.message}`, 'error');
     return;
   }
@@ -126,6 +128,7 @@ async function initializeNotes(renderPreview) {
         return false;
       } finally {
         pending--;
+        if (!pending) status.textContent = unsaved ? 'Draft unsaved. Select Save to retry.' : 'Saved on this device';
       }
     });
     writeTail = write;
@@ -150,6 +153,7 @@ async function initializeNotes(renderPreview) {
     }
   });
   clear.addEventListener('click', () => {
+    if (!notes.value || !confirm('Clear all notes?')) return;
     notes.value = '';
     persistNotes();
   });

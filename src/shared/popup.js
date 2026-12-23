@@ -151,7 +151,7 @@ function renderCurrentTab(tab) {
   state.currentTab = tab;
   state.currentUrl = tab?.url || '';
   if (state.currentUrl !== previousUrl) {
-    document.getElementById('current-url').value = state.currentUrl;
+    document.getElementById('current-url').value = WGUrls.web(state.currentUrl) ? state.currentUrl : '';
     if (state.activeModule === 'link') updateLinkPreview();
     if (state.activeModule === 'settings') permissionSettingsRefresh?.();
   }
@@ -276,6 +276,8 @@ async function sendToPage(tabId, message, frameId = 0) {
 // ============================================================================
 
 function initializeMediaCenter() {
+  document.getElementById('wg-media-provider-settings').addEventListener('click', () =>
+    WGDashboard.navigate('settings', 'wg-media-provider'));
   const downloadBtn = document.getElementById('download-btn');
   const formatSelect = document.getElementById('format-select');
   const qualitySelect = document.getElementById('quality-select');
@@ -447,10 +449,12 @@ function updateMediaPanel() {
   document.getElementById('video-info').style.display = 'none';
   document.getElementById('download-controls').style.display = 'none';
   button.hidden = disclosure.hidden = !videoId || !state.apiConfig;
+  document.getElementById('wg-media-provider-settings').hidden = !videoId || Boolean(state.apiConfig);
   if (!videoId) {
-    showStatus('media-status', 'Not a supported YouTube video page', 'warning');
+    showStatus('media-status', WGUrls.web(state.currentUrl) ?
+      'Provider downloads require a supported YouTube video.' : 'Open the toolbar on a web page to use page media.', 'info');
   } else if (!state.apiConfig) {
-    showStatus('media-status', '⚠️ Configure a RapidAPI provider in Settings.', 'warning');
+    showStatus('media-status', 'Configure a RapidAPI provider in Settings.', 'warning');
   } else {
     disclosure.textContent = `Send the video ID and your API key to ${state.apiConfig.apiHost}.`;
     hideStatus('media-status');
@@ -464,7 +468,7 @@ async function fetchVideoInfo() {
   const signal = mediaRequest.start();
   const granted = requestFeatureAccess('media', config);
   updateMediaPanel();
-  showStatus('media-status', '🔄 Loading video info...', 'info');
+  showStatus('media-status', 'Loading video info…', 'info');
   try {
     if (!await granted) throw new WGExternal.ServiceError('ACCESS_REQUIRED');
     if (signal.aborted) return;
@@ -611,7 +615,7 @@ function initializeLinkStation() {
   document.getElementById('current-url')?.addEventListener('input', resetShortenedUrl);
   copyBtn?.addEventListener('click', () => {
     const url = WGUrls.shortened(document.getElementById('shortened-url').value, apiSelect.value);
-    if (url) copyToClipboard(url.href);
+    if (url) copyLink(url.href);
   });
   downloadQRBtn?.addEventListener('click', downloadQRCode);
   clearHistoryBtn?.addEventListener('click', clearLinkHistory);
@@ -624,7 +628,7 @@ function initializeLinkStation() {
 
     if (copyBtn) {
       const url = WGUrls.shortened(copyBtn.dataset.url);
-      if (url) copyToClipboard(url.href);
+      if (url) copyLink(url.href);
     } else if (deleteBtn) {
       const index = parseInt(deleteBtn.dataset.index);
       deleteLinkHistoryItem(index);
@@ -632,6 +636,11 @@ function initializeLinkStation() {
   });
 
   loadLinkHistory();
+}
+
+async function copyLink(url) {
+  const copied = await copyToClipboard(url);
+  showToast(copied ? 'Link copied.' : 'Clipboard unavailable.', copied ? 'success' : 'error');
 }
 
 function resetShortenedUrl() {
@@ -762,6 +771,7 @@ async function loadLinkHistory() {
     deleteBtn.className = 'btn btn-icon btn-danger link-delete-btn';
     deleteBtn.setAttribute('data-index', String(index));
     deleteBtn.setAttribute('title', 'Delete');
+    deleteBtn.setAttribute('aria-label', `Delete ${cookie.name}`);
     deleteBtn.appendChild(createDeleteIconSVG());
 
     actions.appendChild(copyBtn);
@@ -839,10 +849,15 @@ if (window.EyeDropper) {
   const colorGrid = document.getElementById('color-history-grid');
   colorGrid?.addEventListener('click', (e) => {
     const colorItem = e.target.closest('.color-history-item');
-    if (colorItem) copyToClipboard(colorItem.dataset.color);
+    if (colorItem) copyPaletteSwatch(colorItem.dataset.color);
   });
 
   loadColorHistory();
+}
+
+async function copyPaletteSwatch(color) {
+  const copied = await copyToClipboard(color);
+  showToast(copied ? 'Color copied.' : 'Clipboard unavailable.', copied ? 'success' : 'error');
 }
 
 // Native EyeDropper (Chrome / Chromium)
@@ -910,11 +925,13 @@ async function loadColorHistory() {
   const colors = colorHistory.slice(-10).reverse();
 
   colors.forEach(color => {
-    const colorItem = document.createElement('div');
+    const colorItem = document.createElement('button');
+    colorItem.type = 'button';
     colorItem.className = 'color-history-item';
     colorItem.style.backgroundColor = color;
     colorItem.setAttribute('data-color', color);
-    colorItem.setAttribute('title', `Click to copy ${color}`);
+    colorItem.title = color;
+    colorItem.setAttribute('aria-label', `Copy ${color}`);
     grid.appendChild(colorItem);
   });
 }
@@ -950,11 +967,11 @@ function initializeSecurityHub() {
   generatePassword();
 
   generateBtn?.addEventListener('click', generatePassword);
-  copyBtn?.addEventListener('click', () => {
+  copyBtn?.addEventListener('click', async () => {
     const password = document.getElementById('generated-password').value;
     if (password) {
-      copyToClipboard(password);
-      showToast('✅ Password copied!', 'success');
+      const copied = await copyToClipboard(password);
+      showToast(copied ? 'Password copied.' : 'Clipboard unavailable.', copied ? 'success' : 'error');
     }
   });
 
@@ -1139,7 +1156,7 @@ async function loadCookies() {
       throw new Error('Cookie load failed');
     }
     currentCookies = response.cookies;
-    displayCookies(currentCookies);
+    filterCookies(document.getElementById('cookie-search').value);
   } catch {
     if (read === cookieRead) status.textContent = 'Could not load cookies for this page.';
   }
@@ -1160,7 +1177,8 @@ function displayCookies(cookies) {
     return;
   }
 
-  cookies.forEach((cookie, index) => {
+  cookies.forEach(cookie => {
+    const index = currentCookies.indexOf(cookie);
     const cookieItem = document.createElement('div');
     cookieItem.className = 'cookie-item';
 
@@ -1179,6 +1197,7 @@ function displayCookies(cookies) {
     editBtn.className = 'btn btn-icon cookie-edit-btn';
     editBtn.setAttribute('data-index', String(index));
     editBtn.setAttribute('title', 'Edit');
+    editBtn.setAttribute('aria-label', `Edit ${cookie.name}`);
     editBtn.appendChild(createEditIconSVG());
 
     // Delete button
@@ -1186,6 +1205,7 @@ function displayCookies(cookies) {
     deleteBtn.className = 'btn btn-icon btn-danger cookie-delete-btn';
     deleteBtn.setAttribute('data-index', String(index));
     deleteBtn.setAttribute('title', 'Delete');
+    deleteBtn.setAttribute('aria-label', `Delete ${cookie.name}`);
     deleteBtn.appendChild(createCloseIconSVG());
 
     actions.appendChild(editBtn);
@@ -1201,8 +1221,8 @@ function displayCookies(cookies) {
     const meta = document.createElement('div');
     meta.className = 'cookie-item-meta';
     let metaText = `${cookie.domain} • ${cookie.path}`;
-    if (cookie.secure) metaText += ' • 🔒 Secure';
-    if (cookie.httpOnly) metaText += ' • 🚫 HttpOnly';
+    if (cookie.secure) metaText += ' · Secure';
+    if (cookie.httpOnly) metaText += ' · HttpOnly';
     meta.textContent = metaText;
 
     cookieItem.appendChild(header);
@@ -1250,7 +1270,7 @@ async function exportCookiesToJSON() {
     }));
 
     const jsonString = JSON.stringify(exportData, null, 2);
-    await copyToClipboard(jsonString);
+    if (!await copyToClipboard(jsonString)) throw new Error('Clipboard unavailable');
     showToast(`✅ ${cookies.length} cookies exported to clipboard!`, 'success');
 
   } catch {
@@ -1261,25 +1281,20 @@ async function exportCookiesToJSON() {
 // Open Import Modal
 function openImportModal() {
   const modal = document.getElementById('import-modal');
-  modal.style.display = 'flex';
   document.getElementById('import-json-textarea').value = '';
-  document.getElementById('import-json-textarea').focus();
-
-  // Close on overlay click
-  setTimeout(() => {
-    modal.onclick = (e) => {
-      if (e.target === modal) closeImportModal();
-    };
-  }, 0);
+  openModuleDialog(modal);
 }
 
-// Close Import Modal
 function closeImportModal() {
-  const modal = document.getElementById('import-modal');
-  if (modal) {
-    modal.style.display = 'none';
-    modal.onclick = null;
-  }
+  document.getElementById('import-modal').close();
+}
+
+function openModuleDialog(dialog) {
+  if (dialog.open) return;
+  dialog.onclick = event => {
+    if (event.target === dialog) dialog.close();
+  };
+  dialog.showModal();
 }
 
 // Import Cookies from JSON
@@ -1365,6 +1380,7 @@ function formatCookieValue() {
 function editCookie(index) {
   editingCookie = currentCookies[index];
 
+  document.getElementById('edit-cookie-name').readOnly = true;
   document.getElementById('edit-cookie-name').value = editingCookie.name;
   // v3.0: Decode URL-encoded values for display
   let displayValue = editingCookie.value;
@@ -1395,7 +1411,7 @@ function editCookie(index) {
   document.getElementById('edit-cookie-samesite').value = sameSite;
 
   document.getElementById('cookie-edit-form').style.display = 'block';
-  document.getElementById('cookie-edit-form').scrollIntoView({ behavior: 'smooth' });
+  document.getElementById('edit-cookie-name').focus();
 }
 
 function showAddCookieForm() {
@@ -1418,7 +1434,7 @@ function showAddCookieForm() {
 
   document.getElementById('edit-cookie-name').readOnly = false;
   document.getElementById('cookie-edit-form').style.display = 'block';
-  document.getElementById('cookie-edit-form').scrollIntoView({ behavior: 'smooth' });
+  document.getElementById('edit-cookie-name').focus();
 }
 
 async function saveCookie() {
@@ -1657,7 +1673,7 @@ async function deleteCurrentFeed() {
 
 async function fetchRSSFeed(url, requestAccess) {
   const signal = rssRequest.start();
-  showRSSMessage('Loading feed...');
+  showRSSMessage('Loading feed…');
   try {
     const granted = requestAccess
       ? await requestFeatureAccess('rss', url.href)
@@ -1714,7 +1730,8 @@ function displayRSSItems(items) {
 
     const meta = document.createElement('div');
     meta.className = 'rss-item-meta';
-    meta.textContent = item.pubDate ? formatDate(new Date(item.pubDate).getTime()) : '';
+    const date = item.pubDate ? formatDate(new Date(item.pubDate).getTime()) : '';
+    meta.textContent = [url.hostname, date].filter(Boolean).join(' · ');
 
     rssItem.appendChild(title);
     rssItem.appendChild(description);
@@ -1794,7 +1811,7 @@ async function fetchLyrics() {
   const song = document.getElementById('lyrics-song-input').value.trim();
   const status = document.getElementById('lyrics-status');
   if (!song) {
-    status.textContent = '⚠️ Please enter at least a song title';
+    status.textContent = 'Enter a song title.';
     return;
   }
 
@@ -1804,13 +1821,13 @@ async function fetchLyrics() {
     if (signal.aborted) return;
     if (cached?.cacheId === cacheId) {
       renderLyrics(cached.lyricsText);
-      status.textContent = '🗂 Loaded from cache';
+      status.textContent = 'Loaded from this device';
       return;
     }
 
     if (!await requestFeatureAccess('lyrics')) throw new WGExternal.ServiceError('ACCESS_REQUIRED');
     if (signal.aborted) return;
-    status.textContent = '🔍 Searching Genius...';
+    status.textContent = 'Searching Genius…';
     document.getElementById('lyrics-output-wrapper').style.display = 'none';
     const match = await chrome.runtime.sendMessage({ action: 'searchGenius', query: [artist, song].filter(Boolean).join(' ') });
     if (signal.aborted) return;
@@ -1818,7 +1835,7 @@ async function fetchLyrics() {
     const url = WGUrls.genius(match?.url);
     if (!url) throw new WGExternal.ServiceError('INVALID_RESPONSE');
 
-    status.textContent = '📄 Loading lyrics from Genius...';
+    status.textContent = 'Loading lyrics from Genius…';
     const page = await chrome.runtime.sendMessage({ action: 'fetchGeniusLyricsPage', url: url.href });
     if (signal.aborted) return;
     if (page?.error) throw page;
@@ -1981,7 +1998,7 @@ async function addCurrentSiteToWhitelist() {
 
   // Update modal if it's open
   const modal = document.getElementById('whitelist-modal');
-  if (modal && modal.style.display === 'flex') {
+  if (modal?.open) {
     await updateWhitelistContent();
   }
 
@@ -2041,8 +2058,8 @@ async function updateWhitelistContent() {
       const removeBtn = document.createElement('button');
       removeBtn.className = 'btn-icon whitelist-remove-btn';
       removeBtn.setAttribute('data-domain', entry.domain);
-      removeBtn.setAttribute('title', 'Remove');
-      removeBtn.textContent = '🗑️';
+      removeBtn.setAttribute('aria-label', `Remove ${entry.domain}`);
+      removeBtn.appendChild(createDeleteIconSVG());
 
       whitelistItem.appendChild(domain);
       whitelistItem.appendChild(date);
@@ -2053,27 +2070,12 @@ async function updateWhitelistContent() {
 }
 
 async function openWhitelistModal() {
-  const modal = document.getElementById('whitelist-modal');
-  if (!modal) return;
-
   await updateWhitelistContent();
-
-  modal.style.display = 'flex';
-
-  // Close on overlay click
-  setTimeout(() => {
-    modal.onclick = (e) => {
-      if (e.target === modal) closeWhitelistModal();
-    };
-  }, 0);
+  if (state.activeModule === 'utils') openModuleDialog(document.getElementById('whitelist-modal'));
 }
 
 function closeWhitelistModal() {
-  const modal = document.getElementById('whitelist-modal');
-  if (modal) {
-    modal.style.display = 'none';
-    modal.onclick = null;
-  }
+  document.getElementById('whitelist-modal').close();
 }
 
 // Blocked Counter System
@@ -2580,7 +2582,7 @@ const nukeBtn = document.getElementById('nuke-history-btn');
       return;
     }
     nukeBtn.disabled = true;
-    nukeBtn.textContent = '⏳ Nuking...';
+    nukeBtn.textContent = 'Deleting…';
     try {
       if (!await requestFeatureAccess('history')) {
         showToast(WGExternal.message({ code: 'ACCESS_REQUIRED' }), 'warning');
@@ -2597,7 +2599,7 @@ const nukeBtn = document.getElementById('nuke-history-btn');
       showToast('❌ ' + err.message, 'error');
     } finally {
       nukeBtn.disabled = false;
-      nukeBtn.textContent = '💣 Nuke';
+      nukeBtn.textContent = 'Delete matches';
     }
   });
 chrome.storage.local.get(['volumeLevel'], (r) => {
@@ -2614,7 +2616,6 @@ function initializeSettings() {
   const presetSelect = document.getElementById('provider-preset');
   const saveBtn = document.getElementById('save-settings-btn');
   const toggleAdvancedBtn = document.getElementById('toggle-advanced-btn');
-  const advancedSettings = document.getElementById('advanced-settings');
 
   presetSelect?.addEventListener('change', (e) => {
     applyPreset(e.target.value);
@@ -2623,9 +2624,7 @@ function initializeSettings() {
   saveBtn?.addEventListener('click', saveSettings);
 
   toggleAdvancedBtn?.addEventListener('click', () => {
-    const isHidden = advancedSettings.style.display === 'none';
-    advancedSettings.style.display = isHidden ? 'block' : 'none';
-    toggleAdvancedBtn.textContent = isHidden ? 'Hide Advanced Settings' : 'Show Advanced Settings';
+    setAdvancedSettings(toggleAdvancedBtn.getAttribute('aria-expanded') !== 'true');
   });
 
   // Load existing settings
@@ -2650,24 +2649,31 @@ async function loadSettings() {
   document.getElementById('provider-preset').value = config.method === 'GET' ? preset : 'custom';
 }
 
+function setAdvancedSettings(expanded) {
+  const settings = document.getElementById('advanced-settings');
+  const toggle = document.getElementById('toggle-advanced-btn');
+  settings.hidden = !expanded;
+  toggle.textContent = expanded ? 'Hide advanced settings' : 'Show advanced settings';
+  toggle.setAttribute('aria-expanded', String(expanded));
+}
+
 function applyPreset(preset) {
   const hostInput = document.getElementById('api-host-input');
   const endpointInput = document.getElementById('endpoint-path');
   const methodSelect = document.getElementById('http-method');
-  const advancedSettings = document.getElementById('advanced-settings');
 
   if (preset === 'datafanatic') {
     hostInput.value = 'youtube-media-downloader.p.rapidapi.com';
     endpointInput.value = '/v2/video/details';
     methodSelect.value = 'GET';
-    advancedSettings.style.display = 'none';
+    setAdvancedSettings(false);
   } else if (preset === 'ytmp3') {
     hostInput.value = 'youtube-mp36.p.rapidapi.com';
     endpointInput.value = '/dl';
     methodSelect.value = 'GET';
-    advancedSettings.style.display = 'none';
+    setAdvancedSettings(false);
   } else if (preset === 'custom') {
-    advancedSettings.style.display = 'block';
+    setAdvancedSettings(true);
   }
 }
 
@@ -2687,7 +2693,7 @@ async function saveSettings() {
     const { apiKey, apiHost, endpoint, method } = config;
     await chrome.storage.local.set({ apiKey, apiHost, endpoint, method });
     state.apiConfig = config;
-    showStatus('settings-status', '✅ Settings saved successfully!', 'success');
+    showStatus('settings-status', 'Provider configuration saved.', 'success');
   } catch {
     showStatus('settings-status', 'Could not save the provider configuration.', 'error');
   }
@@ -2705,14 +2711,20 @@ async function copyToClipboard(text) {
     await navigator.clipboard.writeText(text);
     return true;
   } catch (error) {
-    // Fallback
+    const active = document.activeElement;
     const textarea = document.createElement('textarea');
+    textarea.className = 'wg-visually-hidden';
     textarea.value = text;
     document.body.appendChild(textarea);
-    textarea.select();
-    document.execCommand('copy');
-    document.body.removeChild(textarea);
-    return true;
+    try {
+      textarea.select();
+      return document.execCommand('copy');
+    } catch {
+      return false;
+    } finally {
+      textarea.remove();
+      active?.focus({ preventScroll: true });
+    }
   }
 }
 

@@ -31,8 +31,14 @@ async function initializePermissionSettings() {
 
   function row(list, label, description, granted, act) {
     const item = document.createElement('li');
-    const text = document.createElement('span');
-    text.textContent = `${label} — ${granted ? 'Granted' : 'Off'}. ${description}`;
+    const text = document.createElement('div');
+    const name = document.createElement('bdi');
+    name.className = 'wg-permission-name';
+    name.textContent = label;
+    const detail = document.createElement('span');
+    detail.className = 'wg-permission-detail';
+    detail.textContent = `${granted ? 'Granted' : 'Off'} · ${description}`;
+    text.append(name, detail);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'btn btn-secondary btn-sm';

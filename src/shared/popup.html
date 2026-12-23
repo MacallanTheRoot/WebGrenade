@@ -174,74 +174,80 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: MEDIA CENTER                                               -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content" data-module="media">
+      <div class="module-content wg-module" data-module="media">
         <div class="module-header">
-          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#media"></use></svg> Media Center</h1>
-          <p class="module-subtitle">Download videos from YouTube</p>
-        </div>
-        <div class="status-message" id="media-status"></div>
-        <p id="media-provider-disclosure" class="module-subtitle" hidden></p>
-        <button id="load-media-btn" class="btn btn-secondary" hidden>Load video info</button>
-        <div class="video-info" id="video-info" style="display: none;">
-          <div class="video-thumbnail-wrapper">
-            <button id="load-thumbnail-btn" class="btn btn-secondary" hidden>Load thumbnail</button>
-            <img id="video-thumbnail" class="video-thumbnail" alt="Video Thumbnail" hidden>
-          </div>
-          <div class="video-meta">
-            <h3 id="video-title" class="video-title">Loading...</h3>
-            <div class="video-url" id="video-url"></div>
-          </div>
-        </div>
-        <div class="download-controls" id="download-controls" style="display: none;">
-          <div class="control-row">
-            <div class="control-group">
-              <label>Format</label>
-              <select id="format-select" class="control-select">
-                <option value="mp4">MP4 (Video)</option>
-                <option value="mp3">MP3 (Audio Only)</option>
-              </select>
-            </div>
-            <div class="control-group">
-              <label>Quality</label>
-              <select id="quality-select" class="control-select">
-                <option value="1080p">1080p (Full HD)</option>
-                <option value="720p">720p (HD)</option>
-                <option value="360p">360p (SD)</option>
-              </select>
-            </div>
-          </div>
-          <button title="Open the media provider’s download URL in a browser tab" id="download-btn" class="btn btn-primary btn-block">Download</button>
-        </div>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#media"></use></svg> Media</h1>
 
-        <!-- Volume Booster Card -->
-        <div class="util-card" style="margin-bottom: 12px;">
-          <div class="util-header">
-            <h3 id="volume-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#volume"></use></svg> Volume Booster</h3>
-            <div style="display:flex;align-items:center;gap:10px;">
-              <span id="volume-boost-value" class="slider-value-label">100%</span>
-              <!-- Master ON/OFF toggle for Volume Booster -->
-              <label class="wg-switch" title="Enable / Disable Volume Booster">
-                <input type="checkbox" role="switch" aria-label="Volume Booster" id="toggle-volume-booster">
-                <span class="wg-switch-track" aria-hidden="true"></span>
-              </label>
+        </div>
+        <section class="wg-module-section wg-media-source" aria-labelledby="wg-media-source-heading">
+          <h2 class="section-title" id="wg-media-source-heading">Video on this page</h2>
+          <div class="status-message" id="media-status" role="status"></div>
+          <p id="media-provider-disclosure" class="module-subtitle" hidden></p>
+          <button id="load-media-btn" class="btn btn-secondary" hidden>Load video info</button>
+          <button id="wg-media-provider-settings" class="btn btn-secondary" hidden>Provider settings</button>
+          <div class="video-info" id="video-info" style="display: none;">
+            <div class="video-thumbnail-wrapper">
+              <button id="load-thumbnail-btn" class="btn btn-secondary" hidden>Load thumbnail</button>
+              <img id="video-thumbnail" class="video-thumbnail" alt="Video Thumbnail" hidden>
+            </div>
+            <div class="video-meta">
+              <h3 id="video-title" class="video-title">Loading…</h3>
+              <div class="video-url" id="video-url"></div>
             </div>
           </div>
-          <p id="volume-booster-status">Amplify audio beyond the browser limit (0–300%)</p>
-          <input type="range" id="volume-boost-slider" class="range-slider" min="0" max="300" value="100"
+          <div class="download-controls" id="download-controls" style="display: none;">
+            <div class="control-row">
+              <div class="control-group">
+                <label for="format-select">Format</label>
+                <select id="format-select" class="control-select">
+                  <option value="mp4">MP4 (Video)</option>
+                  <option value="mp3">MP3 (Audio Only)</option>
+                </select>
+              </div>
+              <div class="control-group">
+                <label for="quality-select">Quality</label>
+                <select id="quality-select" class="control-select">
+                  <option value="1080p">1080p (Full HD)</option>
+                  <option value="720p">720p (HD)</option>
+                  <option value="360p">360p (SD)</option>
+                </select>
+              </div>
+            </div>
+            <button title="Open the media provider’s download URL in a browser tab" id="download-btn" class="btn btn-primary btn-block">Download</button>
+          </div>
+
+        </section>
+        <div class="wg-media-controls">
+          <!-- Volume Booster -->
+          <div class="util-card wg-module-section">
+            <div class="util-header">
+              <h2 id="volume-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#volume"></use></svg> Volume booster</h2>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span id="volume-boost-value" class="slider-value-label">100%</span>
+                <!-- Master ON/OFF toggle for Volume Booster -->
+                <label class="wg-switch" title="Enable / Disable Volume Booster">
+                  <input type="checkbox" role="switch" aria-label="Volume Booster" id="toggle-volume-booster">
+                  <span class="wg-switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+            <p id="volume-booster-status">Amplify audio beyond the browser limit (0–300%)</p>
+            <input type="range" id="volume-boost-slider" class="range-slider" aria-label="Volume boost" aria-describedby="volume-booster-status" min="0" max="300" value="100"
             style="margin-top: 8px;">
-        </div>
-
-        <div class="download-history">
-          <h3 class="section-title">Recent Downloads</h3>
-          <div id="download-history-list" class="history-list">
-            <div class="empty-state">No downloads yet</div>
           </div>
-        </div>
 
-        <!-- Native HTML5 Video Sniffer (v3.2) -->
-        <div id="native-video-section" style="display:none;margin-top:8px;">
+          <div class="download-history wg-module-section">
+            <h2 class="section-title">Recent downloads</h2>
+            <div id="download-history-list" class="history-list">
+              <div class="empty-state">No downloads yet</div>
+            </div>
+          </div>
+
+        </div>
+        <!-- Native HTML5 video -->
+        <div id="native-video-section" class="wg-module-section" style="display:none;">
           <div class="history-header" style="margin-bottom:8px;">
-            <h3 class="section-title"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#pip"></use></svg> Found on Page</h3>
+            <h2 class="section-title"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#pip"></use></svg> Found on page</h2>
           </div>
           <div id="native-video-list" class="history-list"></div>
         </div>
@@ -251,101 +257,93 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: GENIUS LYRICS                                              -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content" data-module="lyrics">
+      <div class="module-content wg-module" data-module="lyrics">
         <div class="module-header">
-          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#music"></use></svg> Genius Lyrics</h1>
-          <p class="module-subtitle">Find lyrics for any song</p>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#music"></use></svg> Lyrics</h1>
+
         </div>
 
         <!-- Auto-detected track info banner -->
-        <div id="lyrics-meta-bar" class="util-card" style="margin-bottom:12px;display:none;">
-          <div class="util-header" style="flex-wrap:wrap;gap:4px;">
-            <span id="lyrics-detected-label" style="font-size:12px;color:var(--text-muted);">🎧 Detected:</span>
-            <span id="lyrics-detected-track" style="font-size:12px;color:var(--primary);font-weight:600;"></span>
+        <div id="lyrics-meta-bar" class="wg-module-context" style="display:none;">
+          <div class="wg-module-actions">
+            <span id="lyrics-detected-label">Detected track</span>
+            <span id="lyrics-detected-track"></span>
           </div>
         </div>
 
         <!-- Manual Artist + Song inputs -->
-        <div class="form-group" style="margin-bottom:8px;">
-          <label for="lyrics-artist-input">Artist</label>
-          <input type="text" id="lyrics-artist-input" class="input-field" maxlength="240" placeholder="e.g. Kendrick Lamar">
+        <div class="wg-module-fields">
+          <div class="form-group">
+            <label for="lyrics-artist-input">Artist</label>
+            <input type="text" id="lyrics-artist-input" class="input-field" maxlength="240" autocomplete="off">
+          </div>
+          <div class="form-group">
+            <label for="lyrics-song-input">Song title</label>
+            <input type="text" id="lyrics-song-input" class="input-field" maxlength="240" autocomplete="off">
+          </div>
         </div>
-        <div class="form-group" style="margin-bottom:12px;">
-          <label for="lyrics-song-input">Song Title</label>
-          <input type="text" id="lyrics-song-input" class="input-field" maxlength="240" placeholder="e.g. HUMBLE.">
-        </div>
-        <p class="module-subtitle">Fetch Lyrics sends the artist and song title to Genius.</p>
-        <button id="fetch-lyrics-btn" class="btn btn-primary btn-block">🔍 Fetch Lyrics</button>
+        <p class="wg-module-caption" id="lyrics-disclosure">Fetch lyrics sends the artist and song title to Genius.</p>
+        <button id="fetch-lyrics-btn" class="btn btn-primary" aria-describedby="lyrics-disclosure">Fetch lyrics</button>
 
         <!-- Status -->
-        <div id="lyrics-status" class="status-message" style="margin-top:8px;"></div>
+        <div id="lyrics-status" role="status" class="status-message" style="margin-top:8px;"></div>
 
         <!-- Lyrics output -->
-        <div id="lyrics-output-wrapper" style="display:none;margin-top:12px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <h3 class="section-title" style="margin:0;">Lyrics</h3>
-            <button id="copy-lyrics-btn" class="btn-text" title="Copy lyrics">📋 Copy</button>
+        <div id="lyrics-output-wrapper" class="wg-module-section wg-lyrics-reading" style="display:none;">
+          <div class="history-header">
+            <h2 class="section-title">Lyrics</h2>
+            <button id="copy-lyrics-btn" class="btn-text" title="Copy lyrics">Copy</button>
           </div>
-          <pre id="lyrics-output" style="
-            background:var(--surface-2,#111);
-            border:1px solid var(--border,#222);
-            border-radius:8px;
-            padding:12px;
-            font-family:inherit;
-            font-size:12px;
-            line-height:1.7;
-            color:var(--text,#e0e0e0);
-            white-space:pre-wrap;
-            word-break:break-word;
-            max-height:260px;
-            overflow-y:auto;
-            margin:0;
-          "></pre>
+          <p class="wg-module-caption">Source: Genius</p>
+          <pre id="lyrics-output" dir="auto"></pre>
         </div>
       </div>
 
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: LINK STATION                                               -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content" data-module="link">
+      <div class="module-content wg-module" data-module="link">
         <div class="module-header">
-          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#links"></use></svg> Link Station</h1>
-          <p class="module-subtitle">Shorten URLs &amp; generate QR codes</p>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#links"></use></svg> Links</h1>
+
         </div>
-        <div class="link-controls">
-          <div class="form-group">
-            <label for="current-url">URL or QR text</label>
-            <div class="input-with-button">
-              <input type="text" id="current-url" class="input-field">
-              <button id="shorten-btn" class="btn btn-secondary">Shorten</button>
+        <div class="wg-link-workspace">
+          <section class="link-controls wg-module-section" aria-labelledby="wg-link-source">
+            <h2 class="section-title" id="wg-link-source">Source and shortening</h2>
+            <div class="form-group">
+              <label for="current-url">URL or QR text</label>
+              <div class="input-with-button">
+                <input type="text" id="current-url" class="input-field" placeholder="Paste a URL or QR text" spellcheck="false" autocomplete="off" aria-describedby="shortener-disclosure">
+                <button id="shorten-btn" class="btn btn-secondary">Shorten</button>
+              </div>
             </div>
-          </div>
-          <div class="form-group" id="shortened-section" style="display: none;">
-            <label>Shortened URL</label>
-            <div class="input-with-button">
-              <input type="text" id="shortened-url" class="input-field" readonly>
-              <button id="copy-short-url-btn" class="btn btn-icon" title="Copy">📋</button>
+            <div class="form-group" id="shortened-section" style="display: none;">
+              <label for="shortened-url">Shortened URL</label>
+              <div class="input-with-button">
+                <input type="text" id="shortened-url" class="input-field" readonly>
+                <button id="copy-short-url-btn" class="btn btn-icon" title="Copy" aria-label="Copy shortened URL"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#copy"></use></svg></button>
+              </div>
             </div>
-          </div>
-          <div class="api-selector">
-            <label for="shortener-api">Shortener Service</label>
-            <select id="shortener-api" class="control-select">
-              <option value="isgd">is.gd (Free)</option>
-              <option value="tinyurl">TinyURL</option>
-            </select>
-          </div>
-        </div>
-        <p id="shortener-disclosure" class="module-subtitle"></p>
-        <div class="qr-section">
-          <h3 class="section-title">QR Code (local)</h3>
-          <div id="qr-container" class="qr-container"></div>
-          <button id="download-qr-btn" class="btn btn-secondary btn-block" style="display: none;">Download QR as
+            <div class="api-selector">
+              <label for="shortener-api">Shortener service</label>
+              <select id="shortener-api" class="control-select">
+                <option value="isgd">is.gd (Free)</option>
+                <option value="tinyurl">TinyURL</option>
+              </select>
+            </div>
+            <p id="shortener-disclosure" class="wg-module-caption"></p>
+          </section>
+          <section class="qr-section wg-module-section">
+            <h2 class="section-title">Local QR code</h2>
+            <div id="qr-container" class="qr-container"></div>
+            <button id="download-qr-btn" class="btn btn-secondary btn-block" style="display: none;">Download QR as
             PNG</button>
+          </section>
         </div>
-        <div class="link-history">
+        <div class="link-history wg-module-section">
           <div class="history-header">
-            <h3 class="section-title">History</h3>
-            <button id="clear-link-history-btn" class="btn-text">Clear All</button>
+            <h2 class="section-title">History</h2>
+            <button id="clear-link-history-btn" class="btn-text wg-module-danger">Clear all</button>
           </div>
           <div id="link-history-list" class="history-list">
             <div class="empty-state">No shortened links yet</div>
@@ -356,57 +354,69 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: QUICK NOTES / SCRATCHPAD                                   -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content" data-module="quicknotes">
+      <div class="module-content wg-module" data-module="quicknotes">
         <div class="module-header">
-          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#notes"></use></svg> Quick Notes / Scratchpad</h1>
-          <p class="module-subtitle">Persistent local notes with markdown append</p>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#notes"></use></svg> Quick Notes</h1>
+
         </div>
         <div class="form-group">
-          <textarea id="quick-notes-textarea" class="input-field" aria-label="Quick notes" rows="10" placeholder="Write quick notes here..."></textarea>
+          <textarea id="quick-notes-textarea" class="input-field" aria-label="Quick notes" rows="10" placeholder="Start writing…" dir="auto" aria-describedby="quick-notes-status"></textarea>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button id="quick-notes-save-btn" class="btn btn-primary btn-sm">Save</button>
-          <button id="quick-notes-append-md-btn" class="btn btn-secondary btn-sm">Append Last Markdown</button>
-          <button id="quick-notes-clear-btn" class="btn btn-secondary btn-sm">Clear</button>
+        <div class="wg-notes-toolbar">
+          <p id="quick-notes-status" class="wg-module-caption" role="status">Stored on this device</p>
+          <div class="wg-module-actions">
+            <button id="quick-notes-save-btn" class="btn btn-primary btn-sm">Save</button>
+            <button id="quick-notes-append-md-btn" class="btn btn-secondary btn-sm">Append Markdown link</button>
+            <button id="quick-notes-clear-btn" class="btn btn-danger btn-sm">Clear</button>
+          </div>
         </div>
       </div>
 
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: SECURITY HUB                                               -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content" data-module="password">
+      <div class="module-content wg-module" data-module="password">
         <div class="module-header">
           <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#password"></use></svg> Security Hub</h1>
-          <p class="module-subtitle">Generate secure passwords</p>
+
         </div>
-        <div class="password-display">
-          <input type="text" id="generated-password" class="password-output" readonly value="">
-          <button id="copy-password-btn" class="btn btn-icon" title="Copy Password">📋</button>
-        </div>
-        <div class="strength-meter">
-          <div class="strength-label"><span>Strength:</span><span id="strength-text" class="strength-text">-</span>
+        <h2 class="section-title" id="wg-generator-heading">Password generator</h2>
+        <div class="wg-password-workspace" aria-labelledby="wg-generator-heading">
+          <div class="wg-password-result">
+            <div class="password-display">
+              <input type="text" id="generated-password" class="password-output" aria-label="Generated password" spellcheck="false" autocomplete="off" readonly value="">
+              <button id="copy-password-btn" class="btn btn-icon" title="Copy Password" aria-label="Copy password"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#copy"></use></svg></button>
+            </div>
+            <div class="strength-meter">
+              <div class="strength-label"><span>Strength:</span><span id="strength-text" class="strength-text">-</span>
+              </div>
+              <div class="strength-bar-container">
+                <div id="strength-bar" class="strength-bar"></div>
+              </div>
+            </div>
+            <button id="generate-password-btn" class="btn btn-primary">Generate password</button>
           </div>
-          <div class="strength-bar-container">
-            <div id="strength-bar" class="strength-bar"></div>
-          </div>
-        </div>
-        <div class="password-options">
-          <div class="form-group">
-            <label>Length: <span id="password-length-value">16</span></label>
-            <input type="range" id="password-length" class="range-slider" min="8" max="64" value="16">
-          </div>
-          <div class="checkbox-group">
-            <label class="checkbox-label"><input type="checkbox" id="include-uppercase" checked><span>Uppercase
+          <div class="password-options">
+            <div class="form-group">
+              <label for="password-length">Length: <span id="password-length-value">16</span></label>
+              <input type="range" id="password-length" class="range-slider" min="8" max="64" value="16">
+            </div>
+            <div class="checkbox-group">
+              <label class="checkbox-label"><input type="checkbox" id="include-uppercase" checked><span>Uppercase
                 (A-Z)</span></label>
-            <label class="checkbox-label"><input type="checkbox" id="include-lowercase" checked><span>Lowercase
+              <label class="checkbox-label"><input type="checkbox" id="include-lowercase" checked><span>Lowercase
                 (a-z)</span></label>
-            <label class="checkbox-label"><input type="checkbox" id="include-numbers" checked><span>Numbers
+              <label class="checkbox-label"><input type="checkbox" id="include-numbers" checked><span>Numbers
                 (0-9)</span></label>
-            <label class="checkbox-label"><input type="checkbox" id="include-symbols" checked><span>Symbols
+              <label class="checkbox-label"><input type="checkbox" id="include-symbols" checked><span>Symbols
                 (!@#$%)</span></label>
+            </div>
           </div>
-          <div class="form-group" style="margin-top: 10px;">
-            <label>Minimum Character Rules (currently unavailable)</label>
+        </div>
+        <details class="wg-module-section wg-password-unavailable">
+          <summary>Unavailable controls</summary>
+          <fieldset class="form-group">
+            <legend>Minimum character rules</legend>
             <div class="control-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
               <div class="form-group" style="margin:0;">
                 <label for="rule-min-uppercase">Uppercase Min</label>
@@ -425,61 +435,60 @@
                 <input type="number" id="rule-min-symbols" class="input-field" min="0" max="64" value="0" disabled>
               </div>
             </div>
+          </fieldset>
+          <div class="download-history" style="margin-top: 10px;">
+            <div class="history-header">
+              <h2 class="section-title">Password History (currently unavailable)</h2>
+              <button id="security-nuke-btn" disabled class="btn btn-danger btn-sm">Nuke Local Storage</button>
+            </div>
+            <div id="password-history-list" class="history-list">
+              <div class="empty-state">Passwords generated here are not saved to history.</div>
+            </div>
           </div>
-        </div>
-        <button id="generate-password-btn" class="btn btn-primary btn-block">Generate Password</button>
-        <div class="download-history" style="margin-top: 10px;">
-          <div class="history-header">
-            <h3 class="section-title">Password History (currently unavailable)</h3>
-            <button id="security-nuke-btn" disabled class="btn btn-danger btn-sm">Nuke Local Storage</button>
-          </div>
-          <div id="password-history-list" class="history-list">
-            <div class="empty-state">Passwords generated here are not saved to history.</div>
-          </div>
-        </div>
+        </details>
       </div>
 
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: COOKIE MANAGER                                             -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content" data-module="cookies">
+      <div class="module-content wg-module" data-module="cookies">
         <div class="module-header">
-          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#cookies"></use></svg> Cookie Manager</h1>
-          <p class="module-subtitle">View and edit cookies for <span id="cookie-domain-display">current site</span></p>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#cookies"></use></svg> Cookies</h1>
+          <p class="module-subtitle">Site <bdi id="cookie-domain-display">Current site</bdi></p>
         </div>
         <p id="cookie-access-status" role="status"></p>
         <button type="button" id="cookie-access-btn" class="btn btn-primary btn-sm" hidden>Allow cookies for this site</button>
         <div class="cookie-controls" id="cookie-controls" hidden>
-          <input type="text" id="cookie-search" class="input-field" placeholder="Search by name or domain...">
+          <input type="text" id="cookie-search" class="input-field" placeholder="Name or domain" aria-label="Search cookies" autocomplete="off">
           <div class="button-group">
-            <button id="export-cookies-btn" class="btn btn-secondary" title="Export to JSON">📥 Export</button>
-            <button id="export-curl-btn" class="btn btn-secondary" title="Export as cURL">🧰 cURL</button>
-            <button id="import-cookies-btn" class="btn btn-secondary" title="Import from JSON">📤 Import</button>
+            <button id="export-cookies-btn" class="btn btn-secondary" title="Export to JSON">Export JSON</button>
+            <button id="export-curl-btn" class="btn btn-secondary" title="cURL export unavailable" disabled>Export cURL</button>
+            <button id="import-cookies-btn" class="btn btn-secondary" title="Import from JSON">Import JSON</button>
             <button id="add-cookie-btn" class="btn btn-secondary">Add Cookie</button>
             <button id="delete-all-cookies-btn" class="btn btn-danger">Delete All</button>
           </div>
         </div>
         <div id="cookie-list" class="cookie-list">
-          <div class="empty-state">Loading cookies...</div>
+          <div class="empty-state">Loading cookies…</div>
         </div>
 
         <div id="cookie-edit-form" class="cookie-edit-form" style="display: none;">
           <h3 class="form-title">Edit Cookie</h3>
           <div class="form-row">
-            <div class="form-group"><label>Name</label><input type="text" id="edit-cookie-name" class="input-field"
+            <div class="form-group"><label for="edit-cookie-name">Name</label><input type="text" id="edit-cookie-name" class="input-field"
                 readonly></div>
             <div class="form-group">
-              <label>Value</label>
+              <label for="edit-cookie-value">Value</label>
               <div class="input-with-button">
                 <textarea id="edit-cookie-value" class="input-field" rows="2"></textarea>
-                <button id="format-cookie-value-btn" class="btn btn-icon" title="Format Value">🔧</button>
+                <button id="format-cookie-value-btn" class="btn btn-icon" title="Format Value" aria-label="Format cookie value"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#sliders"></use></svg></button>
               </div>
             </div>
           </div>
           <div class="form-row">
-            <div class="form-group"><label>Domain</label><input type="text" id="edit-cookie-domain" class="input-field">
+            <div class="form-group"><label for="edit-cookie-domain">Domain</label><input type="text" id="edit-cookie-domain" class="input-field">
             </div>
-            <div class="form-group"><label>Path</label><input type="text" id="edit-cookie-path" class="input-field">
+            <div class="form-group"><label for="edit-cookie-path">Path</label><input type="text" id="edit-cookie-path" class="input-field">
             </div>
           </div>
           <div class="checkbox-group-inline">
@@ -489,11 +498,11 @@
                 Cookie</span></label>
           </div>
           <div class="form-group" id="cookie-expiry-group" style="display: none;">
-            <label>Expiration Date</label>
+            <label for="edit-cookie-expiry">Expiration</label>
             <input type="datetime-local" id="edit-cookie-expiry" class="input-field">
           </div>
           <div class="form-group">
-            <label>SameSite</label>
+            <label for="edit-cookie-samesite">SameSite</label>
             <select id="edit-cookie-samesite" class="control-select">
               <option value="no_restriction">No Restriction</option>
               <option value="lax">Lax</option>
@@ -510,217 +519,214 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: RSS READER                                                 -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content" data-module="rss">
+      <div class="module-content wg-module" data-module="rss">
         <div class="module-header">
-          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#feeds"></use></svg> RSS Feed Reader</h1>
-          <p class="module-subtitle">Add, select or refresh a feed to request it from its website.</p>
+          <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#feeds"></use></svg> Feeds</h1>
+          <p class="module-subtitle">Selecting or refreshing a feed requests it from its website.</p>
         </div>
-        <div class="rss-controls">
-          <div class="form-group">
-            <label for="rss-feed-url">Feed URL</label>
-            <div class="input-with-button">
-              <input type="text" id="rss-feed-url" class="input-field"
-                placeholder="https://example.com or paste feed URL">
-              <button id="add-feed-btn" class="btn btn-secondary">Add</button>
+        <div class="wg-feed-workspace">
+          <section class="rss-controls wg-module-section" aria-labelledby="wg-feed-sources">
+            <h2 class="section-title" id="wg-feed-sources">Sources</h2>
+            <div class="form-group">
+              <label for="rss-feed-url">Feed URL</label>
+              <div class="input-with-button">
+                <input type="text" id="rss-feed-url" class="input-field"
+                placeholder="https://example.com/feed.xml" spellcheck="false">
+                <button id="add-feed-btn" class="btn btn-secondary">Add</button>
+              </div>
             </div>
-          </div>
-          <div class="form-group">
-            <label for="saved-feeds">Saved Feeds</label>
-            <div class="input-with-button">
-              <select id="saved-feeds" class="control-select">
-                <option value="">No feeds saved</option>
-              </select>
-              <button id="refresh-feed-btn" class="btn btn-icon" title="Refresh Feed">🔄</button>
-              <button id="delete-feed-btn" class="btn btn-icon" title="Delete Feed">🗑️</button>
+            <div class="form-group">
+              <label for="saved-feeds">Saved feeds</label>
+              <div class="input-with-button">
+                <select id="saved-feeds" class="control-select">
+                  <option value="">No feeds saved</option>
+                </select>
+                <button id="refresh-feed-btn" class="btn btn-icon" title="Refresh Feed" aria-label="Refresh feed"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#reset"></use></svg></button>
+                <button id="delete-feed-btn" class="btn btn-icon" title="Delete Feed" aria-label="Remove feed"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#trash"></use></svg></button>
+              </div>
             </div>
+          </section>
+          <div id="rss-feed-list" class="rss-feed-list wg-module-section" aria-label="Feed items">
+            <div class="empty-state">Select or add a feed to view items</div>
           </div>
-        </div>
-        <div id="rss-feed-list" class="rss-feed-list">
-          <div class="empty-state">Select or add a feed to view items</div>
         </div>
       </div>
 
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: UTILITIES                                                  -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content" data-module="utils">
+      <div class="module-content wg-module" data-module="utils">
         <div class="module-header">
           <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#utilities"></use></svg> Utilities</h1>
-          <p class="module-subtitle">Advanced page manipulation tools</p>
+
         </div>
         <div class="utils-grid">
-
-          <!-- Dark Mode (v3.0) -->
-
-          <div class="util-card">
-            <div class="util-header">
-              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#dark"></use></svg> Dark Mode</h3>
-              <label class="wg-switch">
-                <input type="checkbox" role="switch" aria-label="Dark Mode" id="toggle-dark-mode">
-                <span class="wg-switch-track" aria-hidden="true"></span>
-              </label>
-            </div>
-            <p>Invert page colors intelligently while preserving images</p>
-          </div>
-
-          <!-- Right Click Unlocker -->
-          <div class="util-card">
-            <div class="util-header">
-              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#permissions"></use></svg> Right Click Unlocker</h3>
-              <label class="wg-switch">
-                <input type="checkbox" role="switch" aria-label="Right Click Unlocker" id="toggle-right-click">
-                <span class="wg-switch-track" aria-hidden="true"></span>
-              </label>
-            </div>
-            <p>Remove right-click blocking and copy protection</p>
-          </div>
-
-          <!-- Picture-in-Picture -->
-          <div class="util-card">
-            <div class="util-header">
-              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#pip"></use></svg> Picture-in-Picture</h3>
-              <button id="pip-mode-btn" class="btn btn-secondary btn-sm">Enable PiP</button>
-            </div>
-            <p>Float video player on top of other windows</p>
-          </div>
-
-          <!-- Markdown Copier -->
-          <div class="util-card">
-            <div class="util-header">
-              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#file"></use></svg> Markdown Copier</h3>
-              <button id="copy-markdown-btn" class="btn btn-secondary btn-sm">Copy</button>
-            </div>
-            <p>Copy page title and URL as markdown link</p>
-          </div>
-
-          <!-- Color Studio -->
-          <div class="util-card">
-            <div class="util-header">
-              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#picker"></use></svg> Color Studio</h3>
-              <button id="open-color-studio-btn" class="btn btn-secondary btn-sm">Open</button>
-            </div>
-            <p>Pick colors from any webpage and manage palette</p>
-          </div>
-
-          <!-- Popup Blocker -->
-          <div class="util-card">
-            <div class="util-header">
-              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#blocker"></use></svg> Popup Blocker <span id="blocked-count-badge" class="badge">0</span></h3>
-              <label class="wg-switch">
-                <input type="checkbox" role="switch" aria-label="Popup Blocker" id="toggle-popup-killer">
-                <span class="wg-switch-track" aria-hidden="true"></span>
-              </label>
-            </div>
-            <p>Block popups, overlays, and aggressive modals</p>
-            <div class="util-actions">
-              <button id="whitelist-site-btn" class="btn btn-secondary btn-sm">Trust This Site</button>
-              <button id="view-whitelist-btn" class="btn-text btn-sm">View List</button>
-            </div>
-          </div>
-
-          <!-- Focus Mode + Site Blocker -->
-          <div class="util-card">
-            <div id="wg-utilities-focus">
-              <div class="wg-focus-face" id="wg-focus-face">
-                <h2 id="wg-focus-session-heading">Focus session</h2>
-                <h3 id="focus-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#focus"></use></svg> Focus Mode &amp; Site Blocker</h3>
-                <div id="focus-timer-display" class="wg-focus-readout"><span id="focus-phase-label">Loading Focus Timer…</span><span id="wg-focus-overview-status" role="status">Loading Focus Timer…</span><time id="focus-time" class="wg-timer" hidden></time></div>
-                <div class="wg-ruler" id="focus-progress-ruler" hidden>
-                  <span class="wg-ruler-ticks" aria-hidden="true"></span>
-                  <progress class="wg-visually-hidden" aria-label="Focus phase elapsed" max="1" value="0"></progress>
+          <section class="wg-module-section wg-utility-focus" aria-labelledby="wg-utility-focus">
+            <h2 class="section-title" id="wg-utility-focus">Focus and site blocking</h2>
+            <div class="util-card">
+              <div id="wg-utilities-focus">
+                <div class="wg-focus-face" id="wg-focus-face">
+                  <h2 id="wg-focus-session-heading">Focus session</h2>
+                  <h3 id="focus-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#focus"></use></svg> Focus timer</h3>
+                  <div id="focus-timer-display" class="wg-focus-readout"><span id="focus-phase-label">Loading Focus Timer…</span><span id="wg-focus-overview-status" role="status">Loading Focus Timer…</span><time id="focus-time" class="wg-timer" hidden></time></div>
+                  <div class="wg-ruler" id="focus-progress-ruler" hidden>
+                    <span class="wg-ruler-ticks" aria-hidden="true"></span>
+                    <progress class="wg-visually-hidden" aria-label="Focus phase elapsed" max="1" value="0"></progress>
+                  </div>
                 </div>
               </div>
-            </div>
-            <div class="control-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
-              <div class="form-group" style="margin:0;">
-                <label for="focus-minutes">Focus (min)</label>
-                <input type="number" id="focus-minutes" disabled class="input-field" min="1" max="120" value="25">
+              <div class="control-row" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0;">
+                <div class="form-group" style="margin:0;">
+                  <label for="focus-minutes">Focus (min)</label>
+                  <input type="number" id="focus-minutes" disabled class="input-field" min="1" max="120" value="25">
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label for="break-minutes">Break (min)</label>
+                  <input type="number" id="break-minutes" disabled class="input-field" min="1" max="60" value="5">
+                </div>
+              </div>
+              <div class="util-actions" style="margin-bottom:8px;">
+                <button id="focus-start-btn" disabled class="wg-button wg-button--primary">Start</button>
+                <button id="focus-pause-btn" disabled class="wg-button">Pause</button>
+                <button id="focus-reset-btn" disabled class="wg-button">Reset</button>
               </div>
               <div class="form-group" style="margin:0;">
-                <label for="break-minutes">Break (min)</label>
-                <input type="number" id="break-minutes" disabled class="input-field" min="1" max="60" value="5">
+                <label for="focus-blocked-sites">Blocked Sites (one host per line)</label>
+                <textarea id="focus-blocked-sites" disabled class="input-field" rows="4" placeholder="facebook.com\nyoutube.com"></textarea>
+              </div>
+              <div class="util-actions" style="margin-top:8px;">
+                <button id="focus-save-sites-btn" disabled class="btn btn-secondary btn-sm">Save Block List</button>
               </div>
             </div>
-            <div class="util-actions" style="margin-bottom:8px;">
-              <button id="focus-start-btn" disabled class="wg-button wg-button--primary">Start</button>
-              <button id="focus-pause-btn" disabled class="wg-button">Pause</button>
-              <button id="focus-reset-btn" disabled class="wg-button">Reset</button>
-            </div>
-            <div class="form-group" style="margin:0;">
-              <label for="focus-blocked-sites">Blocked Sites (one host per line)</label>
-              <textarea id="focus-blocked-sites" disabled class="input-field" rows="4" placeholder="facebook.com\nyoutube.com"></textarea>
-            </div>
-            <div class="util-actions" style="margin-top:8px;">
-              <button id="focus-save-sites-btn" disabled class="btn btn-secondary btn-sm">Save Block List</button>
-            </div>
-          </div>
+          </section>
+          <section class="wg-module-section wg-utility-appearance" aria-labelledby="wg-utility-appearance">
+            <h2 class="section-title" id="wg-utility-appearance">Appearance and site controls</h2>
 
-          <!-- Page Cleaner -->
-          <div class="util-card">
-            <div class="util-header">
-              <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#trash"></use></svg> Page Cleaner</h3>
-              <label class="wg-switch">
-                <input type="checkbox" role="switch" aria-label="Page Cleaner" id="toggle-page-cleaner">
-                <span class="wg-switch-track" aria-hidden="true"></span>
-              </label>
+            <div class="util-card">
+              <div class="util-header">
+                <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#dark"></use></svg> Dark Mode</h3>
+                <label class="wg-switch">
+                  <input type="checkbox" role="switch" aria-label="Dark Mode" id="toggle-dark-mode">
+                  <span class="wg-switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <p>Invert page colors intelligently while preserving images</p>
             </div>
-            <p>Hide ads, sidebars, and distractions</p>
-          </div>
-
-          <!-- History Cleaner (NEW) -->
-          <div class="util-card">
-            <div class="util-header">
-              <h3 id="history-cleaner-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#history"></use></svg> History Cleaner</h3>
+            <div class="util-card">
+              <div class="util-header">
+                <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#permissions"></use></svg> Right Click Unlocker</h3>
+                <label class="wg-switch">
+                  <input type="checkbox" role="switch" aria-label="Right Click Unlocker" id="toggle-right-click">
+                  <span class="wg-switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <p>Remove right-click blocking and copy protection</p>
             </div>
-            <p>Wipe all browser history entries matching a domain or URL</p>
-            <div class="nuke-row">
-              <input type="text" id="history-cleaner-input" class="input-field" placeholder="e.g. reddit.com"
+            <div class="util-card">
+              <div class="util-header">
+                <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#blocker"></use></svg> Popup Blocker <span id="blocked-count-badge" class="badge">0</span></h3>
+                <label class="wg-switch">
+                  <input type="checkbox" role="switch" aria-label="Popup Blocker" id="toggle-popup-killer">
+                  <span class="wg-switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <p>Block popups, overlays, and aggressive modals</p>
+              <div class="util-actions">
+                <button id="whitelist-site-btn" class="btn btn-secondary btn-sm">Trust This Site</button>
+                <button id="view-whitelist-btn" class="btn-text btn-sm">View List</button>
+              </div>
+            </div>
+            <div class="util-card">
+              <div class="util-header">
+                <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#trash"></use></svg> Page Cleaner</h3>
+                <label class="wg-switch">
+                  <input type="checkbox" role="switch" aria-label="Page Cleaner" id="toggle-page-cleaner">
+                  <span class="wg-switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+              <p>Hide ads, sidebars, and distractions</p>
+            </div>
+          </section>
+          <section class="wg-module-section wg-utility-page" aria-labelledby="wg-utility-page">
+            <h2 class="section-title" id="wg-utility-page">Page tools</h2>
+            <div class="util-card">
+              <div class="util-header">
+                <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#pip"></use></svg> Picture-in-Picture</h3>
+                <button id="pip-mode-btn" class="btn btn-secondary btn-sm">Enable PiP</button>
+              </div>
+              <p>Float video player on top of other windows</p>
+            </div>
+            <div class="util-card">
+              <div class="util-header">
+                <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#file"></use></svg> Markdown Copier</h3>
+                <button id="copy-markdown-btn" class="btn btn-secondary btn-sm">Copy</button>
+              </div>
+              <p>Copy page title and URL as markdown link</p>
+            </div>
+            <div class="util-card">
+              <div class="util-header">
+                <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#picker"></use></svg> Color Studio</h3>
+                <button id="open-color-studio-btn" class="btn btn-secondary btn-sm">Open</button>
+              </div>
+              <p>Pick colors from any webpage and manage palette</p>
+            </div>
+            <div class="util-card">
+              <div class="util-header">
+                <h3 id="fake-filler-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#wand"></use></svg> Fake Input Filler</h3>
+              </div>
+              <p style="margin-bottom: 8px;">Auto-fill forms with random dummy data.</p>
+              <button id="fill-forms-btn" class="btn btn-primary btn-block">Fill forms</button>
+              <div class="status-message" id="fakefiller-status" role="status" style="margin-top: 8px;"></div>
+            </div>
+          </section>
+          <section class="wg-module-section wg-utility-maintenance" aria-labelledby="wg-utility-maintenance">
+            <h2 class="section-title" id="wg-utility-maintenance">Browser maintenance</h2>
+            <div class="util-card">
+              <div class="util-header">
+                <h3 id="history-cleaner-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#history"></use></svg> History Cleaner</h3>
+              </div>
+              <p>Wipe all browser history entries matching a domain or URL</p>
+              <div class="nuke-row">
+                <input type="text" id="history-cleaner-input" class="input-field" placeholder="example.com" aria-label="Domain or URL to match" spellcheck="false"
                 style="margin-top: 8px;">
-              <button id="nuke-history-btn" class="btn btn-danger btn-sm"
-                style="margin-top: 8px; white-space: nowrap;">💣 Nuke</button>
+                <button id="nuke-history-btn" class="btn btn-danger btn-sm">Delete matches</button>
+              </div>
             </div>
-          </div>
-          <!-- Fake Input Filler (Relocated) -->
-          <div class="util-card">
-            <div class="util-header">
-              <h3 id="fake-filler-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#wand"></use></svg> Fake Input Filler</h3>
-            </div>
-            <p style="margin-bottom: 8px;">Auto-fill forms with random dummy data.</p>
-            <button id="fill-forms-btn" class="btn btn-primary btn-block">⚡ Fill All Forms</button>
-            <div class="status-message" id="fakefiller-status" style="margin-top: 8px;"></div>
-          </div>
-
+          </section>
         </div>
       </div>
 
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: COLOR STUDIO                                               -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content" data-module="color">
+      <div class="module-content wg-module" data-module="color">
         <div class="module-header">
           <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#picker"></use></svg> Color Studio</h1>
-          <p class="module-subtitle">Pick colors from any webpage</p>
+
         </div>
-        <div class="color-display">
-          <div id="color-preview" class="color-preview"></div>
-          <div class="color-values">
-            <div class="color-value-item">
-              <label for="color-hex">HEX</label>
-              <input type="text" id="color-hex" class="input-field" readonly>
-            </div>
-            <div class="color-value-item">
-              <label for="color-rgb">RGB</label>
-              <input type="text" id="color-rgb" class="input-field" readonly>
+        <section class="wg-color-workbench wg-module-section" aria-labelledby="wg-selected-color">
+          <h2 class="section-title" id="wg-selected-color">Selected color</h2>
+          <div class="color-display">
+            <div id="color-preview" class="color-preview"></div>
+            <div class="color-values">
+              <div class="color-value-item">
+                <label for="color-hex">HEX</label>
+                <input type="text" id="color-hex" class="input-field" readonly>
+              </div>
+              <div class="color-value-item">
+                <label for="color-rgb">RGB</label>
+                <input type="text" id="color-rgb" class="input-field" readonly>
+              </div>
             </div>
           </div>
-        </div>
-        <button id="eyedropper-btn" class="btn btn-primary btn-block">Pick Color from Page</button>
-        <div class="color-history">
+          <button id="eyedropper-btn" class="btn btn-primary"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#picker"></use></svg>Pick color</button>
+        </section>
+        <div class="color-history wg-module-section">
           <div class="history-header">
-            <h3 class="section-title">Color Palette</h3>
-            <div style="display:flex;gap:6px;align-items:center;">
-              <button id="copy-palette-btn" class="btn-text" title="Copy all colors to clipboard">📋 Copy</button>
-              <button id="clear-color-history-btn" class="btn-text">Clear All</button>
+            <h2 class="section-title">Palette</h2>
+            <div class="wg-module-actions">
+              <button id="copy-palette-btn" class="btn-text" title="Copy all colors to clipboard">Copy</button>
+              <button id="clear-color-history-btn" class="btn-text wg-module-danger">Clear all</button>
             </div>
           </div>
           <div id="color-history-grid" class="color-history-grid">
@@ -732,42 +738,46 @@
       <!-- ═══════════════════════════════════════════════════════════════════ -->
       <!-- MODULE: SETTINGS                                                   -->
       <!-- ═══════════════════════════════════════════════════════════════════ -->
-      <div class="module-content" data-module="settings">
+      <div class="module-content wg-module" data-module="settings">
         <div class="module-header">
           <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#settings"></use></svg> Settings</h1>
-          <p class="module-subtitle">Configure API, UA, and extension preferences</p>
+          <p class="module-subtitle">Permissions, site access and provider configuration</p>
         </div>
 
         <section class="settings-section permission-settings" id="permission-settings" aria-labelledby="permission-heading">
-          <h3 class="section-title" id="permission-heading" tabindex="-1">Permissions</h3>
+          <h2 class="section-title" id="permission-heading" tabindex="-1">Permissions</h2>
           <div class="util-card" id="permission-legacy" hidden>
-            <h4>External data sharing</h4>
+            <h3 class="subsection-title">External data sharing</h3>
             <p>Optional services can receive visited page or feed URLs, an image URL or video ID, song search terms, and the key you enter for your RapidAPI provider. Disabling sharing keeps the local tools available and pauses external lookups.</p>
             <p id="permission-legacy-status"></p>
             <button type="button" id="permission-legacy-allow" class="btn btn-secondary btn-sm">Allow external data sharing</button>
             <button type="button" id="permission-legacy-deny" class="btn btn-secondary btn-sm">Keep external data sharing off</button>
           </div>
-          <ul id="permission-capabilities"></ul>
+          <ul id="permission-capabilities" class="wg-module-list"></ul>
           <p id="permission-image-help" hidden>To use reverse image search, enable page content and visited URLs above, then choose a provider from the image’s context menu.</p>
-          <p>Automatic Dark Mode and Popup Blocker need site access across visits. The toolbar action can run supported tools on the current tab. Existing pages may need a reload after a change.</p>
-          <div class="button-group">
-            <button type="button" id="permission-current-site" class="btn btn-secondary btn-sm">Enable automatic tools on the current site</button>
-            <button type="button" id="permission-all-pages" class="btn btn-secondary btn-sm">Enable automatic tools on all HTTP(S) sites</button>
-            <button type="button" id="permission-stop-pages" class="btn btn-secondary btn-sm">Stop automatic page tools</button>
+          <div class="wg-settings-site">
+            <h3 class="subsection-title">Automatic page tools</h3>
+            <p>Automatic Dark Mode and Popup Blocker need site access across visits. The toolbar action can run supported tools on the current tab. Existing pages may need a reload after a change.</p>
+            <div class="button-group">
+              <button type="button" id="permission-current-site" class="btn btn-secondary btn-sm">Enable automatic tools on the current site</button>
+              <button type="button" id="permission-all-pages" class="btn btn-secondary btn-sm">Enable automatic tools on all HTTP(S) sites</button>
+              <button type="button" id="permission-stop-pages" class="btn btn-secondary btn-sm">Stop automatic page tools</button>
+            </div>
           </div>
-          <p id="permission-ua-state"></p>
-          <h4>Granted site access</h4>
-          <p>Revoking a site can pause feeds, providers, or cookies for that site. Broad access also covers individual sites. Saved settings stay in this browser.</p>
-          <ul id="permission-origins"></ul>
+          <div class="wg-settings-site">
+            <h3 class="subsection-title">Granted site access</h3>
+            <p>Revoking a site can pause feeds, providers, or cookies for that site. Broad access also covers individual sites. Saved settings stay in this browser.</p>
+            <ul id="permission-origins" class="wg-module-list"></ul>
+          </div>
           <p>Required access supports the toolbar action, page tools and frame targeting, local storage, context menus, and the Focus alarm and site blocking.</p>
           <p id="permission-status" role="status" tabindex="-1"></p>
         </section>
 
-        <!-- User-Agent Switcher (NEW) -->
-        <div class="settings-section">
-          <h3 class="section-title"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#eye"></use></svg> Browser Mask &amp; UA Switcher</h3>
+        <section class="settings-section" aria-labelledby="wg-browser-preferences">
+          <h2 class="section-title" id="wg-browser-preferences">Browser preferences</h2>
+          <p id="permission-ua-state" class="wg-module-caption"></p>
           <div class="form-group">
-            <label for="ua-switcher">User-Agent Profile</label>
+            <label for="ua-switcher">User-agent profile</label>
             <select id="ua-switcher" class="control-select">
               <option value="default">Default (Browser Native)</option>
               <option value="chrome-win">Chrome 121 (Windows)</option>
@@ -788,15 +798,14 @@
             </div>
             <p>Automatically swap your Chrome UA to Firefox and vice-versa</p>
           </div>
-          <button id="apply-user-agent-btn" type="button" class="btn btn-secondary btn-sm">Apply User-Agent profile</button>
-        </div>
+          <button id="apply-user-agent-btn" type="button" class="btn btn-secondary">Apply user-agent profile</button>
+        </section>
 
-        <!-- RapidAPI Configuration -->
-        <div class="settings-section">
-          <h3 class="section-title">RapidAPI Configuration</h3>
+        <section class="settings-section" aria-labelledby="wg-media-provider">
+          <h2 class="section-title" id="wg-media-provider" tabindex="-1">Media provider</h2>
           <p class="module-subtitle">Saved on this device. Load video info sends the key and video ID to the saved RapidAPI host.</p>
           <div class="form-group">
-            <label for="provider-preset">Provider Preset</label>
+            <label for="provider-preset">Provider preset</label>
             <select id="provider-preset" class="control-select">
               <option value="datafanatic">DataFanatic (YouTube Media Downloader)</option>
               <option value="ytmp3">YouTube to MP3</option>
@@ -805,16 +814,16 @@
           </div>
           <div class="form-group">
             <label for="api-key-input">RapidAPI Key</label>
-            <input type="password" id="api-key-input" class="input-field" maxlength="512" placeholder="Enter your RapidAPI key">
+            <input type="password" id="api-key-input" class="input-field" autocomplete="off" spellcheck="false" maxlength="512" placeholder="Enter your RapidAPI key">
           </div>
           <div class="form-group">
-            <label for="api-host-input">API Host</label>
+            <label for="api-host-input">API host</label>
             <input type="text" id="api-host-input" class="input-field"
               placeholder="e.g., youtube-media-downloader.p.rapidapi.com">
           </div>
-          <div id="advanced-settings" class="advanced-settings" style="display: none;">
-            <h4 class="subsection-title">Advanced Settings</h4>
-            <div class="form-group"><label for="endpoint-path">Endpoint Path (on API Host)</label><input type="text" id="endpoint-path"
+          <div id="advanced-settings" class="advanced-settings" hidden>
+            <h3 class="subsection-title">Advanced settings</h3>
+            <div class="form-group"><label for="endpoint-path">Endpoint Path (on API host)</label><input type="text" id="endpoint-path"
                 class="input-field" placeholder="/v2/video/details"></div>
             <div class="form-group">
               <label for="http-method">HTTP Method</label>
@@ -824,20 +833,20 @@
               </select>
             </div>
           </div>
-          <button id="toggle-advanced-btn" class="btn-text">Show Advanced Settings</button>
-          <button id="save-settings-btn" class="btn btn-primary">Save Configuration</button>
-          <div class="settings-status" id="settings-status"></div>
-        </div>
+          <div class="wg-module-actions"><button id="toggle-advanced-btn" class="btn-text" aria-expanded="false" aria-controls="advanced-settings">Show advanced settings</button>
+            <button id="save-settings-btn" class="btn btn-primary">Save configuration</button></div>
+          <div class="settings-status" id="settings-status" role="status"></div>
+        </section>
 
-        <div class="settings-section">
-          <h3 class="section-title">About</h3>
+        <section class="settings-section" aria-labelledby="wg-settings-about">
+          <h2 class="section-title" id="wg-settings-about">About</h2>
           <div class="about-info">
             <p><strong>WebGrenade</strong> v4.2.0</p>
-            <p>Professional webmaster toolkit</p>
+
             <p>© 2026 <a href="https://github.com/MacallanTheRoot" target="_blank" rel="noopener noreferrer"
                 style="color: var(--primary); text-decoration: none;">MacallanTheRoot</a></p>
           </div>
-        </div>
+        </section>
       </div>
     </main>
     </div>
@@ -869,15 +878,15 @@
   <div id="toast-container" role="status" aria-live="polite" class="toast-container"></div>
 
   <!-- Import Cookies Modal -->
-  <div id="import-modal" class="modal-overlay" style="display: none;">
+  <dialog id="import-modal" class="wg-module-dialog" aria-labelledby="wg-import-heading">
     <div class="modal-content">
       <div class="modal-header">
-        <h3>Import Cookies from JSON</h3>
-        <button id="close-import-modal-x" class="modal-close">×</button>
+        <h2 id="wg-import-heading">Import cookies from JSON</h2>
+        <button id="close-import-modal-x" class="modal-close" aria-label="Close import dialog">×</button>
       </div>
       <div class="modal-body">
         <p class="modal-help">Paste the JSON array of cookies below:</p>
-        <textarea id="import-json-textarea" class="import-textarea" rows="10"
+        <textarea id="import-json-textarea" class="import-textarea" aria-label="Cookie JSON" rows="10" autofocus
           placeholder='[{"name":"sessionId","value":"abc123",...}]'></textarea>
       </div>
       <div class="modal-footer">
@@ -885,23 +894,23 @@
         <button id="cancel-import-btn" class="btn btn-secondary">Cancel</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <!-- Whitelist Modal -->
-  <div id="whitelist-modal" class="modal-overlay" style="display: none;">
+  <dialog id="whitelist-modal" class="wg-module-dialog" aria-labelledby="wg-whitelist-heading">
     <div class="modal-content">
       <div class="modal-header">
-        <h3>Popup Blocker Whitelist</h3>
-        <button id="close-whitelist-modal-x" class="modal-close">×</button>
+        <h2 id="wg-whitelist-heading">Trusted sites</h2>
+        <button id="close-whitelist-modal-x" class="modal-close" aria-label="Close trusted sites">×</button>
       </div>
       <div class="modal-body">
         <div id="whitelist-list" class="whitelist-list"></div>
       </div>
       <div class="modal-footer">
-        <button id="close-whitelist-modal-btn" class="btn btn-secondary">Close</button>
+        <button id="close-whitelist-modal-btn" class="btn btn-secondary" autofocus>Close</button>
       </div>
     </div>
-  </div>
+  </dialog>
 
   <dialog id="wg-customize-dialog" class="wg-customize-dialog" aria-labelledby="wg-customize-heading">
     <header>
