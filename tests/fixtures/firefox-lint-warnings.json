@@ -1,5 +1,5 @@
 [
   ["KEY_FIREFOX_UNSUPPORTED_BY_MIN_VERSION", "manifest.json", "Manifest key not supported by the specified minimum Firefox version"],
-  ["KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION", "manifest.json", "Manifest key not supported by the specified minimum Firefox version"],
+  ["KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION", "manifest.json", "Manifest key not supported by the specified minimum Firefox for Android version"],
   ["UNSAFE_VAR_ASSIGNMENT", "feed-content.js", "Unsafe call to range.createContextualFragment for argument 0"]
 ]

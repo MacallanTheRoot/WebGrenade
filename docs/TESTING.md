@@ -1,6 +1,6 @@
 # Testing WebGrenade
 
-Use Linux x86-64 for the full browser matrix. The repository's verification runner requires Git, Node 24, npm, Python 3.12 or newer, and Bash for workflow tooling. The hosted workflow pins Node 24.18.0 and Python 3.12.12 on Ubuntu 24.04. The deterministic suites use Node's built-in runner and Python's standard library. They need no browser.
+Use Linux x86-64 for the full browser matrix. The repository's verification runner requires Git, Node 24, npm, Python 3.12 or newer, and Bash for workflow tooling. The hosted workflow pins Node 24.18.0 and Python 3.12.13 on Ubuntu 24.04. The deterministic suites use Node's built-in runner and Python's standard library. They need no browser.
 
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
@@ -70,7 +70,7 @@ Use disposable profiles and synthetic loopback pages for these checks.
 2. For Chromium port boundaries, start two loopback servers on different ports. Add a feed from the first port through RSS and approve the prompt. Verify the second port still requires its own grant. Use the toolbar on the first page to confirm Color Studio works with no persistent grant after removing the RSS grant. Navigate to the second origin and verify that the toolbar must be invoked again.
 3. For an upgrade check, use a disposable profile and an approved earlier development package with its original extension identity and prior site grant. Install the current package through the browser's supported update path, check that retained broad access is retired and feature-specific settings survive, then verify the Settings permission view. The deterministic suite exercises migration without a historical Git object. Persistent Firefox restart across an update requires a correctly signed test package. Temporary Release and ESR installs cannot exercise that condition.
 4. For Firefox 113–139 and Android consent UI, load a compatible test package through the supported development workflow. Check that legacy sharing defaults off, allow sharing, fetch a synthetic feed after granting its host, then turn sharing off and verify the refresh is refused with the host grant retained. The automated legacy scenario tests this code path on current desktop Firefox with its native data collection preference disabled.
-5. Native context menus and browser-specific modal appearance can be inspected on the synthetic input and media fixture. Open the editable input's context menu, invoke the WebGrenade fake data entry, and verify the field is populated. For audio output, play the media fixture and check audible volume changes on a desktop with audio. The automated volume check covers UI preference and media discovery.
+5. Chromium native context menus and browser-specific modal appearance can be inspected on the synthetic input and media fixture. Open the editable input's context menu, invoke the WebGrenade fake data entry, and verify the field is populated. For audio output, play the media fixture and check audible volume changes on a desktop with audio. The automated Firefox context-menu check targets the same synthetic input. The automated volume check covers UI preference and media discovery.
 
 ## Continuous integration
 

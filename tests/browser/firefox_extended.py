@@ -1,6 +1,7 @@
 """Native Firefox permission and page-tool cases for temporary development installs."""
 from urllib.request import ProxyHandler, build_opener
 
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import Select
 
@@ -111,6 +112,21 @@ def scenarios(driver):
         assert not evaluate(driver, '() => chrome.scripting.getRegisteredContentScripts().then(r=>r.length)')
         assert send(driver, 'getCookies', url=PAGE)['code'] == 'ACCESS_REQUIRED'
 
+    def context_menu():
+        active(driver, target)
+        ActionChains(driver).context_click(driver.find_element(By.CSS_SELECTOR, 'input[name=email]')).perform()
+        with driver.context('chrome'):
+            wait(driver, lambda d: d.execute_script('''
+                const menu = document.querySelector('#contentAreaContextMenu');
+                const item = [...menu.querySelectorAll('menuitem')].find(row => row.label.includes('Fill with fake data'));
+                if (!item) return false;
+                item.doCommand();
+                menu.hidePopup();
+                return true;
+            '''))
+        wait(driver, lambda d: d.execute_script('return document.querySelector("input[name=email]").value.includes("@")'))
+        driver.switch_to.window(settings)
+
     def cookies_and_media():
         active(driver, target)
         driver.switch_to.window(settings)
@@ -139,13 +155,19 @@ def scenarios(driver):
         wait(driver, lambda d: d.find_elements(By.CSS_SELECTOR, '#native-video-list a'))
         click(driver, 'label[title="Enable / Disable Volume Booster"]')
         wait(driver, lambda d: evaluate(d, '() => chrome.storage.local.get("volumeBoosterEnabled").then(v=>v.volumeBoosterEnabled)'))
-        route(driver, 'settings')
-        click(driver, '#permission-current-site')
+        # Synthetic persisted opt-in. The host was authorized through Firefox's real RSS prompt.
+        evaluate(driver, 'host => chrome.storage.local.set({[WGAccess.pagePreference]:[host],darkModeEnabled:true})', HOST)
         wait(driver, lambda d: evaluate(d, '() => chrome.scripting.getRegisteredContentScripts().then(r=>r.length === 1)'))
+        active(driver, target)
+        wait(driver, lambda d: d.find_elements(By.ID, 'wg-dark-mode'))
+        driver.switch_to.window(settings)
         assert evaluate(driver, '() => chrome.permissions.remove({origins:["http://127.0.0.1/*"]})')
         wait(driver, lambda d: evaluate(d, '() => chrome.scripting.getRegisteredContentScripts().then(r=>r.length === 0)'))
         assert send(driver, 'fetchRSS', url=ORIGIN + '/rss')['code'] == 'ACCESS_REQUIRED'
         assert evaluate(driver, '() => chrome.storage.local.get("rssFeeds").then(d=>d.rssFeeds.length)') == 2
+        driver.switch_to.window(target)
+        wait(driver, lambda d: not d.find_elements(By.ID, 'wg-dark-mode'))
+        driver.switch_to.window(settings)
 
     def user_agent():
         route(driver, 'settings')
@@ -176,6 +198,7 @@ def scenarios(driver):
 
     yield 'native-history-deny-grant-and-external-revoke', history
     yield 'native-toolbar-color', toolbar
+    yield 'native-context-menu-fixture', context_menu
     yield 'native-rss-and-atom', feeds
     yield 'cookies-media-volume-site-reconciliation', cookies_and_media
     yield 'native-UA-and-partial-revocation', user_agent

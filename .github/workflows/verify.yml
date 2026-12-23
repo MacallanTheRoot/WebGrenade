@@ -20,7 +20,7 @@ concurrency:
 
 env:
   NODE_VERSION: '24.18.0'
-  PYTHON_VERSION: '3.12.12'
+  PYTHON_VERSION: '3.12.13'
   PLAYWRIGHT_SKIP_BROWSER_GC: '1'
 
 jobs:

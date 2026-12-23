@@ -49,7 +49,6 @@ def start(downloads, *, legacy=False):
     options.binary_location = executable
     options.page_load_strategy = 'eager'
     options.add_argument('-headless')
-    options.add_argument('-remote-allow-system-access')
     for key, value in {
         'extensions.webextensions.uuids': json.dumps({ADDON: EXTENSION}),
         'network.proxy.type': 1, 'network.proxy.http': PROXY.hostname, 'network.proxy.http_port': PROXY.port,
@@ -62,7 +61,12 @@ def start(downloads, *, legacy=False):
         options.set_preference(key, value)
     if legacy:
         options.set_preference('extensions.dataCollectionPermissions.enabled', False)
-    driver = webdriver.Firefox(service=Service(required('geckodriver', 'WG_GECKODRIVER')), options=options)
+    gecko = required('geckodriver', 'WG_GECKODRIVER')
+    gecko_help = subprocess.check_output([gecko, '--help'], text=True, timeout=5)
+    service_flags = ['--allow-system-access'] if '--allow-system-access' in gecko_help else []
+    if not service_flags:
+        options.add_argument('-remote-allow-system-access')
+    driver = webdriver.Firefox(service=Service(gecko, service_args=service_flags), options=options)
     try:
         driver.set_window_size(1100, 950)
         driver.set_script_timeout(10)

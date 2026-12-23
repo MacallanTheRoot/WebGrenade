@@ -7,6 +7,7 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
+import shutil
 import stat
 import subprocess
 import sys
@@ -119,13 +120,14 @@ def main():
     revision = git('rev-parse', '--verify', '--end-of-options', f'{args.revision}^{{commit}}').decode().strip()
     print(f'Git revision {revision}', flush=True)
     try:
+        inventory = {browser: tracked_files(f'{revision}:{browser}') for browser in BROWSERS}
         with ExitStack() as stack:
             extracted = Path(stack.enter_context(tempfile.TemporaryDirectory()))
             duplicate = Path(stack.enter_context(tempfile.TemporaryDirectory())) if args.reproduce else None
             for browser in BROWSERS:
                 tree = f'{revision}:{browser}'
                 name = target / f'webgrenade-{browser}-development.zip'
-                files = tracked_files(tree)
+                files = inventory[browser]
                 build(name, files)
                 verify(name, files, extracted / browser)
                 if duplicate:
@@ -139,7 +141,6 @@ def main():
             subprocess.run([sys.executable, str(REPO / 'scripts/check-extension-resources.py'),
                             '--root', str(extracted)], check=True)
             if args.extract_to:
-                import shutil
                 destination = args.extract_to.resolve()
                 if destination.is_relative_to(REPO):
                     raise ValueError('--extract-to must be outside the checkout')

@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const { readFile } = require('node:fs/promises');
 const { join } = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
 const { chromium } = require('playwright');
 
 const cases = require('./smoke-cases.json');
@@ -97,6 +98,28 @@ async function toolbar(context, root, dashboard) {
   await target.close();
 }
 
+async function recreateWorker(context, root, dashboard) {
+  const session = await context.newCDPSession(dashboard);
+  const browser = await context.browser().newBrowserCDPSession();
+  const worker = async () => {
+    const { targetInfos } = await browser.send('Target.getTargets');
+    return targetInfos.find(target => target.url === root + '/background.js');
+  };
+  const access = () => dashboard.evaluate(() => chrome.runtime.sendMessage({ action: 'getAccessState' }));
+  assert.equal((await access()).success, true);
+  const original = await worker();
+  assert.ok(original, 'Initial extension worker missing');
+  await session.send('ServiceWorker.enable');
+  await session.send('ServiceWorker.stopAllWorkers');
+  const deadline = Date.now() + 5000;
+  while (await worker() && Date.now() < deadline) await delay(50);
+  assert.equal(await worker(), undefined, 'Extension worker did not stop');
+  assert.equal((await access()).success, true);
+  const restarted = await worker();
+  assert.ok(restarted && restarted.targetId !== original.targetId, 'Extension worker did not recreate');
+  assert.deepEqual(await dashboard.evaluate(async () => (await chrome.permissions.getAll()).origins), []);
+}
+
 async function main() {
   const source = await readFile(join(__dirname, 'smoke-cases.js'), 'utf8');
   let context = await open();
@@ -129,6 +152,7 @@ async function main() {
     }
     if (tier === 'full') {
       await scenario('native-toolbar-color', () => toolbar(context, root, popup));
+      await scenario('real-background-recreation', () => recreateWorker(context, root, popup));
       await scenario('restart', async () => {
         await context.close();
         context = await open();
