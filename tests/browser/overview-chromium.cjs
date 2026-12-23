@@ -186,9 +186,13 @@ async function run() {
     console.log('PASS reorder by button and drag, visibility, width, write failure, Apply, reload and reset');
 
     assert.equal(await locator('#wg-focus-face').count(), 1);
+    await page.getByRole('link', { name: 'Focus settings' }).click();
+    await locator('#focus-minutes').fill('1');
+    await page.locator('nav [data-route=overview]').click();
     await locator('#wg-focus-primary').click();
     await page.waitForFunction(() => document.querySelector('#wg-focus-primary span').textContent === 'Pause');
-    await page.waitForFunction(() => document.querySelector('#focus-progress-ruler progress').value > 0);
+    await page.waitForFunction(() => document.querySelector('#focus-progress-ruler progress').value >= .12);
+    await page.mouse.move(0, 0);
     await capture('overview-focus-running');
     await locator('#wg-focus-primary').click();
     await page.waitForFunction(() => document.querySelector('#wg-focus-primary span').textContent === 'Resume');
@@ -256,6 +260,17 @@ async function run() {
         }
       }
     }
+    const invalid = { version: 1, widgets: [{ id: 'notes', size: 'huge' }, { id: 'notes', visible: false }],
+      tools: ['removed', 'color', 'color'] };
+    await page.evaluate(({ key, invalid }) => chrome.storage.local.set({ [key]: invalid }), { key: layout.key, invalid });
+    await page.reload();
+    await locator('#wg-quick-tools a:only-child').waitFor();
+    assert.equal(await locator('[data-widget=notes]').getAttribute('data-size'), 'pair');
+    assert.deepEqual(await stored(), invalid);
+    await open();
+    await button('Reset to defaults').click();
+    await button('Apply').click();
+    await waitLayout(layout.defaults());
     await page.goto(full + '&fail-layout-read=1');
     await open();
     await locator('#wg-customize-dialog[open]').waitFor();
