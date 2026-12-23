@@ -131,6 +131,30 @@ class ArchiveTests(unittest.TestCase):
             self.assertTrue({original.name, 'TEST-MIGRATION.md', 'browser-profile.txt'}.isdisjoint(bundle.namelist()))
             self.assertIsNone(bundle.testzip())
 
+    def test_wg007_review_includes_handoff_and_excludes_private_runtime_artifacts(self):
+        uid, source = self.fixture()
+        source.write_bytes(source.read_bytes() + records(
+            {'type': 'response_item', 'payload': {'type': 'function_call_output', 'output': 'private fixture'}},
+            {'type': 'response_item', 'payload': {'type': 'message', 'role': 'assistant',
+                'phase': 'final_answer', 'content': [{'type': 'output_text', 'text': 'WG-007 verified'}]}},
+        ))
+        original = self.archive(uid, source, 'WG-007')
+        reports = archiver.WG007_REPORTS | {'REPORT.md', 'CHANGES.patch', 'test-reference-inventory.json'}
+        excluded = {'browser-profile.txt', 'webgrenade-chrome-development.zip', 'PERFORMANCE.md'}
+        for member in reports | excluded:
+            (original.parent / member).write_text('Synthetic evidence\n')
+        self.archive(uid, source, review=True)
+        with zipfile.ZipFile(original.parent / 'WG-007-REVIEW.zip') as bundle:
+            members = set(bundle.namelist())
+            share = original.stem + '-share.jsonl'
+            self.assertEqual(members, reports | {share, 'test-archive-snapshot.json', 'SHA256SUMS'})
+            self.assertEqual({line.decode().split('  ', 1)[1] for line in bundle.read('SHA256SUMS').splitlines()},
+                             members - {'SHA256SUMS'})
+            transcript = bundle.read(share)
+            self.assertIn(b'WG-007 verified', transcript)
+            self.assertNotIn(b'private fixture', transcript)
+            self.assertIsNone(bundle.testzip())
+
     def test_invalid_identifier_and_unrelated_repository(self):
         uid, source = self.fixture()
         for identifier in ('WG-001/../../tmp', 'WG-001/R1', '/tmp/example', 'WG-001-R00', 'WG-001-R2/x'):

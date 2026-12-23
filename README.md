@@ -103,6 +103,10 @@ WebGrenade generates QR codes locally and keeps settings, notes and module state
 
 ---
 
+## Local development
+
+Run `npm ci --ignore-scripts --no-audit --no-fund` and `npm run build`. Load `dist/chrome` through Chrome's **Load unpacked** dialog or `dist/firefox/manifest.json` through Firefox's **Load Temporary Add-on** dialog. Edit the authoritative files in `src`, rebuild, reload the extension and run `npm run verify -- --strict`. See [building WebGrenade](docs/DEVELOPMENT.md) and [testing](docs/TESTING.md).
+
 ## 🤝 Contributing & Support
 
 WebGrenade is open source. Contributions are welcome! If you find a bug or have a feature request, please [open an issue](https://github.com/MacallanTheRoot/webgrenade/issues).
@@ -213,6 +217,10 @@ WebGrenade QR kodlarını yerelde üretir. Ayarlar, notlar ve modül durumu tara
 - **Açık Kaynak:** Kodumuz şeffaftır ve herkesin incelemesine açıktır.
 
 ---
+
+## Yerel geliştirme
+
+`npm ci --ignore-scripts --no-audit --no-fund` ve `npm run build` komutlarını çalıştırın. Chrome'da `dist/chrome` dizinini, Firefox'ta `dist/firefox/manifest.json` dosyasını yükleyin. Kaynakları `src` altında düzenleyin, yeniden derleyin ve `npm run verify -- --strict` ile doğrulayın. [Derleme ve katkı kılavuzu](docs/DEVELOPMENT.md).
 
 ## 🤝 Katkıda Bulunma ve Destek
 
