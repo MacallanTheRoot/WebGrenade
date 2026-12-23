@@ -501,7 +501,7 @@
           <div class="util-card">
             <div class="wg-focus-face">
               <h3><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#focus"></use></svg> Focus Mode &amp; Site Blocker</h3>
-              <div id="focus-timer-display" class="wg-focus-readout">Loading Focus Timer…</div>
+              <div id="focus-timer-display" class="wg-focus-readout"><span id="focus-phase-label">Loading Focus Timer…</span><time id="focus-time" class="wg-timer" hidden></time></div>
               <div class="wg-ruler" id="focus-progress-ruler" hidden>
                 <span class="wg-ruler-ticks" aria-hidden="true"></span>
                 <progress class="wg-visually-hidden" aria-label="Focus phase elapsed" max="1" value="0"></progress>
@@ -672,7 +672,7 @@
           <h3 class="section-title">RapidAPI Configuration</h3>
           <p class="module-subtitle">Saved on this device. Load video info sends the key and video ID to the saved RapidAPI host.</p>
           <div class="form-group">
-            <label>Provider Preset</label>
+            <label for="provider-preset">Provider Preset</label>
             <select id="provider-preset" class="control-select">
               <option value="datafanatic">DataFanatic (YouTube Media Downloader)</option>
               <option value="ytmp3">YouTube to MP3</option>
@@ -680,20 +680,20 @@
             </select>
           </div>
           <div class="form-group">
-            <label>RapidAPI Key</label>
+            <label for="api-key-input">RapidAPI Key</label>
             <input type="password" id="api-key-input" class="input-field" maxlength="512" placeholder="Enter your RapidAPI key">
           </div>
           <div class="form-group">
-            <label>API Host</label>
+            <label for="api-host-input">API Host</label>
             <input type="text" id="api-host-input" class="input-field"
               placeholder="e.g., youtube-media-downloader.p.rapidapi.com">
           </div>
           <div id="advanced-settings" class="advanced-settings" style="display: none;">
             <h4 class="subsection-title">Advanced Settings</h4>
-            <div class="form-group"><label>Endpoint Path (on API Host)</label><input type="text" id="endpoint-path"
+            <div class="form-group"><label for="endpoint-path">Endpoint Path (on API Host)</label><input type="text" id="endpoint-path"
                 class="input-field" placeholder="/v2/video/details"></div>
             <div class="form-group">
-              <label>HTTP Method</label>
+              <label for="http-method">HTTP Method</label>
               <select id="http-method" class="control-select">
                 <option value="GET">GET</option>
                 <option value="POST">POST (JSON)</option>

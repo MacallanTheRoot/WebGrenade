@@ -87,11 +87,13 @@
 }
 
 .wg-focus-readout {
-  font-family: var(--wg-display);
-  font-size: clamp(1.25rem, 3vw, 2rem);
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  line-height: 1.15;
+  --wg-type-timer: clamp(2rem, 4vw, 2.5rem);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--wg-space-2);
+  color: var(--wg-secondary);
+  font-size: var(--wg-type-body);
 }
 
 .wg-ruler[hidden] { display: none; }

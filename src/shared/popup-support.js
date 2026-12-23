@@ -130,7 +130,8 @@ async function initializeNotes() {
 }
 
 function initializeFocusTimer() {
-  const display = document.getElementById('focus-timer-display');
+  const phaseLabel = document.getElementById('focus-phase-label');
+  const timeDisplay = document.getElementById('focus-time');
   const ruler = document.getElementById('focus-progress-ruler');
   const focus = document.getElementById('focus-minutes');
   const rest = document.getElementById('break-minutes');
@@ -167,7 +168,8 @@ function initializeFocusTimer() {
 
     ruler.hidden = unavailable || !current;
     if (unavailable) {
-      display.textContent = 'Focus Timer unavailable. Switch back or reopen to retry.';
+      phaseLabel.textContent = 'Focus Timer unavailable. Switch back or reopen to retry.';
+      timeDisplay.hidden = true;
       if (visible() && !busy && !retried) {
         retried = true;
         tick = setTimeout(() => send('getState'), 1000);
@@ -185,7 +187,10 @@ function initializeFocusTimer() {
     const totalSeconds = Number.isFinite(remaining) ? Math.ceil(Math.max(0, remaining) / 1000) : 0;
     const time = [Math.floor(totalSeconds / 60), totalSeconds % 60]
       .map(value => String(value).padStart(2, '0')).join(':');
-    display.textContent = `${phase}${paused ? ' (paused)' : ''} · ${time}`;
+    phaseLabel.textContent = `${phase}${paused ? ' (paused)' : ''} · `;
+    timeDisplay.textContent = time;
+    timeDisplay.dateTime = `PT${totalSeconds}S`;
+    timeDisplay.hidden = false;
     // Resuming starts a new run for the remaining time within the same phase.
     WGDesign.setRulerProgress(ruler, phaseDuration > 0 ? 1 - remaining / phaseDuration : 0);
 

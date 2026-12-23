@@ -27,8 +27,7 @@
 }
 
 .wg-brand,
-.wg-heading,
-.wg-timer {
+.wg-heading {
   font-family: var(--wg-display);
   font-weight: 600;
 }
@@ -46,8 +45,11 @@
 
 .wg-timer {
   color: var(--wg-text);
+  font-family: var(--wg-display);
   font-size: var(--wg-type-timer);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -.035em;
-  line-height: 1;
+  letter-spacing: -.02em;
+  line-height: 1.04;
+  white-space: nowrap;
 }

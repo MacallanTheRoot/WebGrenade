@@ -11,9 +11,9 @@
 }
 
 .wg-focus-face--compact {
-  background-position: center, center, center right -24px;
-  background-size: auto, auto, auto 100%;
-  --wg-type-timer: 2.5rem;
+  background-position: center, center, center right;
+  background-size: auto, auto, auto 110%;
+  --wg-type-timer: 2.625rem;
 }
 
 .wg-ruler {
@@ -35,7 +35,15 @@
     repeating-linear-gradient(to right, #000 0 1.5px, transparent 1.5px 72px);
   mask: repeating-linear-gradient(to right, #000 0 1px, transparent 1px 12px) center / 100% 8px no-repeat,
     repeating-linear-gradient(to right, #000 0 1.5px, transparent 1.5px 72px);
-  border-right: 1px solid var(--wg-progress-remaining);
+}
+
+.wg-ruler::before {
+  content: "";
+  position: absolute;
+  inset: 7px 0 0;
+  background: linear-gradient(to right, var(--wg-accent) var(--wg-progress),
+    var(--wg-progress-remaining) var(--wg-progress));
+  clip-path: inset(0 0 0 calc(100% - 1px));
 }
 
 .wg-ruler::after {

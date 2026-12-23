@@ -31,9 +31,10 @@ async function rejectEmptySettings(page) {
       <main><section class="module-content active" data-module="settings" style="height: 300px"></section></main>
     `);
     assert.equal(await fixture.locator('.module-content.active').isVisible(), true);
-    const ready = await settingsReadiness;
-    if (process.env.WG_VISUAL_NEGATIVE === '1') await fixture.evaluate(ready);
-    await assert.rejects(fixture.evaluate(ready), /Missing Settings heading/);
+    const source = await settingsReadiness;
+    const probe = '() => (' + source + ')(0)';
+    if (process.env.WG_VISUAL_NEGATIVE === '1') await fixture.evaluate(probe);
+    await assert.rejects(fixture.evaluate(probe), /Missing Settings heading/);
     console.log('PASS empty active Settings fixture rejected');
   } finally {
     await fixture.close();
@@ -90,7 +91,7 @@ async function showcase(work) {
     assert.equal(await page.locator('#icons li').count(), 40);
     assert.equal(await page.locator('.ruler-sample progress').evaluateAll(nodes => nodes.map(el => el.value).join(',')),
                  '0,0.01,0.25,0.5,0.75,0.99,1');
-    for (const name of ['brand', 'colors', 'type', 'icons', 'artwork', 'ruler', 'controls', 'layouts']) {
+    for (const name of ['brand', 'colors', 'type', 'icons', 'artwork', 'ruler', 'controls', 'forms', 'layouts']) {
       await screenshot(page.locator('#' + name), 'showcase-' + name);
     }
     for (const [width, height] of [[1440, 900], [1280, 800], [1024, 768], [480, 800], [460, 800], [420, 800], [320, 700]]) {
@@ -98,6 +99,24 @@ async function showcase(work) {
       await page.evaluate(() => window.scrollTo(0, 0));
       assert.equal((await metrics(page)).scrollWidth, width, 'Unexpected showcase overflow at ' + width);
       if (width !== 320) await screenshot(page, 'showcase-' + width, width > 1000);
+      const timerGeometry = await page.locator('.wg-timer').evaluateAll(nodes => nodes.map(node => {
+        const previous = node.textContent;
+        const range = document.createRange();
+        const readout = node.getBoundingClientRect();
+        const measurements = ['00:00', '00:01', '09:59', '18:42', '25:00', '59:59', '120:00'].map(value => {
+          node.textContent = value;
+          range.selectNodeContents(node);
+          const ink = range.getBoundingClientRect();
+          return { width: ink.width, fits: ink.right <= readout.right && ink.left >= readout.left
+            && node.getBoundingClientRect().height === readout.height };
+        });
+        node.textContent = previous;
+        return measurements;
+      }));
+      for (const measurements of timerGeometry) {
+        assert.ok(measurements.every(data => data.fits), 'Timer clips or changes height at ' + width);
+        assert.equal(new Set(measurements.slice(0, 6).map(data => data.width)).size, 1);
+      }
     }
     await page.setViewportSize({ width: 1024, height: 768 });
     await page.locator('#progress-value').focus();
@@ -194,6 +213,33 @@ async function installed(work) {
       assert.ok(zoomed.width <= 512);
       assert.equal(zoomed.width, zoomed.scrollWidth);
       await screenshot(page, 'dashboard-chromium-zoom-200');
+      await page.evaluate(async () => chrome.tabs.setZoom((await chrome.tabs.getCurrent()).id, 1));
+      await page.waitForFunction(() => innerWidth === 1024);
+
+      for (const source of ['media', 'utils']) {
+        await page.locator(`.sidebar-btn[data-module="${source}"]`).click();
+        await page.locator('.sidebar-btn[data-module=settings]').click();
+        await settingsCapture(page, 'settings-from-' + source + '-chromium');
+      }
+      await page.waitForFunction(async () =>
+        (await chrome.storage.local.get('lastActiveModule')).lastActiveModule === 'settings');
+      const reopened = await context.newPage();
+      const reopenedErrors = checkPage(reopened);
+      await reopened.setViewportSize({ width: 690, height: 760 });
+      await reopened.goto(url + '?view=full');
+      await settingsCapture(reopened, 'settings-reopened-chromium');
+      await reopened.close();
+      assert.deepEqual(reopenedErrors, []);
+
+      const [options] = await Promise.all([
+        context.waitForEvent('page'),
+        page.evaluate(() => chrome.runtime.openOptionsPage()),
+      ]);
+      const optionErrors = checkPage(options);
+      await options.waitForURL(url + '?view=full&module=settings');
+      await settingsCapture(options, 'settings-options-chromium');
+      assert.deepEqual(optionErrors, []);
+      await options.close();
     }
     assert.deepEqual(errors, []);
   } finally {
