@@ -66,9 +66,15 @@ def start(downloads, *, legacy=False):
     gecko = required('geckodriver', 'WG_GECKODRIVER')
     gecko_help = subprocess.check_output([gecko, '--help'], text=True, timeout=5)
     service_flags = ['--allow-system-access'] if '--allow-system-access' in gecko_help else []
+    service_env = os.environ.copy()
     if not service_flags:
+        # Current Firefox accepts the environment flag, including when driven
+        # by an older geckodriver without the corresponding service flag.
+        service_env['MOZ_REMOTE_ALLOW_SYSTEM_ACCESS'] = '1'
         options.add_argument('-remote-allow-system-access')
-    driver = webdriver.Firefox(service=Service(gecko, service_args=service_flags), options=options)
+    driver = webdriver.Firefox(
+        service=Service(gecko, service_args=service_flags, env=service_env), options=options
+    )
     try:
         driver.set_window_size(1100, 950)
         driver.set_script_timeout(10)

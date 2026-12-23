@@ -1,6 +1,6 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
-const { mkdtemp, mkdir, rm } = require('node:fs/promises');
+const { mkdtemp, mkdir, readFile, rm, writeFile } = require('node:fs/promises');
 const { tmpdir } = require('node:os');
 const { join, resolve } = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -9,6 +9,36 @@ const { chromium } = require('playwright');
 const evidence = process.env.WG_VISUAL_OUTPUT && resolve(process.env.WG_VISUAL_OUTPUT);
 const extension = process.env.WG_VISUAL_CHROME && resolve(process.env.WG_VISUAL_CHROME);
 const stage = process.env.WG_VISUAL_STAGE || 'after';
+const settingsReadiness = readFile(join(__dirname, 'settings-readiness.js'), 'utf8');
+
+async function settingsCapture(page, name) {
+  const ready = await settingsReadiness;
+  const geometry = await page.evaluate(ready);
+  const png = await page.screenshot();
+  assert.deepEqual(await page.evaluate(ready), geometry, 'Settings changed during capture');
+  const pixels = execFileSync('python3', ['-B', join(__dirname, 'check_settings_pixels.py'), JSON.stringify(geometry)], {
+    input: png, encoding: 'utf8',
+  });
+  if (evidence) await writeFile(join(evidence, name + '.png'), png);
+  console.log('PASS Settings screenshot', JSON.stringify({ geometry, pixels: JSON.parse(pixels) }));
+}
+
+async function rejectEmptySettings(page) {
+  const fixture = await page.context().newPage();
+  try {
+    await fixture.setContent(`
+      <button class="sidebar-btn" aria-current="page" data-module="settings">Settings</button>
+      <main><section class="module-content active" data-module="settings" style="height: 300px"></section></main>
+    `);
+    assert.equal(await fixture.locator('.module-content.active').isVisible(), true);
+    const ready = await settingsReadiness;
+    if (process.env.WG_VISUAL_NEGATIVE === '1') await fixture.evaluate(ready);
+    await assert.rejects(fixture.evaluate(ready), /Missing Settings heading/);
+    console.log('PASS empty active Settings fixture rejected');
+  } finally {
+    await fixture.close();
+  }
+}
 
 async function screenshot(target, name, fullPage = false) {
   if (evidence) await target.screenshot({ path: join(evidence, name + '.png'), animations: 'disabled', fullPage });
@@ -101,6 +131,7 @@ async function showcase(work) {
     assert.equal(await page.locator('.wg-ruler').first().evaluate(el => getComputedStyle(el).forcedColorAdjust), 'none');
     await screenshot(page, 'forced-colors');
     assert.deepEqual(errors, []);
+    await rejectEmptySettings(page);
     console.log('PASS Chromium offline showcase: layout, semantics, interaction, fonts, media modes', JSON.stringify(desktop));
   } finally {
     await browser.close();
@@ -146,7 +177,11 @@ async function installed(work) {
           assert.equal(await page.locator('#focus-start-btn').isEnabled(), true);
         }
       }
-      await screenshot(page, stage + '-' + label + '-chromium');
+      if (module === 'settings' && stage === 'after') {
+        await settingsCapture(page, stage + '-' + label + '-chromium');
+      } else {
+        await screenshot(page, stage + '-' + label + '-chromium');
+      }
       if (module === 'utils' && stage === 'after') await screenshot(page.locator('.wg-focus-face'), 'after-focus-chromium');
       console.log(stage, label, context.browser().version(), JSON.stringify(data));
     }

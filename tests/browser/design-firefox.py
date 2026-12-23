@@ -10,7 +10,22 @@ import sys
 import tempfile
 
 
+from check_settings_pixels import check_pixels
+
+
 ROOT = Path(__file__).resolve().parents[2]
+
+
+SETTINGS_READINESS = Path(__file__).with_name('settings-readiness.js').read_text()
+
+
+def settings_capture(fx, driver, path):
+    geometry = fx.evaluate(driver, SETTINGS_READINESS)
+    png = driver.get_screenshot_as_png()
+    assert fx.evaluate(driver, SETTINGS_READINESS) == geometry, 'Settings changed during capture'
+    pixels = check_pixels(png, geometry)
+    path.write_bytes(png)
+    print('PASS Settings screenshot', json.dumps({'geometry': geometry, 'pixels': pixels}))
 
 
 def metrics(fx, driver):
@@ -77,7 +92,12 @@ def main():
                             const ruler = document.getElementById("focus-progress-ruler");
                             return !ruler.hidden && ruler.querySelector("progress").value === 0;
                         }''')
-                driver.save_screenshot(str(output / f'{args.stage}-{name}-{suffix}.png'))
+                path = output / f'{args.stage}-{name}-{suffix}.png'
+                if module == 'settings' and args.stage == 'after':
+                    settings_capture(fx, driver, path)
+                    fx.run_extension_errors(driver)
+                else:
+                    driver.save_screenshot(str(path))
                 if module == 'utils' and args.stage == 'after':
                     driver.find_element('css selector', '.wg-focus-face').screenshot(str(output / f'after-focus-{suffix}.png'))
                 print(args.stage, name, json.dumps(data))
