@@ -1,0 +1,33 @@
+{
+  "manifestVersion": 3,
+  "version": "4.2.0",
+  "requiredPermissions": [
+    "activeTab", "scripting", "storage", "alarms", "contextMenus",
+    "webNavigation", "declarativeNetRequest"
+  ],
+  "optionalPermissions": ["cookies", "history", "notifications"],
+  "requiredHosts": [],
+  "optionalHosts": ["http://*/*", "https://*/*"],
+  "contentScripts": [],
+  "csp": {"extension_pages": "script-src 'self'; object-src 'self'"},
+  "webAccessibleResources": [
+    {"resources": ["inject.js", "volume-inject.js"], "matches": ["http://*/*", "https://*/*"]}
+  ],
+  "background": {
+    "chrome": {"service_worker": "background.js"},
+    "firefox": {"scripts": [
+      "url-policy.js", "permissions.js", "page-access.js", "messaging.js",
+      "focus-background.js", "external-services.js", "background.js"
+    ]}
+  },
+  "firefoxSettings": {
+    "gecko": {
+      "id": "WebBomb@macallan.dev",
+      "strict_min_version": "113.0",
+      "data_collection_permissions": {
+        "required": ["none"],
+        "optional": ["browsingActivity", "websiteContent", "searchTerms", "authenticationInfo"]
+      }
+    }
+  }
+}

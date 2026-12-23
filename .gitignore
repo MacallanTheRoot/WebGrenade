@@ -41,11 +41,10 @@ yarn-error.log*
 logs/
 *.log
 
-# Test files
-test/
-tests/
-*.test.js
-*.spec.js
+# Python test artifacts
+__pycache__/
+*.pyc
+.venv/
 
 # Temporary files
 temp/

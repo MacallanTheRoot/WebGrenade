@@ -2,6 +2,7 @@
 """Build and verify unpublished ZIPs from a committed extension revision."""
 
 import argparse
+from contextlib import ExitStack
 import hashlib
 import json
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -16,6 +17,8 @@ import zipfile
 REPO = Path(__file__).resolve().parent.parent
 BROWSERS = ('chrome', 'firefox')
 ASSET_TYPES = {'.css', '.html', '.js', '.json', '.png'}
+DEVELOPMENT_DIRS = {'node_modules', 'tests', 'test', 'coverage', 'profiles', 'evidence', 'webgrenade-rollout'}
+DEVELOPMENT_NAMES = {'package.json', 'package-lock.json', 'secrets.json', 'config.private.json'}
 CREDENTIAL = re.compile(
     rb'-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:github_pat_|gh[pousr]_|sk-(?:proj-|ant-)|xox[baprs]-)'
     rb'[a-zA-Z0-9_-]{12,}|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|https?://[^\s/:]+:[^\s/@]+@'
@@ -34,12 +37,27 @@ def tracked_files(tree):
         metadata, name = entry.decode().split('\t', 1)
         mode, kind, oid = metadata.split()
         path = PurePosixPath(name)
-        if (kind != 'blob' or mode not in {'100644', '100755'}
+        if (kind != 'blob' or mode not in {'100644', '100755'} or '\\' in name
+                or PureWindowsPath(name).drive or path.is_absolute() or '..' in path.parts
                 or any(part.startswith('.') for part in path.parts)
+                or DEVELOPMENT_DIRS.intersection(part.lower() for part in path.parts)
+                or path.name.lower() in DEVELOPMENT_NAMES
+                or re.search(r'(^test[-.]|[.-](?:test|spec)\.)', path.name, re.I)
                 or (name != 'LICENSE' and path.suffix not in ASSET_TYPES)):
             raise ValueError(f'unexpected tracked distribution asset {name!r}')
         files[name] = git('cat-file', 'blob', oid)
     return files
+
+
+def build(archive, files):
+    # Explicit metadata and no compression-dependent output.
+    with archive.open('xb') as stream:
+        with zipfile.ZipFile(stream, 'w', compression=zipfile.ZIP_STORED) as package:
+            for name, content in sorted(files.items()):
+                member = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+                member.create_system = 3
+                member.external_attr = (stat.S_IFREG | 0o644) << 16
+                package.writestr(member, content)
 
 
 def verify(archive, expected, destination):
@@ -91,26 +109,41 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--revision', default='HEAD')
     parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--reproduce', action='store_true', help='compare against a second independent build')
+    parser.add_argument('--extract-to', type=Path, help='keep the verified unpacked roots in a new directory')
     args = parser.parse_args()
     target = args.output.resolve()
     if target.is_relative_to(REPO):
         parser.error('--output must be outside the checkout')
     target.mkdir(parents=True, exist_ok=True)
     revision = git('rev-parse', '--verify', '--end-of-options', f'{args.revision}^{{commit}}').decode().strip()
-    timestamp = git('show', '-s', '--format=%cI', revision).decode().strip()
     print(f'Git revision {revision}', flush=True)
     try:
-        with tempfile.TemporaryDirectory(dir=target) as extracted:
+        with ExitStack() as stack:
+            extracted = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+            duplicate = Path(stack.enter_context(tempfile.TemporaryDirectory())) if args.reproduce else None
             for browser in BROWSERS:
                 tree = f'{revision}:{browser}'
                 name = target / f'webgrenade-{browser}-development.zip'
-                with name.open('xb') as output:
-                    subprocess.run(['git', '-C', str(REPO), 'archive', '--format=zip',
-                                    f'--mtime={timestamp}', tree], stdout=output, check=True)
-                verify(name, tracked_files(tree), Path(extracted) / browser)
+                files = tracked_files(tree)
+                build(name, files)
+                verify(name, files, extracted / browser)
+                if duplicate:
+                    again = duplicate / name.name
+                    build(again, tracked_files(tree))
+                    verify(again, files, duplicate / browser)
+                    if name.read_bytes() != again.read_bytes():
+                        raise ValueError(f'{browser} independent ZIPs differ')
+                    print(f'{browser}: byte-identical ZIPs, matching file lists and committed content')
             print('Checking extracted resources', flush=True)
             subprocess.run([sys.executable, str(REPO / 'scripts/check-extension-resources.py'),
-                            '--root', extracted], check=True)
+                            '--root', str(extracted)], check=True)
+            if args.extract_to:
+                import shutil
+                destination = args.extract_to.resolve()
+                if destination.is_relative_to(REPO):
+                    raise ValueError('--extract-to must be outside the checkout')
+                shutil.copytree(extracted, destination)
     except (OSError, KeyError, ValueError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
         print(f'Package verification failed: {error}', file=sys.stderr)
         return 1

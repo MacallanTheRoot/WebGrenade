@@ -48,7 +48,8 @@ class HtmlResources(HTMLParser):
         attrs = dict(attrs)
         for name in ('src', 'href', 'poster'):
             if attrs.get(name):
-                self.references.append((f'line {self.getpos()[0]} {tag}.{name}', attrs[name]))
+                executable = tag == 'script' or (tag == 'link' and attrs.get('rel') == 'modulepreload')
+                self.references.append((f'line {self.getpos()[0]} {tag}.{name}', attrs[name], executable))
         if attrs.get('id'):
             self.ids.append(attrs['id'])
         route = attrs.get('data-module')
@@ -77,6 +78,9 @@ class Distribution:
                 self.error(source, 'must point to a package file')
             return None
         path = unquote(url.path)
+        if source.startswith('manifest.json') and ('\\' in path or '..' in path.split('/')):
+            self.error(source, 'unsafe manifest resource path')
+            return None
         local = Path(path.lstrip('/')) if path.startswith('/') else base / path
         if glob and any(char in path for char in '*?['):
             matches = [item.resolve() for item in self.root.glob(str(local)) if item.is_file()]
@@ -150,8 +154,8 @@ class Distribution:
             if path.suffix == '.html':
                 html = HtmlResources()
                 html.feed(text)
-                for label, value in html.references:
-                    self.resolve(f'{name}:{label}', value, name.parent)
+                for label, value, executable in html.references:
+                    self.resolve(f'{name}:{label}', value, name.parent, required=executable)
                 for values, kind in ((html.ids, 'HTML id'), (html.panels, 'module panel')):
                     for value, count in Counter(values).items():
                         if count > 1:
@@ -170,7 +174,7 @@ class Distribution:
                     for match in pattern.finditer(text):
                         line = text.count('\n', 0, match.start()) + 1
                         self.resolve(f'{name}:{line}', match[1], name.parent if index >= 2 else Path(),
-                                     required=(index == 0))
+                                     required=index in (0, 2, 3, 4))
                 for fn, count in Counter(re.findall(r'^(?:async )?function ([\w$]+)\s*\(', text, re.M)).items():
                     if count > 1:
                         self.error(name, f'duplicate top-level function {fn}')
