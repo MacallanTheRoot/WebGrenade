@@ -12,6 +12,7 @@ const repeats = Number(process.env.WG_PERF_REPEATS || 1);
 const blocksPerRun = Number(process.env.WG_PERF_MAX_BLOCKS || Infinity);
 const cpuRate = Number(process.env.WG_PERF_CPU || 1);
 const audit = process.env.WG_PERF_AUDIT === '1';
+const sampleIdle = process.env.WG_PERF_IDLE !== '0';
 const routes = {
   compact: ['popup.html', 'compact-home', true],
   overview: ['popup.html?view=full&module=overview', 'overview', true],
@@ -150,7 +151,7 @@ async function run(extension, runIndex) {
     await page.locator('.sidebar-btn[data-module="overview"]').evaluate(button => button.click());
     await page.waitForTimeout(350);
     const idle = {};
-    for (const state of ['ready', 'running', 'paused']) {
+    for (const state of sampleIdle ? ['ready', 'running', 'paused'] : []) {
       if (state !== 'ready') await page.locator('#wg-focus-primary').click();
       await page.waitForTimeout(300);
       const before = await metrics(cdp);
@@ -176,12 +177,12 @@ async function run(extension, runIndex) {
   assert.ok(Number.isInteger(repeats) && repeats > 0);
   assert.ok(blocksPerRun === Infinity || (Number.isInteger(blocksPerRun) && blocksPerRun > 0));
   const data = { environment: { platform: platform(), arch: arch(), channel: 'chromium', headed: false,
-    rounds, repeats, cpuRate, audit, compact: [380, 560], full: [1440, 900], deviceScaleFactor: 1 }, blocks: [] };
+    rounds, repeats, cpuRate, audit, sampleIdle, compact: [380, 560], full: [1440, 900], deviceScaleFactor: 1 }, blocks: [] };
   const sequence = [['parent', parent], ['candidate', candidate], ['candidate', candidate], ['parent', parent]];
   const blocks = candidate === '-' ? [['parent', parent]] : Array.from({ length: repeats }, () => sequence).flat();
   if (process.env.WG_PERF_RESUME === '1') {
     const saved = JSON.parse(await readFile(resolve(output), 'utf8'));
-    assert.deepEqual({ repeats: 1, ...saved.environment }, data.environment);
+    assert.deepEqual({ repeats: 1, sampleIdle: true, ...saved.environment }, data.environment);
     for (const [index, block] of saved.blocks.entries()) {
       assert.equal(block.label, blocks[index]?.[0]);
       assert.deepEqual(block.requests, []);
