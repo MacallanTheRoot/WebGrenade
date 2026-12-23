@@ -141,6 +141,8 @@ def main():
               .getElementById('wg-open-dashboard').click()''')
             native_tab = fx.wait(driver, lambda browser: next(iter(set(browser.window_handles) - handles), False))
             driver.switch_to.window(native_tab)
+            fx.wait(driver, lambda browser: browser.current_url == full + '&module=settings')
+            wait_css('#wg-workspace[data-ready="true"]')
             ready('settings')
             print('PASS real Firefox toolbar popup and dashboard opening from its own document')
         finally:

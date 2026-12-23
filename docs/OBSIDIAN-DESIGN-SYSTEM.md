@@ -1,6 +1,6 @@
 # Obsidian V4 design system
 
-WebGrenade’s extension-owned views use a graphite palette with orange for selection and focus activity. The Widgets and Focus samples in the design showcase illustrate the shared primitives. The installed extension still uses the existing module navigation and popup dimensions.
+WebGrenade’s extension-owned views use a graphite palette with orange for selection and focus activity. The Widgets and Focus samples in the design showcase illustrate the shared primitives. The installed extension uses the Obsidian dashboard shell in full view and compact navigation in the browser action.
 
 ## Work with the foundations
 
@@ -35,7 +35,7 @@ Inter is used for controls and text, Space Grotesk for headings and timer text, 
 
 Use the locked Playwright Chromium and the documented Firefox/geckodriver toolchain. Run `WG_VISUAL_CHROME=dist/chrome WG_VISUAL_OUTPUT=/path/to/evidence npm run test:visual` for the offline showcase and installed Chromium views. Run `python3 -B tests/browser/design-firefox.py /path/to/firefox-development.zip /path/to/evidence` for the independent Gecko check. Add `--edition esr` for Firefox ESR. Both use temporary profiles and synthetic data. Settings capture also requires Pillow to verify two rendered text regions. Both harnesses wait for the active Settings route, populated controls and stable painted geometry before writing evidence. Run `python3 -B tests/browser/settings-firefox.py /path/to/firefox-development.zip /path/to/evidence --edition esr` for the independent Settings entry-point matrix. The existing smoke and extended suites cover the real extension lifecycle and feature behavior.
 
-Follow WG-008B for shell, sidebar and routing visuals. Continue using the same extension entry points and test fixtures. Track Overview, compact popup layout, module redesigns, motion and final polish in their scheduled phases.
+The WG-008B shell uses the existing extension entry points and established visual test fixtures. Track Overview, compact popup layout, module redesigns, motion and final polish in their scheduled phases.
 
 ## Production dashboard shell
 

@@ -301,7 +301,7 @@ async function main() {
     await reopened.evaluate(async () => chrome.tabs.setZoom((await chrome.tabs.getCurrent()).id, 1));
     await reopened.setViewportSize(size);
 
-    const popup = await context.newPage({ viewport: { width: 600, height: 560 } });
+    const popup = await context.newPage();
     await popup.setViewportSize({ width: 600, height: 560 });
     await popup.goto(url);
     await popup.locator(ready).waitFor();
@@ -344,9 +344,6 @@ async function main() {
         };
       });
       assert.deepEqual(data, { width: 600, full: false, route: 'media', button: 'Open dashboard' });
-      if (process.env.WG_NATIVE_SCREENSHOT === '1') {
-        execFileSync('import', ['-window', 'root', join(output, '40-native-chromium-popup.png')]);
-      }
       const nativeOpened = context.waitForEvent('page');
       await reopened.evaluate(() =>
         chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('wg-open-dashboard').click());

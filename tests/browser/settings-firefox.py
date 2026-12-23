@@ -67,6 +67,12 @@ def scenarios(fx, visual, driver, output, edition, index, size):
                   .then(() => done(extension.backgroundState), error => done(String(error)));
             ''', fx.ADDON)
         assert result == 'stopped', result
+        prior = driver.current_window_handle
+        driver.switch_to.new_window('tab')
+        later = driver.current_window_handle
+        driver.switch_to.window(prior)
+        driver.close()
+        driver.switch_to.window(later)
         fx.load(driver, explicit)
 
     paths = (
