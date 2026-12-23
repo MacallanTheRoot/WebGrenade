@@ -28,8 +28,8 @@ class DesignSystemTests(unittest.TestCase):
             order = mapping['browsers'][browser]['style.css']
             self.assertTrue(order[0].endswith('/tokens.css'))
             self.assertTrue(order[1].endswith('/typography.css'))
-            self.assertEqual(order[-3:], ['fragments/style/foundations.css', 'fragments/style/dashboard.css',
-                                          'fragments/style/compact-popup.css'])
+            self.assertEqual(order[-4:], ['fragments/style/foundations.css', 'fragments/style/dashboard.css',
+                                          'fragments/style/compact-popup.css', 'fragments/style/modules.css'])
             self.assertIn('--wg-focus:', css)
             self.assertIn('prefers-reduced-motion', css)
             self.assertIn('forced-colors', css)

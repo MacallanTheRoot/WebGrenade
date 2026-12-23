@@ -65,7 +65,8 @@
         "fragments/style/focus-visuals.css",
         "fragments/style/foundations.css",
         "fragments/style/dashboard.css",
-        "fragments/style/compact-popup.css"
+        "fragments/style/compact-popup.css",
+        "fragments/style/modules.css"
       ]
     },
     "firefox": {
@@ -87,7 +88,8 @@
         "fragments/style/focus-visuals.css",
         "fragments/style/foundations.css",
         "fragments/style/dashboard.css",
-        "fragments/style/compact-popup.css"
+        "fragments/style/compact-popup.css",
+        "fragments/style/modules.css"
       ]
     }
   }
