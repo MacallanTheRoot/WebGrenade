@@ -518,9 +518,9 @@
               </div>
             </div>
             <div class="util-actions" style="margin-bottom:8px;">
-              <button id="focus-start-btn" disabled class="btn btn-primary btn-sm">Start</button>
-              <button id="focus-pause-btn" disabled class="btn btn-secondary btn-sm">Pause</button>
-              <button id="focus-reset-btn" disabled class="btn btn-secondary btn-sm">Reset</button>
+              <button id="focus-start-btn" disabled class="wg-button wg-button--primary">Start</button>
+              <button id="focus-pause-btn" disabled class="wg-button">Pause</button>
+              <button id="focus-reset-btn" disabled class="wg-button">Reset</button>
             </div>
             <div class="form-group" style="margin:0;">
               <label for="focus-blocked-sites">Blocked Sites (one host per line)</label>
@@ -723,7 +723,7 @@
     </div>
   </div>
 
-  <div id="toast-container" class="toast-container"></div>
+  <div id="toast-container" role="status" aria-live="polite" class="toast-container"></div>
 
   <!-- Import Cookies Modal -->
   <div id="import-modal" class="modal-overlay" style="display: none;">

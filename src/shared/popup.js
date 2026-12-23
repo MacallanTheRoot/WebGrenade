@@ -431,7 +431,7 @@ function updateMediaPanel() {
   document.getElementById('download-controls').style.display = 'none';
   button.hidden = disclosure.hidden = !videoId || !state.apiConfig;
   if (!videoId) {
-    showStatus('media-status', '⚠️ Not a supported YouTube video page', 'warning');
+    showStatus('media-status', 'Not a supported YouTube video page', 'warning');
   } else if (!state.apiConfig) {
     showStatus('media-status', '⚠️ Configure a RapidAPI provider in Settings.', 'warning');
   } else {

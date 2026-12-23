@@ -65,11 +65,19 @@
 .wg-obsidian .wg-resize-handle {
   background: var(--wg-sidebar);
   border-color: var(--wg-line-strong);
+  gap: var(--wg-space-2);
+}
+
+.wg-obsidian .wg-resize-handle::before,
+.wg-obsidian .wg-resize-handle::after {
+  position: static;
+  width: 16px;
 }
 
 .wg-obsidian .wg-resize-handle-label {
   color: var(--wg-muted);
   letter-spacing: 0;
+  text-transform: none;
   font-size: .625rem;
 }
 
