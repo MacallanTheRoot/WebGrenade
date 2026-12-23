@@ -1147,7 +1147,6 @@ body {
   opacity: 0;
   transform: translateX(400px);
   transition: all var(--transition-normal);
-  pointer-events: auto;
 }
 
 .toast.show {
