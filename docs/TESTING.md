@@ -49,6 +49,14 @@ Smoke runs are headless. Extended Chromium needs an isolated X display and uses 
 
 Browser suites use packages from `HEAD`, a disposable home and profile, and loopback fixtures with dynamic ports. The proxy denies outbound browser HTTP(S). The harness filters the environment before launching browsers and checks for unexpected provider requests and authorization headers at the fixture. To independently decode exported offline PNGs, install `zbarimg` and set `WG_QR_DECODE=1`. That run requires the decoder. Keep fixture payloads synthetic. Update the shared loopback handlers in `tests/helpers/browser_fixtures.py` and add checks to the suite that consumes the fixture. Keep real provider calls out of the default suite.
 
+### Focus Timer recovery
+
+The deterministic suite runs both distributions with controlled clocks and asynchronous barriers. It covers v1 and legacy migration, phase catch-up, a backward clock adjustment, optional notification failures, browser-effect recovery and the popup's module and visibility lifecycle. To repeat just the Focus suite under a DST-observing timezone, run `TZ=America/New_York node --test scripts/test-focus-timer.cjs`.
+
+Start begins alternating work and break phases. Pause freezes the remainder and removes blocking. Reset returns to idle with preferences retained. The background persists absolute epoch deadlines and uses a one-shot alarm for each running phase. The popup displays rounded-up seconds. A late execution catches up from the old deadline and attempts at most one phase notification. When the clock moves behind the current running interval's anchor, the next reconciliation rebases the interval with at most the allowance saved at that anchor. Browser startup, extension installation or update, and Focus commands reconcile missing effects. A separate one-shot repair alarm covers an interrupted write or browser-effect update. If an API remains unavailable, the next lifecycle event or Focus command can repair the effects.
+
+The full browser tier shortens a deadline by writing synthetic state in the disposable profile and then watches real alarm delivery with all Focus popup documents closed. A settings-only page observes storage and rule state. The loopback server independently confirms which requests were received. Chromium tests both a running browser restart and a deadline passing while Chromium is closed. Release and ESR test the real background shutdown and resume path using temporary XPIs. Signed Firefox restart, native desktop notification presentation and operating-system sleep are outside these automated checks.
+
 ## Development ZIPs and policy
 
 ```sh
