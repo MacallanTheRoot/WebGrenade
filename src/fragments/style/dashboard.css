@@ -612,6 +612,10 @@ html.wg-fullview,
   .wg-app-toolbar:has(.wg-customize-trigger:not([hidden])) { gap: 4px; }
   .wg-customize-trigger { gap: 4px; padding-inline: 8px 4px; }
 }
+@media (max-width: 22rem) {
+  .wg-customize-trigger { min-inline-size: 44px; justify-content: center; padding-inline: 8px; }
+  .wg-customize-trigger span { display: none; }
+}
 @media (forced-colors: active) {
   #wg-overview-focus .wg-focus-face { background: Canvas; clip-path: none; }
   #wg-overview-focus #wg-focus-session-heading::before { background: Highlight; forced-color-adjust: none; }
