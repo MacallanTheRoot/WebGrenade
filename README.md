@@ -17,6 +17,10 @@
 
 Welcome to the official repository of **WebGrenade**, a comprehensive browser utility suite designed for web developers, QA testers, and power users. WebGrenade combines local browser tools and optional external services in one dashboard.
 
+## Development
+
+See [Testing WebGrenade](docs/TESTING.md) for local verification, browser regression tests and unsigned development packages.
+
 ## 🛠️ What v4.2.0 Includes
 
 WebGrenade provides a wide array of tools to enhance browsing, development, and testing workflows. The current dashboard includes:
@@ -123,6 +127,10 @@ WebGrenade is open source. Contributions are welcome! If you find a bug or have 
 ---
 
 Web geliştiricileri, QA test uzmanları ve ileri düzey kullanıcılar için tasarlanan kapsamlı tarayıcı araç seti **WebGrenade**'in resmi deposuna hoş geldiniz. WebGrenade, tarayıcıda çalışan araçları ve isteğe bağlı harici hizmetleri tek bir panoda sunar.
+
+## Geliştirme
+
+Yerel doğrulama, tarayıcı testleri ve imzasız geliştirme paketleri için [test kılavuzuna](docs/TESTING.md) bakın.
 
 ## 🛠️ 4.2.0 Sürümünde Neler Var?
 

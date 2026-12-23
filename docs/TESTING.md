@@ -1,0 +1,83 @@
+# Testing WebGrenade
+
+Use Linux x86-64 for the full browser matrix. The repository's verification runner requires Git, Node 24, npm, Python 3.12 or newer, and Bash for workflow tooling. The hosted workflow pins Node 24.18.0 and Python 3.12.12 on Ubuntu 24.04. The deterministic suites use Node's built-in runner and Python's standard library. They need no browser.
+
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run verify
+```
+
+`npm run verify` checks syntax, Firefox lint, deterministic tests, resource references, permissions, distribution parity and independent builds of the committed extension ZIPs. Install [actionlint](https://github.com/rhysd/actionlint) on your PATH to check the workflow as well. Use `npm run verify -- --strict` to require actionlint and reject skipped deterministic tests. CI enables strict mode by default. A failed command returns a nonzero status. The runner prints each job's duration and tests report execution counts.
+
+| Command | Scope |
+| --- | --- |
+| `npm test` | Unit, browser API integration, loopback network, verification failure controls and archive tests |
+| `npm run test:unit` | Focus, URL policy, offline QR primitives and settings |
+| `npm run test:integration` | Messaging, permission API fixtures, loopback HTTP and verification failure controls |
+| `npm run test:archive` | Synthetic archival and review bundle fixtures |
+| `npm run lint` | Tracked JavaScript, Python, JSON, Bash, whitespace, Firefox lint and actionlint when installed |
+| `npm run verify:resources` | Resource references against the Git index |
+| `npm run verify:manifests` | Manifest and resource policy |
+| `npm run verify:parity` | File presence, shared bytes and explicit distribution differences |
+| `npm run verify:packages` | Two independent committed builds per browser, content and resource verification |
+| `npm run coverage` | Lines, branches and functions for loaded first-party files. The built-in report has no separate statement metric |
+
+The four existing `node --test scripts/test-*.cjs` entry points and `python3 -B scripts/test-archive-codex-session.py` remain available. The deterministic coverage report omits vendor code, tests, Node internals and extension files never loaded by those suites. Both distribution copies can appear in the report. Real browser runs do not contribute to its percentages. Review changes to coverage in the context of the affected modules and tests. There is no numeric gate.
+
+## Browser prerequisites and commands
+
+Install the Chromium binary selected by the lockfile and create a virtual environment for Firefox automation.
+
+```sh
+PLAYWRIGHT_SKIP_BROWSER_GC=1 ./node_modules/.bin/playwright install chromium --no-shell
+python3 -m venv .venv
+. .venv/bin/activate
+python3 -m pip install --require-hashes --only-binary=:all: -r tests/browser/requirements.txt
+```
+
+Install Firefox Release, Firefox ESR and geckodriver on PATH, or set `WG_FIREFOX_BINARY`, `WG_FIREFOX_ESR_BINARY` and `WG_GECKODRIVER` to their executables. Linux x86-64 users can install the exact CI binaries with `scripts/install-ci-tool.sh` and a new scratch location per tool. Firefox Release 162.0.2, ESR 153.9.0esr and geckodriver 0.37.1 are the CI pins. Run the selected executables with `--version` when troubleshooting. The Mozilla tarballs require the usual Firefox system libraries. On Ubuntu 24.04, Playwright can install its system dependencies with `./node_modules/.bin/playwright install --with-deps chromium --no-shell`.
+
+```sh
+npm run test:browser
+npm run test:chromium
+npm run test:firefox -- --firefox release
+npm run test:firefox -- --firefox esr
+xvfb-run -a npm run test:full
+```
+
+Smoke runs are headless. Extended Chromium needs an isolated X display and uses a DevTools browser-action command to exercise real temporary toolbar access. To select Chromium's binary explicitly, set `WG_CHROMIUM_BINARY` to compatible unbranded Chromium. Branded Chrome can reject unpacked-extension flags. Browser automation fails if the requested browser or driver is unavailable. If Chromium cannot find its downloaded binary, reinstall with the same `PLAYWRIGHT_BROWSERS_PATH` used for execution. The runner falls back to the standard Linux Playwright cache. For Firefox, confirm geckodriver can launch the chosen binary and that the binary supports Marionette system access. Firefox temporary XPI installation is used on Release and ESR. It ends when the browser process exits.
+
+Browser suites use packages from `HEAD`, a disposable home and profile, and loopback fixtures with dynamic ports. The proxy denies outbound browser HTTP(S). The harness filters the environment before launching browsers and checks for unexpected provider requests and authorization headers at the fixture. To independently decode exported offline PNGs, install `zbarimg` and set `WG_QR_DECODE=1`. That run requires the decoder. Keep fixture payloads synthetic. Update the shared loopback handlers in `tests/helpers/browser_fixtures.py` and add checks to the suite that consumes the fixture. Keep real provider calls out of the default suite.
+
+## Development ZIPs and policy
+
+```sh
+out=$(mktemp -d)
+npm run package:dev -- --output "$out" --reproduce
+```
+
+The unsigned ZIPs use Git blob bytes from `HEAD` by default. For local browser tests of a source change, make a local commit first. The archives use sorted paths, a fixed timestamp, an explicit file mode and stored entries. With `--reproduce`, the builder verifies two independent builds, their committed file lists and bytes, and the extracted resource references. Use a new output location to avoid overwriting an existing ZIP.
+
+Review intentional permission changes in both manifests, `PRIVACY.md`, `tests/fixtures/extension-policy.json` and the relevant behavior tests. The policy records the required and optional permission declarations, browser-specific host syntax, CSP, accessible resources and Firefox data collection declarations. Update the policy together with the relevant implementation and review the user-facing permission change. For distribution parity, add shared assets to both roots. Record any intentional difference in `tests/fixtures/distribution-differences.json` with a reason and both file digests. The existing entries cover the service-worker import line, the icon and the CSS rule ordering. The manifest pair has separate policy coverage.
+
+Firefox lint retains the desktop and Android warnings for the data collection metadata minimum and the warning for detached feed HTML parsing. Retaining Firefox 113 support requires the conditional data-consent path. The detached parser preserves RSS discovery and supplies text and validated URL fields to the popup. Lint reports all three warnings and fails on unexpected warning identities.
+
+## Manual compatibility checks
+
+Use disposable profiles and synthetic loopback pages for these checks.
+
+1. For Chromium native optional permission prompts, open the popup and Settings, click **Enable History Cleaner**, choose **Cancel**, and confirm the feature stays off. Repeat and press Escape. Request again, choose **Allow**, then revoke History in extension Settings and confirm the button returns to **Enable**. No site permission is needed for this sequence.
+2. For Chromium port boundaries, start two loopback servers on different ports. Add a feed from the first port through RSS and approve the prompt. Verify the second port still requires its own grant. Use the toolbar on the first page to confirm Color Studio works with no persistent grant after removing the RSS grant. Navigate to the second origin and verify that the toolbar must be invoked again.
+3. For an upgrade check, use a disposable profile and an approved earlier development package with its original extension identity and prior site grant. Install the current package through the browser's supported update path, check that retained broad access is retired and feature-specific settings survive, then verify the Settings permission view. The deterministic suite exercises migration without a historical Git object. Persistent Firefox restart across an update requires a correctly signed test package. Temporary Release and ESR installs cannot exercise that condition.
+4. For Firefox 113–139 and Android consent UI, load a compatible test package through the supported development workflow. Check that legacy sharing defaults off, allow sharing, fetch a synthetic feed after granting its host, then turn sharing off and verify the refresh is refused with the host grant retained. The automated legacy scenario tests this code path on current desktop Firefox with its native data collection preference disabled.
+5. Native context menus and browser-specific modal appearance can be inspected on the synthetic input and media fixture. Open the editable input's context menu, invoke the WebGrenade fake data entry, and verify the field is populated. For audio output, play the media fixture and check audible volume changes on a desktop with audio. The automated volume check covers UI preference and media discovery.
+
+## Continuous integration
+
+`.github/workflows/verify.yml` defines read-only checks for pull requests and pushes to `main`, plus a manual dispatch with an extended browser option. One job runs the primary verification and uploads only the first-party coverage table for seven days. Matrix jobs run the same Chromium, Firefox Release and Firefox ESR commands as local runs. No packages or browser profiles are uploaded. The checked-in configuration does not confer release permissions.
+
+The npm dependencies are test-only. Playwright is Apache-2.0, web-ext is MPL-2.0, Selenium is Apache-2.0 and the existing vendored QR encoder includes its MIT notice. For npm updates, select exact dev dependency versions, regenerate the lockfile with `npm install --package-lock-only --ignore-scripts`, review the license and integrity changes and run verification after a fresh `npm ci --ignore-scripts`. For Selenium updates, pin the direct requirement in `tests/browser/requirements.in` and regenerate the hash lock with the command in `requirements.txt`. Update CI browser binaries and their SHA-256 values from upstream release material together and rerun the matrix before merging.
+
+## Türkçe hızlı başlangıç
+
+`npm ci --ignore-scripts` ile geliştirme bağımlılıklarını kurun ve `npm run verify` komutunu çalıştırın. Tarayıcı testleri için yukarıdaki Chromium ve Firefox önkoşullarını kurduktan sonra `npm run test:browser` kullanın. Genişletilmiş testleri `xvfb-run -a npm run test:full` ile çalıştırın. ZIP paketleri `npm run package:dev -- --output <yeni-geçici-dizin> --reproduce` komutuyla üretilir.
