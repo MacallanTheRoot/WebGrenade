@@ -109,16 +109,68 @@ def exercise(fx, driver, output, origin):
     assert authorized['context'] == 'page' and '<b>literal</b>' in authorized['title'], authorized
     capture(output, f'native-firefox-{fx.EDITION}-authorized')
     print('PASS authorized loopback context, long Unicode title and X11 paint', flush=True)
-    fx.evaluate(driver, "() => chrome.extension.getViews({type:'popup'})[0].document.getElementById('wg-open-dashboard').focus()")
-    subprocess.run(['python3', '-B', str(Path(__file__).with_name('x11-keys.py')), 'Tab', 'q', 'r', 'Return'],
-                   check=True, timeout=5)
-    fx.wait(driver, lambda current: fx.evaluate(current, '''() => {
+
+    def popup_click(selector):
+        fx.evaluate(driver, '''selector => chrome.extension.getViews({type:'popup'})[0].document
+          .querySelector(selector).click()''', selector)
+
+    def stored(key, value):
+        fx.wait(driver, lambda current: fx.evaluate(current, '''async (name, expected) => {
+          const stored = (await chrome.storage.local.get(name))[name];
+          return (stored?.status ?? stored) === expected;
+        }''', key, value))
+
+    for key in ('darkModeEnabled', 'popupBlockerEnabled'):
+        selector = f'[data-page-switch="{key}"]'
+        fx.wait(driver, lambda current: fx.evaluate(current, '''selector =>
+          !chrome.extension.getViews({type:'popup'})[0].document.querySelector(selector).disabled''', selector))
+        popup_click(selector)
+        stored(key, True)
+        popup_click(selector)
+        stored(key, False)
+    for expected in ('running', 'paused', 'running'):
+        popup_click('#wg-compact-focus-primary')
+        stored('focusTimerState', expected)
+        fx.wait(driver, lambda current: fx.evaluate(current, '''expected =>
+          chrome.extension.getViews({type:'popup'})[0].document
+            .getElementById('wg-focus-overview-status').textContent.toLowerCase() === expected
+        ''', expected))
+    fx.evaluate(driver, "() => chrome.runtime.sendMessage({action:'focusTimerCommand',command:'reset'})")
+    stored('focusTimerState', 'idle')
+    for key, height in [('Home', 400), ('End', 600)]:
+        fx.evaluate(driver, '''key => {
+          const view = chrome.extension.getViews({type:'popup'})[0];
+          view.document.getElementById('wg-resize-handle').dispatchEvent(new view.KeyboardEvent('keydown', {key}));
+        }''', key)
+        stored('dashboardHeight', height)
+        fx.wait(driver, lambda current: fx.evaluate(current, '''height =>
+          chrome.extension.getViews({type:'popup'})[0].innerHeight === height''', height))
+    print('PASS native switch persistence, Focus start/pause/resume/reset and actual 400–600 px resize', flush=True)
+    x, y = fx.evaluate(driver, """() => {
       const view = chrome.extension.getViews({type:'popup'})[0];
-      return view?.document.querySelector('.module-content.active')?.dataset.module === 'link' &&
-        view.document.activeElement.id === 'current-url';
-    }'''))
+      const bounds = view.document.getElementById('wg-compact-query').getBoundingClientRect();
+      return [Math.round(view.mozInnerScreenX + bounds.left + bounds.width / 2),
+        Math.round(view.mozInnerScreenY + bounds.top + bounds.height / 2)];
+    }""")
+    keyboard = ['python3', '-B', str(Path(__file__).with_name('x11-keys.py'))]
+    subprocess.run([*keyboard, '--click', str(x), str(y)], check=True, timeout=5)
+    subprocess.run([*keyboard, 'q', 'r', 'Return'], check=True, timeout=5)
+    try:
+        fx.wait(driver, lambda current: fx.evaluate(current, '''() => {
+          const view = chrome.extension.getViews({type:'popup'})[0];
+          return view?.document.querySelector('.module-content.active')?.dataset.module === 'link' &&
+            view.document.activeElement.id === 'current-url';
+        }'''))
+    except Exception:
+        state = fx.evaluate(driver, '''() => {
+          const doc = chrome.extension.getViews({type:'popup'})[0]?.document;
+          return doc && { focused: doc.hasFocus(), element: doc.activeElement.id,
+            search: doc.getElementById('wg-compact-query').value };
+        }''')
+        print(f'Native keyboard diagnostics: {state}', flush=True)
+        raise
     capture(output, f'native-firefox-{fx.EDITION}-keyboard')
-    print('PASS X11 Tab, QR search and Enter in the actual toolbar popup', flush=True)
+    print('PASS X11 QR search and Enter in the actual toolbar popup', flush=True)
     (output / f'firefox-{fx.EDITION}-native-metrics.json').write_text(json.dumps({
         'restricted': native, 'authorized': authorized,
     }, indent=2) + '\n')

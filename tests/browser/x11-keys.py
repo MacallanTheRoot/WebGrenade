@@ -16,6 +16,8 @@ x11.XStringToKeysym.restype = ctypes.c_ulong
 x11.XKeysymToKeycode.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
 x11.XKeysymToKeycode.restype = ctypes.c_ubyte
 xtest.XTestFakeKeyEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
+xtest.XTestFakeMotionEvent.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong]
+xtest.XTestFakeButtonEvent.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_ulong]
 x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
 x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
 
@@ -23,7 +25,14 @@ display = x11.XOpenDisplay(None)
 if not display:
     sys.exit('Could not connect to the isolated X11 display')
 try:
-    for name in sys.argv[1:]:
+    keys = sys.argv[1:]
+    if keys[:1] == ['--click']:
+        x, y = map(int, keys[1:3])
+        xtest.XTestFakeMotionEvent(display, -1, x, y, 0)
+        xtest.XTestFakeButtonEvent(display, 1, True, 0)
+        xtest.XTestFakeButtonEvent(display, 1, False, 0)
+        keys = keys[3:]
+    for name in keys:
         code = x11.XKeysymToKeycode(display, x11.XStringToKeysym(name.encode()))
         if not code:
             sys.exit(f'Unknown X11 keysym {name}')
