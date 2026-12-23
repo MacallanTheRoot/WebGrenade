@@ -149,11 +149,11 @@ async function run() {
     await open();
     await page.getByRole('checkbox', { name: 'Media', exact: true }).uncheck();
     await page.getByLabel('Quick Notes width').selectOption('full');
-    await button('Move Quick Notes up').click();
+    await locator('[data-widget-row=notes] [data-command=up]').click();
     await button('Remove QR Code').click();
     await page.getByLabel('Available shortcuts').selectOption('media');
     await button('Add').click();
-    await button('Move Media up').last().click();
+    await locator('#wg-customize-tools [data-item=media][data-command=up]').click();
     await capture('overview-customize-tools-and-widget-width', '#wg-customize-apply');
     await page.evaluate(() => { window.wgFailWrite = true; });
     await button('Apply').click();
