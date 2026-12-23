@@ -102,12 +102,12 @@ def evaluate(driver, script, *args):
     return result.get('value')
 
 
-def load(driver, url):
+def load(driver, url, *, settled_url=None):
     with driver.context('chrome'):
         driver.execute_script(
             'gBrowser.selectedBrowser.loadURI(Services.io.newURI(arguments[0]), '
             '{triggeringPrincipal:Services.scriptSecurityManager.getSystemPrincipal()})', url)
-    wait(driver, lambda d: d.current_url == url)
+    wait(driver, lambda d: d.current_url == (settled_url or url))
 
 
 def offline(driver, enabled):

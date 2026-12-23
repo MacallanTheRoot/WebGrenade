@@ -55,7 +55,7 @@ def scenarios(fx, visual, driver, output, edition, index, size):
         driver.switch_to.window(prior)
         driver.close()
         driver.switch_to.window(later)
-        fx.load(driver, full)
+        fx.load(driver, full, settled_url=explicit)
 
     def recreate_background():
         with driver.context('chrome'):
@@ -84,7 +84,7 @@ def scenarios(fx, visual, driver, output, edition, index, size):
          ('native-options', options)),
     )
     if index in (2, 4):
-        fx.load(driver, full)
+        fx.load(driver, full, settled_url=full + '&module=overview')
         select('media')
         fx.wait(driver, lambda d: fx.evaluate(d, """async () =>
           (await chrome.storage.local.get('lastActiveModule')).lastActiveModule === 'media'"""))
