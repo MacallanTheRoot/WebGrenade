@@ -193,6 +193,9 @@ async function run() {
     await locator('#view-whitelist-btn').click();
     await locator('#whitelist-modal[open]').waitFor();
     await page.keyboard.press('Escape');
+    const whitelist = locator('#whitelist-modal');
+    assert.equal(await whitelist.evaluate(dialog => !dialog.open && dialog.inert && !dialog.matches(':modal')), true);
+    await whitelist.waitFor({ state: 'hidden', timeout: 700 });
     assert.equal(await locator('#whitelist-modal').isVisible(), false);
     assert.equal(await locator('#view-whitelist-btn').evaluate(button => button === document.activeElement), true);
     console.log('PASS authoritative Focus controls and native dialog keyboard/focus behavior');
