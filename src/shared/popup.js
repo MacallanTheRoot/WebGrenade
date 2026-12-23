@@ -28,7 +28,7 @@ let thumbnailObjectUrl;
 let pendingDiscoveredFeed;
 let setFocusActive;
 let updatePageSwitches;
-const dashboardInitializers = new Map([
+const moduleInitializers = new Map([
   ['media', initializeMediaCenter],
   ['link', initializeLinkStation],
   ['color', initializeColorStudio],
@@ -94,11 +94,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     const saved = stored[LAST_ACTIVE_MODULE_KEY];
     const initialModule = WGRoutes.initial(full, explicit, saved);
 
+    // Keep restored Media's existing head start without initializing unrelated popup tools.
+    if (!full && initialModule === 'media') initializeModuleOnce(initialModule);
     initializeCookieManager();
     initializeUtilities();
     initializeUtilitiesButtons();
     setFocusActive = initializeFocusTimer(full, !full);
-    updatePageSwitches = initializePageSwitches();
+    if (!full && initialModule === WGRoutes.compactHome.id) {
+      updatePageSwitches = initializePageSwitches();
+      setFocusActive(true);
+    }
     initializeSettings();
     await initializePermissionSettings();
     initializeUserAgentSettings();
@@ -200,6 +205,13 @@ function initializeUtilitiesButtons() {
   document.getElementById('open-color-studio-btn').addEventListener('click', () => WGDashboard.navigate('color'));
 }
 
+function initializeModuleOnce(name) {
+  const initialize = moduleInitializers.get(name);
+  if (!initialize) return;
+  initialize();
+  moduleInitializers.delete(name);
+}
+
 function showModule(name, { persist = true, initial = false } = {}) {
   const full = isFullViewMode();
   const compactOnly = name === WGRoutes.compactHome.id || name === WGRoutes.compactTools.id;
@@ -207,10 +219,8 @@ function showModule(name, { persist = true, initial = false } = {}) {
   const target = document.querySelector(`.module-content[data-module="${name}"]`);
   if (!target || state.activeModule === name) return target;
 
-  if (dashboardInitializers.has(name)) {
-    dashboardInitializers.get(name)();
-    dashboardInitializers.delete(name);
-  }
+  initializeModuleOnce(name);
+  if (name === 'utils' || name === WGRoutes.compactHome.id) updatePageSwitches ??= initializePageSwitches();
   cancelModuleRequests(state.activeModule);
   const previous = document.querySelector('.module-content.active');
   previous?.classList.remove('active');

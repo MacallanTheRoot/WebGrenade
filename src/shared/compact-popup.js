@@ -249,8 +249,9 @@ function initializePageSwitches() {
 
   const sync = (changes, area) => {
     if (area !== 'local') return;
-    for (const entry of switches) {
-      if (!Object.hasOwn(changes, entry.key)) continue;
+    const relevant = switches.filter(entry => Object.hasOwn(changes, entry.key));
+    if (!relevant.length) return;
+    for (const entry of relevant) {
       changed.add(entry.key);
       entry.value = changes[entry.key].newValue;
     }
