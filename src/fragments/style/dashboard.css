@@ -593,8 +593,19 @@ html.wg-fullview,
   .wg-context form { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .wg-context-actions { grid-column: 1; }
   .wg-context-actions .wg-button { padding-inline: 8px; }
-  #wg-overview-focus .wg-focus-face { padding-inline: 12px; }
+  #wg-overview-focus .wg-focus-face {
+    padding-inline: 12px;
+    background-image: linear-gradient(0deg, #0a0c0e 0 21px, transparent 62px),
+      linear-gradient(90deg, #0a0c0e 5%, rgb(10 12 14 / 86%) 46%, transparent 92%),
+      url("assets/artwork/obsidian-relief.webp");
+  }
   .wg-focus-settings .wg-icon { display: none; }
+}
+@media (max-width: 25rem) {
+  .wg-customize-list li:has(select) .wg-customize-row-actions {
+    flex-basis: 100%;
+    justify-content: flex-end;
+  }
 }
 @media (max-width: 27rem) {
   .wg-app-toolbar:has(.wg-customize-trigger:not([hidden])) { gap: 4px; }
