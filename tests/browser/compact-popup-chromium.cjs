@@ -294,6 +294,17 @@ async function main() {
       await fixture.locator('#wg-dark-mode').waitFor({ state: 'detached' });
       await closeNative();
       await native(origin + '/normal', 'native-chromium-authorized');
+      await page.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0].document
+        .getElementById('wg-open-dashboard').focus());
+      execFileSync('python3', ['-B', join(__dirname, 'x11-keys.py'), 'Tab', 'q', 'r', 'Return']);
+      await page.waitForFunction(() => {
+        const popup = chrome.extension.getViews({ type: 'popup' })[0];
+        return popup?.document.querySelector('.module-content.active')?.dataset.module === 'link' &&
+          popup.document.activeElement.id === 'current-url';
+      });
+      nativeCapture('native-chromium-keyboard');
+      await page.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('wg-compact-back').click());
+      await storageSet({ lastActiveModule: 'overview' });
       const [opened] = await Promise.all([
         context.waitForEvent('page'),
         page.evaluate(() => chrome.extension.getViews({ type: 'popup' })[0].document.getElementById('wg-open-dashboard').click())
@@ -301,7 +312,7 @@ async function main() {
       await opened.waitForURL(root + '?view=full&module=overview');
       await opened.close();
       await page.waitForFunction(() => !chrome.extension.getViews({ type: 'popup' }).length);
-      pass('native toolbar, restricted and authorized context, Unicode literal title, real switches and dashboard launch');
+      pass('native toolbar, restricted and authorized context, Unicode literal title, real switches, X11 keyboard and dashboard launch');
       await fixture.close();
     }
 

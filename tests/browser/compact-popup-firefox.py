@@ -109,6 +109,16 @@ def exercise(fx, driver, output, origin):
     assert authorized['context'] == 'page' and '<b>literal</b>' in authorized['title'], authorized
     capture(output, f'native-firefox-{fx.EDITION}-authorized')
     print('PASS authorized loopback context, long Unicode title and X11 paint', flush=True)
+    fx.evaluate(driver, "() => chrome.extension.getViews({type:'popup'})[0].document.getElementById('wg-open-dashboard').focus()")
+    subprocess.run(['python3', '-B', str(Path(__file__).with_name('x11-keys.py')), 'Tab', 'q', 'r', 'Return'],
+                   check=True, timeout=5)
+    fx.wait(driver, lambda current: fx.evaluate(current, '''() => {
+      const view = chrome.extension.getViews({type:'popup'})[0];
+      return view?.document.querySelector('.module-content.active')?.dataset.module === 'link' &&
+        view.document.activeElement.id === 'current-url';
+    }'''))
+    capture(output, f'native-firefox-{fx.EDITION}-keyboard')
+    print('PASS X11 Tab, QR search and Enter in the actual toolbar popup', flush=True)
     (output / f'firefox-{fx.EDITION}-native-metrics.json').write_text(json.dumps({
         'restricted': native, 'authorized': authorized,
     }, indent=2) + '\n')
