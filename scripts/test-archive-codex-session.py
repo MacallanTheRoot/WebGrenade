@@ -135,6 +135,7 @@ class ArchiveTests(unittest.TestCase):
         uid, source = self.fixture()
         source.write_bytes(source.read_bytes() + records(
             {'type': 'response_item', 'payload': {'type': 'function_call_output', 'output': 'private fixture'}},
+        ) + records(
             {'type': 'response_item', 'payload': {'type': 'message', 'role': 'assistant',
                 'phase': 'final_answer', 'content': [{'type': 'output_text', 'text': 'WG-007 verified'}]}},
         ))
