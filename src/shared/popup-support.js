@@ -164,6 +164,7 @@ function initializeFocusTimer(overview = false, compact = false) {
   const phaseLabel = document.getElementById('focus-phase-label');
   const timeDisplay = document.getElementById('focus-time');
   const ruler = document.getElementById('focus-progress-ruler');
+  const material = document.getElementById('wg-focus-material');
   const focus = document.getElementById('focus-minutes');
   const rest = document.getElementById('break-minutes');
   const start = document.getElementById('focus-start-btn');
@@ -186,6 +187,7 @@ function initializeFocusTimer(overview = false, compact = false) {
   let refreshPending = false;
   let retried = false;
   let unavailable = false;
+  let presentation;
 
   function visible() {
     return active && !document.hidden;
@@ -217,6 +219,9 @@ function initializeFocusTimer(overview = false, compact = false) {
 
     ruler.hidden = unavailable || !current;
     if (unavailable) {
+      presentation = undefined;
+      WGMotion.cancel(material);
+      ruler.removeAttribute('data-progress-motion');
       phaseLabel.textContent = 'Focus Timer unavailable. Switch back or reopen to retry.';
       if (summary) overviewStatus.textContent = phaseLabel.textContent;
       timeDisplay.hidden = true;
@@ -247,8 +252,27 @@ function initializeFocusTimer(overview = false, compact = false) {
     timeDisplay.textContent = time;
     timeDisplay.dateTime = `PT${totalSeconds}S`;
     timeDisplay.hidden = false;
-    // Resuming starts a new run for the remaining time within the same phase.
-    WGDesign.setRulerProgress(ruler, phaseDuration > 0 ? 1 - remaining / phaseDuration : 0);
+    const progress = WGDesign.normalizeProgress(phaseDuration > 0 ? 1 - remaining / phaseDuration : 0);
+    const prior = presentation;
+    const samePhase = prior?.phase === current.phase;
+    const resetMotion = idle && prior && prior.status !== 'idle';
+    const tickMotion = samePhase && running && prior.status === 'running' &&
+      progress > prior.progress && now - prior.now <= 1500 && progress - prior.progress < .03;
+    ruler.toggleAttribute('data-progress-motion', visible() && (tickMotion || Boolean(resetMotion)));
+    WGDesign.setRulerProgress(ruler, progress);
+
+    if (visible()) {
+      const phaseChanged = prior && !samePhase && prior.status === 'running';
+      if (prior && (prior.status !== current.status || !samePhase)) WGMotion.cancel(material);
+      if (phaseChanged || running && prior && prior.status !== 'running') {
+        WGMotion.play(material, [
+          { transform: 'translateX(-16%)', opacity: 0 },
+          { transform: 'translateX(0%)', opacity: phaseChanged ? .60 : prior.status === 'paused' ? .32 : .52, offset: .45 },
+          { transform: 'translateX(16%)', opacity: 0 },
+        ], phaseChanged ? 'maximum' : 'emphasis', 'mechanical');
+      }
+      presentation = { status: current.status, phase: current.phase, now, progress };
+    }
 
     if (!visible() || !running || busy) return;
     if (now < current.startedAt || remaining <= 0) {
@@ -308,6 +332,9 @@ function initializeFocusTimer(overview = false, compact = false) {
     revision++;
     if (!visible()) {
       refreshPending = false;
+      presentation = undefined;
+      ruler.removeAttribute('data-progress-motion');
+      WGMotion.cancel(material);
       clearTimeout(tick);
       return;
     }
@@ -338,7 +365,11 @@ function initializeFocusTimer(overview = false, compact = false) {
     if (area === 'local' && (changes.focusTimerState || changes.focusBlockedSites)) refresh();
   });
   document.addEventListener('visibilitychange', refresh);
-  window.addEventListener('pagehide', () => clearTimeout(tick));
+  window.addEventListener('pagehide', () => {
+    presentation = undefined;
+    clearTimeout(tick);
+  });
+  window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
 
   return value => {
     if (active === value) return;

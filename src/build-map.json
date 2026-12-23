@@ -31,6 +31,7 @@
     "inject.js",
     "local-qr.js",
     "messaging.js",
+    "motion.js",
     "options.html",
     "options.js",
     "page-access.js",
@@ -66,7 +67,8 @@
         "fragments/style/foundations.css",
         "fragments/style/dashboard.css",
         "fragments/style/compact-popup.css",
-        "fragments/style/modules.css"
+        "fragments/style/modules.css",
+        "fragments/style/motion.css"
       ]
     },
     "firefox": {
@@ -89,7 +91,8 @@
         "fragments/style/foundations.css",
         "fragments/style/dashboard.css",
         "fragments/style/compact-popup.css",
-        "fragments/style/modules.css"
+        "fragments/style/modules.css",
+        "fragments/style/motion.css"
       ]
     }
   }

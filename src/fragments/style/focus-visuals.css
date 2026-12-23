@@ -1,5 +1,13 @@
+@property --wg-progress {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
 .wg-focus-face {
   display: grid;
+  position: relative;
+  isolation: isolate;
   gap: var(--wg-space-3);
   min-inline-size: 0;
   padding: var(--wg-space-4);
@@ -8,6 +16,19 @@
     linear-gradient(90deg, #0a0c0e 8%, rgb(10 12 14 / 68%) 35%, transparent 68%),
     url("assets/artwork/obsidian-relief.webp") center right / cover no-repeat, #0a0c0e;
   border: 1px solid var(--wg-line);
+}
+
+#wg-focus-material {
+  position: absolute;
+  z-index: -1;
+  inset: 0 12% 14% 43%;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at 56% 54%, rgb(255 118 27 / 26%), transparent 68%);
+}
+
+.wg-ruler[data-progress-motion] {
+  transition: --wg-progress var(--wg-motion-standard) var(--wg-motion-linear);
 }
 
 .wg-focus-face--compact {

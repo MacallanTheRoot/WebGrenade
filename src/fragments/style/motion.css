@@ -1,0 +1,141 @@
+/* Obsidian interaction states. Functional state is set by the owning module. */
+.wg-obsidian :is(.wg-button, .btn, .wg-icon-button, .wg-nav-item,
+    .wg-compact-favorites button, .wg-compact-directory-item, .wg-compact-text-action,
+    .wg-quick-tools a, #wg-compact-focus-primary, .wg-compact-header button, .input-field, .cookie-item, .rss-item, .color-history-item) {
+  transition: background-color var(--wg-motion-fast) var(--wg-ease),
+    border-color var(--wg-motion-fast) var(--wg-ease), color var(--wg-motion-fast) var(--wg-ease);
+}
+
+.wg-obsidian :is(button, a):is(.wg-button, .btn, .wg-nav-item, .wg-compact-favorites button,
+    .wg-compact-directory-item, .wg-compact-text-action, .wg-quick-tools a,
+    #wg-compact-focus-primary, .wg-compact-header button):not(:disabled, [aria-disabled="true"]):active {
+  filter: brightness(.88);
+}
+
+.wg-obsidian :is(.wg-icon-button, .wg-compact-favorites button) > .wg-icon {
+  transition: transform var(--wg-motion-micro) var(--wg-motion-mechanical);
+}
+
+.wg-obsidian :is(.wg-icon-button, .wg-compact-favorites button):not(:disabled, [aria-disabled="true"]):active > .wg-icon {
+  transform: scale(var(--wg-motion-press));
+}
+
+@media (hover: none) {
+  .wg-obsidian .range-slider::-webkit-slider-thumb:hover { background-color: var(--wg-accent); }
+}
+
+@media (min-width: 56.001rem) {
+  /* The grid has one real rail. Only explicit user toggles interpolate its width. */
+  .wg-fullview .sidebar[data-motion-resize] {
+    transition: inline-size var(--wg-motion-standard) var(--wg-motion-mechanical);
+  }
+
+  .wg-fullview .sidebar[data-motion-resize] .wg-nav-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+.wg-obsidian :is(.wg-command-palette, .wg-customize-dialog, .wg-module-dialog) {
+  --wg-dialog-x: 0px;
+  --wg-dialog-y: calc(-1 * var(--wg-motion-shift));
+  --wg-dialog-duration: var(--wg-motion-standard);
+}
+.wg-obsidian .wg-customize-dialog {
+  --wg-dialog-x: var(--wg-motion-drawer-shift);
+  --wg-dialog-y: 0px;
+  --wg-dialog-duration: var(--wg-motion-emphasis);
+}
+.wg-obsidian :is(.wg-command-palette, .wg-customize-dialog, .wg-module-dialog)[open] {
+  animation: wg-dialog-entry var(--wg-dialog-duration) var(--wg-motion-enter);
+}
+.wg-obsidian :is(.wg-command-palette, .wg-customize-dialog, .wg-module-dialog)[open]::backdrop {
+  animation: wg-backdrop-entry var(--wg-dialog-duration) var(--wg-motion-enter);
+}
+@keyframes wg-dialog-entry {
+  from { opacity: .8; transform: translate(var(--wg-dialog-x), var(--wg-dialog-y)); }
+}
+@keyframes wg-backdrop-entry {
+  from { opacity: 0; }
+}
+
+.wg-obsidian dialog:not([open]),
+.wg-obsidian dialog:not([open])::backdrop { pointer-events: none; }
+
+/* Older engines retain native close and the keyframed entry above. */
+@supports (overlay: auto) and (transition-behavior: allow-discrete) {
+  .wg-obsidian :is(.wg-command-palette, .wg-customize-dialog, .wg-module-dialog) {
+    opacity: 0;
+    transform: translate(var(--wg-dialog-x), var(--wg-dialog-y));
+    transition: opacity var(--wg-motion-fast) var(--wg-motion-exit),
+      transform var(--wg-motion-fast) var(--wg-motion-exit),
+      overlay var(--wg-motion-fast) allow-discrete, display var(--wg-motion-fast) allow-discrete;
+  }
+  .wg-obsidian :is(.wg-command-palette, .wg-customize-dialog, .wg-module-dialog)[open] {
+    opacity: 1;
+    transform: none;
+    animation: none;
+    transition-duration: var(--wg-dialog-duration);
+    transition-timing-function: var(--wg-motion-enter);
+  }
+  .wg-obsidian :is(.wg-command-palette, .wg-customize-dialog, .wg-module-dialog)::backdrop {
+    opacity: 0;
+    transition: opacity var(--wg-motion-fast) var(--wg-motion-exit),
+      overlay var(--wg-motion-fast) allow-discrete, display var(--wg-motion-fast) allow-discrete;
+  }
+  .wg-obsidian :is(.wg-command-palette, .wg-customize-dialog, .wg-module-dialog)[open]::backdrop {
+    opacity: 1;
+    animation: none;
+    transition-duration: var(--wg-dialog-duration);
+    transition-timing-function: var(--wg-motion-enter);
+  }
+  @starting-style {
+    .wg-obsidian :is(.wg-command-palette, .wg-customize-dialog, .wg-module-dialog)[open] {
+      opacity: .8;
+      transform: translate(var(--wg-dialog-x), var(--wg-dialog-y));
+    }
+    .wg-obsidian :is(.wg-command-palette, .wg-customize-dialog, .wg-module-dialog)[open]::backdrop { opacity: 0; }
+  }
+}
+
+#wg-compact-results:not([hidden]) {
+  animation: wg-compact-results-entry var(--wg-motion-fast) var(--wg-motion-enter);
+}
+@keyframes wg-compact-results-entry {
+  from { opacity: .86; transform: translateY(calc(-1 * var(--wg-motion-compact-shift))); }
+}
+
+:is(#wg-command-results, #wg-compact-results) [role="option"] {
+  transition: background-color var(--wg-motion-micro) var(--wg-ease);
+}
+
+.wg-obsidian #color-preview {
+  transition: background-color var(--wg-motion-standard) var(--wg-ease);
+}
+
+.wg-obsidian .toast {
+  opacity: 1;
+  transform: none;
+  transition: none;
+}
+
+@media (forced-colors: active) {
+  .wg-obsidian #wg-focus-material { display: none; }
+  .wg-obsidian :is(button, a):active { filter: none; }
+}
+
+.wg-obsidian[data-motion-hidden] *,
+.wg-obsidian[data-motion-hidden] *::before,
+.wg-obsidian[data-motion-hidden] *::after,
+.wg-obsidian[data-motion-hidden] dialog::backdrop {
+  animation: none !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wg-obsidian *, .wg-obsidian *::before, .wg-obsidian *::after, .wg-obsidian dialog::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+}

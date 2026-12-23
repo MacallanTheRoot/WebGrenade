@@ -23,7 +23,7 @@
   "pageScripts": {
     "popup.html": [
       "dashboard-routes.js", "url-policy.js", "permissions.js", "external-services.js", "feed-content.js",
-      "vendor/qrcode-generator.js", "local-qr.js", "utils.js", "design-primitives.js", "popup-support.js",
+      "vendor/qrcode-generator.js", "local-qr.js", "utils.js", "design-primitives.js", "motion.js", "popup-support.js",
       "permission-settings.js", "dashboard-shell.js", "dashboard-layout.js", "dashboard-overview.js", "compact-popup.js", "popup.js"
     ],
     "options.html": ["options.js"]

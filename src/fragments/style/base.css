@@ -238,19 +238,6 @@ body {
 
 .module-content.active {
   display: block !important;
-  animation: slideUp var(--wg-panel-time) var(--wg-ease) forwards;
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
 }
 
 .module-header {
@@ -1085,14 +1072,6 @@ body {
   color: var(--text-primary);
   min-width: 250px;
   max-width: 350px;
-  opacity: 0;
-  transform: translateX(400px);
-  transition: background-color var(--transition-normal), border-color var(--transition-normal), color var(--transition-normal), opacity var(--transition-normal), transform var(--transition-normal);
-}
-
-.toast.show {
-  opacity: 1;
-  transform: translateX(0);
 }
 
 .toast.success {
@@ -1363,12 +1342,11 @@ input[type=\"datetime-local\"]:focus {
   background: var(--accent-orange);
   cursor: pointer;
   box-shadow: 0 0 4px rgba(255, 107, 0, 0.4);
-  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  transition: background-color var(--transition-fast);
 }
 
 .range-slider::-webkit-slider-thumb:hover {
-  transform: scale(1.2);
-  box-shadow: 0 0 8px rgba(255, 107, 0, 0.7);
+  background-color: var(--wg-accent-hover);
 }
 
 .range-slider::-moz-range-thumb {

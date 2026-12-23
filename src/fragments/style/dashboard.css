@@ -263,7 +263,6 @@ html.wg-fullview,
   overflow-wrap: anywhere;
 }
 
-.wg-fullview .module-content.active { animation: none; }
 .wg-fullview .module-content[data-module="settings"] { max-inline-size: 1160px; }
 .wg-fullview .password-output { min-inline-size: 0; }
 .wg-fullview .module-header { margin-block-end: var(--wg-space-5); }
@@ -487,7 +486,9 @@ html.wg-fullview,
   font: 500 var(--wg-type-body)/1.3 var(--wg-sans);
 }
 .wg-quick-tools a + a { border-inline-start: 1px solid var(--wg-line); }
-.wg-quick-tools :is(a, button):hover { background: var(--wg-hover); }
+@media (hover: hover) {
+  .wg-quick-tools :is(a, button):hover { background: var(--wg-hover); }
+}
 .wg-quick-tools button { cursor: pointer; }
 .wg-quick-tools :is(a, button):focus-visible { outline-offset: -2px; }
 

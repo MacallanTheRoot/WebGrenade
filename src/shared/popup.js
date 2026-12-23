@@ -172,13 +172,16 @@ function showToast(message, type = 'info') {
 
   container.appendChild(toast);
 
-  // Trigger animation
-  setTimeout(() => toast.classList.add('show'), 10);
-
-  // Remove after 3 seconds
+  WGMotion.play(toast, [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], 'fast');
   setTimeout(() => {
-    toast.classList.remove('show');
-    setTimeout(() => toast.remove(), 300);
+    const dismissal = WGMotion.play(toast,
+      [{ opacity: 1 }, { opacity: 0, transform: 'translateY(-2px)' }], 'fast', 'exit');
+    const remove = () => toast.remove();
+    if (!dismissal) remove();
+    else {
+      dismissal.addEventListener('finish', remove, { once: true });
+      dismissal.addEventListener('cancel', remove, { once: true });
+    }
   }, 3000);
 }
 
@@ -223,7 +226,12 @@ function showModule(name, { persist = true, initial = false } = {}) {
   if (name === 'utils' || name === WGRoutes.compactHome.id) updatePageSwitches ??= initializePageSwitches();
   cancelModuleRequests(state.activeModule);
   const previous = document.querySelector('.module-content.active');
-  previous?.classList.remove('active');
+  if (previous) {
+    WGMotion.cancel(previous);
+    previous.classList.remove('active');
+    WGMotion.cancel(document.getElementById('wg-focus-material'));
+    document.getElementById('focus-progress-ruler').removeAttribute('data-progress-motion');
+  }
   state.activeModule = name;
 
   WGDashboard.show(name);
@@ -261,6 +269,13 @@ function showModule(name, { persist = true, initial = false } = {}) {
     case 'settings':
       if (!initial) permissionSettingsRefresh?.();
       break;
+  }
+  if (!initial && previous) {
+    const distance = full ? 'shift' : 'compact-shift';
+    WGMotion.play(target, [
+      { opacity: .86, transform: `translateY(var(--wg-motion-${distance}))` },
+      { opacity: 1, transform: 'none' },
+    ], full ? 'standard' : 'fast');
   }
   return target;
 }
@@ -705,7 +720,9 @@ function generateQRCode(text) {
     return;
   }
   try {
-    container.appendChild(WGQR.render(text));
+    const code = WGQR.render(text);
+    container.append(code);
+    WGMotion.play(code, [{ opacity: .65 }, { opacity: 1 }], 'fast');
     download.style.display = 'block';
   } catch (error) {
     container.textContent = error instanceof WGQR.InputError ? error.message : 'Could not generate a QR code.';
@@ -1294,15 +1311,19 @@ function openImportModal() {
 }
 
 function closeImportModal() {
-  document.getElementById('import-modal').close();
+  WGMotion.dialogClose(document.getElementById('import-modal'));
 }
 
 function openModuleDialog(dialog) {
   if (dialog.open) return;
   dialog.onclick = event => {
-    if (event.target === dialog) dialog.close();
+    if (event.target === dialog) WGMotion.dialogClose(dialog);
   };
-  dialog.showModal();
+  dialog.oncancel = event => {
+    event.preventDefault();
+    WGMotion.dialogClose(dialog);
+  };
+  WGMotion.dialogOpen(dialog);
 }
 
 // Import Cookies from JSON
@@ -2083,7 +2104,7 @@ async function openWhitelistModal() {
 }
 
 function closeWhitelistModal() {
-  document.getElementById('whitelist-modal').close();
+  WGMotion.dialogClose(document.getElementById('whitelist-modal'));
 }
 
 // Blocked Counter System

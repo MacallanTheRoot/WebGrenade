@@ -567,6 +567,7 @@
             <div class="util-card">
               <div id="wg-utilities-focus">
                 <div class="wg-focus-face" id="wg-focus-face">
+                  <span id="wg-focus-material" aria-hidden="true"></span>
                   <h2 id="wg-focus-session-heading">Focus session</h2>
                   <h3 id="focus-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#focus"></use></svg> Focus timer</h3>
                   <div id="focus-timer-display" class="wg-focus-readout"><span id="focus-phase-label">Loading Focus Timer…</span><span id="wg-focus-overview-status" role="status">Loading Focus Timer…</span><time id="focus-time" class="wg-timer" hidden></time></div>
@@ -861,7 +862,7 @@
   </div>
 
   <div class="wg-sidebar-tooltip" id="wg-sidebar-tooltip" aria-hidden="true" hidden></div>
-  <dialog class="wg-command-palette" id="wg-command-palette" aria-labelledby="wg-command-heading">
+  <dialog inert class="wg-command-palette" id="wg-command-palette" aria-labelledby="wg-command-heading">
     <div class="wg-command-heading">
       <h2 id="wg-command-heading">Search tools</h2>
       <button type="button" class="wg-button" id="wg-command-close" aria-label="Close tool search">Close</button>
@@ -879,7 +880,7 @@
   <div id="toast-container" role="status" aria-live="polite" class="toast-container"></div>
 
   <!-- Import Cookies Modal -->
-  <dialog id="import-modal" class="wg-module-dialog" aria-labelledby="wg-import-heading">
+  <dialog inert id="import-modal" class="wg-module-dialog" aria-labelledby="wg-import-heading">
     <div class="modal-content">
       <div class="modal-header">
         <h2 id="wg-import-heading">Import cookies from JSON</h2>
@@ -898,7 +899,7 @@
   </dialog>
 
   <!-- Whitelist Modal -->
-  <dialog id="whitelist-modal" class="wg-module-dialog" aria-labelledby="wg-whitelist-heading">
+  <dialog inert id="whitelist-modal" class="wg-module-dialog" aria-labelledby="wg-whitelist-heading">
     <div class="modal-content">
       <div class="modal-header">
         <h2 id="wg-whitelist-heading">Trusted sites</h2>
@@ -913,7 +914,7 @@
     </div>
   </dialog>
 
-  <dialog id="wg-customize-dialog" class="wg-customize-dialog" aria-labelledby="wg-customize-heading">
+  <dialog inert id="wg-customize-dialog" class="wg-customize-dialog" aria-labelledby="wg-customize-heading">
     <header>
       <h2 id="wg-customize-heading">Customize Overview</h2>
       <button type="button" class="wg-button" id="wg-customize-close" autofocus>Cancel</button>
@@ -948,6 +949,7 @@
   <script src="local-qr.js"></script>
   <script src="utils.js"></script>
   <script src="design-primitives.js"></script>
+  <script src="motion.js"></script>
   <script src="popup-support.js"></script>
   <script src="permission-settings.js"></script>
   <script src="dashboard-shell.js"></script>

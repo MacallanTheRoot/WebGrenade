@@ -93,13 +93,17 @@ const WGDashboard = (() => {
     });
     sidebar.addEventListener('scroll', () => { tooltip.hidden = true; }, true);
     toggle.addEventListener('click', () => {
+      sidebar.setAttribute('data-motion-resize', '');
       preference = preference === 'collapsed' ? 'expanded' : 'collapsed';
       render();
       chrome.storage.local.set({ [WGRoutes.preferenceKey]: preference }).catch(() => {
         showToast('Could not save navigation preference', 'warning');
       });
     });
-    narrow.addEventListener('change', render);
+    narrow.addEventListener('change', () => {
+      sidebar.removeAttribute('data-motion-resize');
+      render();
+    });
     render();
   }
 
@@ -170,14 +174,14 @@ const WGDashboard = (() => {
       if (dialog.open) return;
       invoker = from;
       input.value = '';
-      dialog.showModal();
+      WGMotion.dialogOpen(dialog);
       trigger.setAttribute('aria-expanded', 'true');
       render();
       input.focus();
     }
 
     function close() {
-      dialog.close();
+      WGMotion.dialogClose(dialog);
       trigger.setAttribute('aria-expanded', 'false');
       input.value = '';
       list.replaceChildren();
@@ -276,7 +280,7 @@ const WGDashboard = (() => {
         else byId('wg-overview-focus').append(controls);
       }
       byId('wg-customize').hidden = !overview;
-      if (!overview && byId('wg-customize-dialog').open) byId('wg-customize-dialog').close();
+      if (!overview) WGMotion.dialogClose(byId('wg-customize-dialog'));
       document.title = `${WGRoutes.get(route).label} · WebGrenade`;
     }
   }

@@ -72,8 +72,9 @@ const WGOverview = (() => {
     return clear;
   }
 
-  function renderLayout(layout) {
+  function renderLayout(layout, animate = false) {
     const grid = byId('wg-overview-grid');
+    const before = animate && WGMotion.measure(grid);
     const panels = new Map([...grid.children].map(panel => [panel.dataset.widget, panel]));
     layout.widgets.forEach(({ id, visible, size }, index) => {
       const panel = panels.get(id);
@@ -96,7 +97,10 @@ const WGOverview = (() => {
     }
 
     const signature = layout.tools.join(' ');
-    if (signature === shownTools) return;
+    if (signature === shownTools) {
+      if (before) WGMotion.reposition(grid, before);
+      return;
+    }
     shownTools = signature;
     const strip = byId('wg-quick-tools');
     const links = layout.tools.map(key => {
@@ -116,6 +120,7 @@ const WGOverview = (() => {
     }
     strip.dataset.count = String(links.length);
     strip.replaceChildren(...links);
+    if (before) WGMotion.reposition(grid, before);
   }
 
   function action(label, command, id, icon, disabled = false) {
@@ -149,7 +154,12 @@ const WGOverview = (() => {
     let readError = false;
     let invoker;
 
-    function renderDraft() {
+    const widgetKey = row => row.dataset.widgetRow;
+    const shortcutKey = row => row.dataset.shortcut;
+
+    function renderDraft(animate = false) {
+      const widgetPositions = animate && WGMotion.measure(widgets, widgetKey);
+      const toolPositions = animate && WGMotion.measure(tools, shortcutKey);
       widgets.replaceChildren(...draft.widgets.map((item, index) => {
         const definition = WGLayout.widgets.find(widget => widget.id === item.id);
         const row = element('li');
@@ -191,6 +201,7 @@ const WGOverview = (() => {
       tools.replaceChildren(...draft.tools.map((key, index) => {
         const tool = WGLayout.favorites.find(entry => entry.key === key);
         const row = element('li');
+        row.dataset.shortcut = key;
         const controls = element('div');
         controls.className = 'wg-customize-row-actions';
         controls.append(
@@ -213,11 +224,13 @@ const WGOverview = (() => {
       if ([...choices.options].some(option => option.value === selected)) choices.value = selected;
       choices.disabled = full;
       add.disabled = full || !choices.value;
+      if (widgetPositions) WGMotion.reposition(widgets, widgetPositions, widgetKey);
+      if (toolPositions) WGMotion.reposition(tools, toolPositions, shortcutKey);
     }
 
     function close() {
       if (saving) return;
-      dialog.close();
+      WGMotion.dialogClose(dialog);
     }
 
     function focusAction(list, id, command) {
@@ -235,14 +248,14 @@ const WGOverview = (() => {
       const label = button.getAttribute('aria-label');
       if (command === 'remove') {
         items.splice(index, 1);
-        renderDraft();
+        renderDraft(true);
         (tools.children[Math.min(index, items.length - 1)]?.querySelector('[data-command="remove"]') || choices).focus();
         status.textContent = `${label.replace('Remove ', '')} removed`;
         return;
       }
       const destination = index + (command === 'up' ? -1 : 1);
       if (WGLayout.move(items, index, destination)) {
-        renderDraft();
+        renderDraft(true);
         focusAction(list, item, command);
         status.textContent = `${label.replace(/^Move | (up|down)$/g, '')} moved to position ${destination + 1}`;
       }
@@ -271,13 +284,16 @@ const WGOverview = (() => {
       draft = WGLayout.normalize(saved);
       renderDraft();
       invoker = control;
-      dialog.showModal();
+      WGMotion.dialogOpen(dialog);
       trigger.setAttribute('aria-expanded', 'true');
     };
     trigger.addEventListener('click', openCustomize);
     byId('wg-customize-close').addEventListener('click', close);
     dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
     dialog.addEventListener('close', () => {
+      if (dialog.open) return;
+      WGMotion.measure(widgets);
+      WGMotion.measure(tools);
       draft = undefined;
       dragged = undefined;
       trigger.setAttribute('aria-expanded', 'false');
@@ -304,7 +320,7 @@ const WGOverview = (() => {
       const from = draft.widgets.findIndex(widget => widget.id === dragged.dataset.widgetRow);
       const to = draft.widgets.findIndex(widget => widget.id === target.dataset.widgetRow);
       if (WGLayout.move(draft.widgets, from, to)) {
-        renderDraft();
+        renderDraft(true);
         status.textContent = `Widget moved to position ${to + 1}`;
       }
       dragged = undefined;
@@ -314,18 +330,18 @@ const WGOverview = (() => {
       if (!choices.value || draft.tools.includes(choices.value) || draft.tools.length >= WGLayout.maximumTools) return;
       const key = choices.value;
       draft.tools.push(key);
-      renderDraft();
+      renderDraft(true);
       focusAction(tools, key, 'remove');
       status.textContent = 'Shortcut added';
     });
     byId('wg-customize-reset-tools').addEventListener('click', () => {
       draft.tools = [...WGLayout.defaultTools];
-      renderDraft();
+      renderDraft(true);
       status.textContent = 'Default shortcuts ready to apply';
     });
     byId('wg-customize-reset').addEventListener('click', () => {
       draft = WGLayout.defaults();
-      renderDraft();
+      renderDraft(true);
       status.textContent = 'Default layout ready to apply';
     });
     apply.addEventListener('click', async () => {
@@ -345,10 +361,10 @@ const WGOverview = (() => {
       try {
         await chrome.storage.local.set({ [WGLayout.key]: next });
         saved = next;
-        renderLayout(saved);
+        renderLayout(saved, true);
         if (saved.widgets.find(widget => widget.id === 'context').visible === false) clearContext();
         byId('wg-layout-status').textContent = 'Overview layout saved';
-        dialog.close();
+        WGMotion.dialogClose(dialog);
       } catch {
         status.textContent = 'Could not save the layout. Try again or cancel';
       } finally {

@@ -612,6 +612,8 @@ function popupFixture() {
       if (!fields.has(id)) fields.set(id, {
         value: '', disabled: true,
         style: { setProperty() {} },
+        toggleAttribute() {},
+        removeAttribute() {},
         querySelector: () => nativeProgress,
         addEventListener: (name, callback) => listen(id + ':' + name, callback)
       });
@@ -620,6 +622,7 @@ function popupFixture() {
   };
   const context = vm.createContext({
     WGDesign: require('../src/shared/design-primitives.js'),
+    WGMotion: { cancel() {}, play() {} },
     chrome: {
       storage: { onChanged: { addListener: callback => listen('storage', callback) } },
       runtime: { sendMessage: message => new Promise((resolve, reject) => requests.push({ message, resolve, reject })) }

@@ -71,13 +71,26 @@
   --wg-type-brand: 1.375rem;
   --wg-type-timer: clamp(2.5rem, 7vw, 5rem);
 
-  --wg-ease: cubic-bezier(.22, 1, .36, 1);
-  --wg-instant: 80ms;
-  --wg-hover-time: 140ms;
-  --wg-control-time: 160ms;
-  --wg-navigation-time: 180ms;
-  --wg-panel-time: 200ms;
-  --wg-dialog-time: 220ms;
+  --wg-motion-instant: 0ms;
+  --wg-motion-micro: 90ms;
+  --wg-motion-fast: 140ms;
+  --wg-motion-standard: 170ms;
+  --wg-motion-emphasis: 220ms;
+  --wg-motion-maximum: 280ms;
+  --wg-motion-standard-ease: cubic-bezier(.22, 1, .36, 1);
+  --wg-motion-enter: cubic-bezier(.22, 1, .36, 1);
+  --wg-motion-exit: cubic-bezier(.4, 0, 1, 1);
+  --wg-motion-mechanical: cubic-bezier(.26, .72, .24, 1);
+  --wg-motion-linear: linear;
+  --wg-motion-shift: 4px;
+  --wg-motion-compact-shift: 2px;
+  --wg-motion-drawer-shift: 18px;
+  --wg-motion-press: .98;
+  --wg-ease: var(--wg-motion-standard-ease);
+  --wg-hover-time: var(--wg-motion-fast);
+  --wg-control-time: var(--wg-motion-standard);
+  --wg-panel-time: var(--wg-motion-standard);
+  --wg-dialog-time: var(--wg-motion-emphasis);
   --wg-layer-tooltip: 2;
   --wg-layer-toast: 50;
 }
@@ -87,13 +100,24 @@
   color: var(--wg-on-accent);
 }
 
+/* Also applies immediately while a restored document is still reconciling state. */
+.wg-obsidian[data-motion-hidden] {
+  --wg-motion-micro: 0ms;
+  --wg-motion-fast: 0ms;
+  --wg-motion-standard: 0ms;
+  --wg-motion-emphasis: 0ms;
+  --wg-motion-maximum: 0ms;
+}
 @media (prefers-reduced-motion: reduce) {
   .wg-obsidian {
-    --wg-instant: 0ms;
-    --wg-hover-time: 0ms;
-    --wg-control-time: 0ms;
-    --wg-navigation-time: 0ms;
-    --wg-panel-time: 0ms;
-    --wg-dialog-time: 0ms;
+    --wg-motion-micro: 0ms;
+    --wg-motion-fast: 0ms;
+    --wg-motion-standard: 0ms;
+    --wg-motion-emphasis: 0ms;
+    --wg-motion-maximum: 0ms;
+    --wg-motion-shift: 0px;
+    --wg-motion-compact-shift: 0px;
+    --wg-motion-drawer-shift: 0px;
+    --wg-motion-press: 1;
   }
 }
