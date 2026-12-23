@@ -196,7 +196,9 @@ async function main() {
     await reopened.locator(`${selector('rss')}[aria-current]`).waitFor();
     await reopened.goForward();
     await reopened.locator(`${selector('settings')}[aria-current]`).waitFor();
-    await reopened.locator(selector('overview')).click();
+    await reopened.locator(selector('overview')).focus();
+    await reopened.keyboard.press('Enter');
+    assert.equal(await reopened.locator('.module-content.active h1').evaluate(el => el.matches(':focus-visible')), true);
     await capture(reopened, '22-keyboard-focus', 'overview');
     await reopened.keyboard.press('Control+k');
     await reopened.locator('#wg-command-palette:modal').waitFor();
@@ -265,6 +267,8 @@ async function main() {
     await select(reopened, 'overview');
     await reopened.locator('#focus-time:not([hidden])').waitFor();
     assert.equal(await reopened.locator('#wg-focus-face').count(), 1);
+    await reopened.waitForFunction(() => Number(document.getElementById('focus-progress-ruler')
+      .querySelector('progress').value) > 0);
     await capture(reopened, '26-focus-active', 'overview');
     await reopened.reload();
     await reopened.locator('#focus-time:not([hidden])').waitFor();
