@@ -1,0 +1,120 @@
+name: WebExtension verification
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      extended:
+        description: Run the extended real-browser suites
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24.18.0'
+  PYTHON_VERSION: '3.12.12'
+  PLAYWRIGHT_SKIP_BROWSER_GC: '1'
+
+jobs:
+  verification:
+    name: Static, deterministic and package verification
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install pinned dependencies and workflow validator
+        shell: bash
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          scripts/install-ci-tool.sh actionlint "$RUNNER_TEMP/wg-actionlint"
+          printf '%s\n' "$RUNNER_TEMP/wg-actionlint" >> "$GITHUB_PATH"
+      - name: Run local-equivalent verification
+        run: npm run verify -- --strict
+      - name: Generate first-party coverage summary
+        shell: bash
+        run: |
+          npm run coverage -- --strict > "$RUNNER_TEMP/wg-coverage.tap"
+          sed -n '/start of coverage report/,/end of coverage report/p' "$RUNNER_TEMP/wg-coverage.tap" > "$RUNNER_TEMP/wg-coverage.txt"
+          test -s "$RUNNER_TEMP/wg-coverage.txt"
+          cat "$RUNNER_TEMP/wg-coverage.txt" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: first-party-js-coverage
+          path: ${{ runner.temp }}/wg-coverage.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  browsers:
+    name: Browser · ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, release, esr]
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@2028fbc5c25fe9cf00d9f06a71cc4710d4507903 # v6.0.0
+        if: matrix.browser == 'chromium'
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - uses: actions/setup-python@e797f83bcb11b83ae66e0230d6156d7c80228e7c # v6.0.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - name: Install Playwright and Chromium
+        if: matrix.browser == 'chromium'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          ./node_modules/.bin/playwright install --with-deps chromium --no-shell
+      - name: Install Firefox and geckodriver
+        if: matrix.browser != 'chromium'
+        shell: bash
+        env:
+          FIREFOX_EDITION: ${{ matrix.browser }}
+        run: |
+          python3 -m pip install --require-hashes --only-binary=:all: -r tests/browser/requirements.txt
+          scripts/install-ci-tool.sh "$FIREFOX_EDITION" "$RUNNER_TEMP/wg-firefox"
+          scripts/install-ci-tool.sh geckodriver "$RUNNER_TEMP/wg-geckodriver"
+          if [[ $FIREFOX_EDITION == release ]]; then
+            printf 'WG_FIREFOX_BINARY=%s\n' "$RUNNER_TEMP/wg-firefox/firefox/firefox" >> "$GITHUB_ENV"
+          else
+            printf 'WG_FIREFOX_ESR_BINARY=%s\n' "$RUNNER_TEMP/wg-firefox/firefox/firefox" >> "$GITHUB_ENV"
+          fi
+          printf 'WG_GECKODRIVER=%s\n' "$RUNNER_TEMP/wg-geckodriver/geckodriver" >> "$GITHUB_ENV"
+      - name: Run committed-package browser suite
+        shell: bash
+        env:
+          WG_BROWSER: ${{ matrix.browser }}
+          WG_EXTENDED: ${{ github.event_name == 'workflow_dispatch' && inputs.extended }}
+        run: |
+          tier=smoke
+          if [[ $WG_EXTENDED == true ]]; then tier=full; fi
+          if [[ $WG_BROWSER == chromium ]]; then
+            if [[ $tier == full ]]; then
+              xvfb-run -a python3 -B scripts/verify-development.py chromium --tier "$tier" --strict
+            else
+              python3 -B scripts/verify-development.py chromium --tier "$tier" --strict
+            fi
+          else
+            python3 -B scripts/verify-development.py firefox --firefox "$WG_BROWSER" --tier "$tier" --strict
+          fi
