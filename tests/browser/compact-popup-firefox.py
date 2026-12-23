@@ -508,12 +508,22 @@ def exercise(test, origin):
 
     def launch():
         tab_count = test.chrome('return gBrowser.tabs.length')
+        expected_route = 'quicknotes'
+        test.stored('lastActiveModule', expected_route)
+        expected_url = fx.ROOT + f'popup.html?view=full&module={expected_route}'
         test.activate('#wg-open-dashboard')
-        fx.wait(driver, lambda _: test.chrome('return gBrowser.selectedBrowser.currentURI.spec') ==
-                fx.ROOT + 'popup.html?view=full')
+        # The application replaces the launch URL as soon as the dashboard is ready.
+        # A polling assertion must target that durable state.
+        try:
+            fx.wait(driver, lambda _: test.chrome('return gBrowser.selectedBrowser.currentURI.spec') == expected_url)
+        except Exception:
+            test.event('dashboard launch wait failed', expected=expected_url, selected=test.state()['selected'])
+            raise
         assert test.chrome('return gBrowser.tabs.length') == tab_count + 1
         test.close('dismiss the popup after the dashboard tab opens')
-        fx.wait(driver, lambda _: test.evaluate(READ, tab=True))
+        dashboard = fx.wait(driver, lambda _: test.evaluate(READ, tab=True))
+        assert dashboard['route'] == expected_route and dashboard['heading'] and not dashboard['external'], dashboard
+        test.event('dashboard launch ready', route=dashboard['route'])
         image = ImageGrab.grab(xdisplay=os.environ['DISPLAY'])
         assert image.convert('L').resize((96, 96)).getextrema()[1] > 96
         image.save(test.output / 'dashboard-launch.png')
