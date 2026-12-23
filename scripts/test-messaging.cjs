@@ -19,6 +19,7 @@ const validBackground = [
   { action: 'fetchGeniusLyricsPage', url: 'https://genius.com/synthetic-lyrics' },
   { action: 'cancelExternalRequest', group: 'rss' },
   { action: 'focusTimerCommand', command: 'getState' },
+  { action: 'getAccessState' },
   { action: 'captureTab', tabId: 1 }
 ];
 const validContent = [
@@ -37,7 +38,7 @@ function fixture(distribution = 'chrome') {
   const popup = { id, url: root + 'popup.html', origin: root.slice(0, -1) };
   const content = { id, url, tab: { id: 1 }, frameId: 0, origin: 'http://fixture.test' };
   const background = { id, url: root + (gecko ? '_generated_background_page.html' : 'background.js') };
-  const storage = { wgGrantedPageSites: { pages: [], ua: "" } };
+  const storage = { wgPermissionModel: 1, wgGrantedPageSites: { pages: [], ua: "" } };
   let userAgentRule;
   const writes = [];
   const calls = [];

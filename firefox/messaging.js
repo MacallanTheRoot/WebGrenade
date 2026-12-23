@@ -72,6 +72,7 @@ globalThis.WGMessages = (() => {
     searchGenius: [popup, { query }],
     fetchGeniusLyricsPage: [popup, { url: WGUrls.genius }],
     cancelExternalRequest: [popup, { group: oneOf('rss', 'lyrics') }],
+    getAccessState: [popup, {}],
     focusTimerCommand: [popup, { command: value => typeof value === 'string' && own(focusCommands, value) },
       { payload: () => true }, request => focusCommands[request.command](request.payload)],
     captureTab: [popup, { tabId }],

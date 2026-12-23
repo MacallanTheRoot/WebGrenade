@@ -216,10 +216,12 @@ for (const dist of ['chrome', 'firefox']) {
     const f = fixture(dist);
     f.stored.customUA = 'Previous profile';
     f.stored.quickNotes = 'Synthetic migration data';
-    f.grant('<all_urls>', origin, 'cookies');
+    f.grant(...(dist === 'chrome' ? ['http://*/*','https://*/*'] : ['<all_urls>']), origin, 'cookies');
     await f.boot().WGPageAccess.refresh(async ua => assert.equal(ua, 'default'));
     const { WGAccess: access } = f.boot();
     assert.equal(await access.contains('legacyAll'), false);
+    assert.equal(await access.contains('ua'), false);
+    assert.equal(f.stored.wgPermissionModel, 1);
     assert.equal(await access.contains('cookies', url), true);
     assert.equal(f.stored.customUA, 'Previous profile');
     assert.equal(f.stored.quickNotes, 'Synthetic migration data');

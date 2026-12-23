@@ -1,8 +1,9 @@
 let permissionDataMode = 'unavailable';
 let permissionSettingsRefresh;
+let permissionAccessReady = false;
 
 async function requestFeatureAccess(feature, value) {
-  return WGAccess.request(feature, value, permissionDataMode);
+  return permissionAccessReady && WGAccess.request(feature, value, permissionDataMode);
 }
 
 async function initializePermissionSettings() {
@@ -161,5 +162,12 @@ async function initializePermissionSettings() {
     WGAccess.api.storage.onChanged?.removeListener(onStorage);
   }, { once: true });
   permissionSettingsRefresh = update;
+  try {
+    const result = await WGAccess.api.runtime.sendMessage({ action: 'getAccessState' });
+    permissionAccessReady = result?.success === true;
+  } catch {
+    permissionAccessReady = false;
+  }
   await refresh();
+  if (!permissionAccessReady) status.textContent = 'Could not check optional access. Reopen the dashboard to retry.';
 }

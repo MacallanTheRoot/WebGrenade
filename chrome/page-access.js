@@ -3,18 +3,27 @@ globalThis.WGPageAccess = (() => {
   const { api, webSites, pagePreference, pageState } = WGAccess;
   const registrationId = 'wg-automatic-pages';
   let pending = Promise.resolve();
+  const modelKey = 'wgPermissionModel';
   let legacyGrantChecked = false;
 
-  async function reconcile(applyUA) {
-    if (!legacyGrantChecked) {
-      try {
-        const grants = await api.permissions?.getAll();
-        if (grants?.origins?.includes('<all_urls>')) await WGAccess.remove('legacyAll');
-        legacyGrantChecked = true;
-      } catch {
-        // A browser settings restriction can prevent migration. Permission settings still list the grant.
+  async function removeInheritedAccess() {
+    if (legacyGrantChecked) return;
+    const saved = await api.storage.local.get([modelKey]);
+    if (saved[modelKey] !== 1 && api.permissions?.getAll) {
+      const { origins = [] } = await api.permissions.getAll();
+      // Firefox can retain the old pattern, while Chromium can express it as the
+      // newly optional HTTP and HTTPS wildcards. No WG-004 UI grant precedes this check.
+      if (origins.includes('<all_urls>')) await WGAccess.remove('legacyAll');
+      for (const pattern of webSites) {
+        if (origins.includes(pattern)) await WGAccess.remove('webScope', pattern);
       }
+      await api.storage.local.set({ [modelKey]: 1 });
     }
+    legacyGrantChecked = true;
+  }
+
+  async function reconcile(applyUA) {
+    await removeInheritedAccess();
     const data = await api.storage.local.get([pagePreference, pageState, 'customUA', 'wgUAEnabled']);
     const configured = Array.isArray(data[pagePreference]) ? data[pagePreference] : [];
     const patterns = [...new Set(configured)].filter(pattern =>

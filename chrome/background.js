@@ -298,6 +298,10 @@ const handlers = {
   fetchGeniusLyricsPage: async ({ url }, signal) => ({
     html: await WGExternal.request(url, WGUrls.genius, { ...geniusPageOptions, signal, access: ['lyrics'] })
   }),
+  getAccessState: async () => {
+    await WGPageAccess.refresh(applyUserAgent);
+    return { success: true };
+  },
   focusTimerCommand: ({ command, payload }) => globalThis.wgFocusCommand(command, payload)
 };
 
