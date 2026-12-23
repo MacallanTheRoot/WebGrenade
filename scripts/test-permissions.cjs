@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const file = (dist, name) => readFileSync(join(__dirname, '..', dist, name), 'utf8');
 const url = 'http://127.0.0.1:8443/feed?fixture=1';
-const origin = 'http://127.0.0.1/*';
+const patternFor = dist => dist === 'chrome' ? 'http://127.0.0.1:8443/*' : 'http://127.0.0.1/*';
 const copy = value => JSON.parse(JSON.stringify(value));
 
 function fixture(dist, { legacy = false, missing = false } = {}) {
@@ -102,6 +102,7 @@ function fixture(dist, { legacy = false, missing = false } = {}) {
 }
 
 for (const dist of ['chrome', 'firefox']) {
+  const origin = patternFor(dist);
   test(`${dist} required permissions have live callers and no install-wide host or declarative content grant`, () => {
     const { manifest } = fixture(dist);
     assert.deepEqual(Object.keys(manifest).filter(key => ['host_permissions', 'content_scripts', 'externally_connectable'].includes(key)), []);
@@ -138,6 +139,7 @@ for (const dist of ['chrome', 'firefox']) {
     assert.equal(await access.contains('rss', url), true);
     assert.equal(await access.contains('rss', 'https://127.0.0.1/feed'), false);
     assert.equal(await access.contains('rss', 'http://localhost/feed'), false);
+    assert.equal(await access.contains('rss', 'http://127.0.0.1:9999/feed'), dist === 'firefox');
     assert.equal(await access.contains('cookies', url), false);
     f.setAnswer('no');
     assert.equal(await access.request('history', undefined, mode), false);
@@ -152,7 +154,7 @@ for (const dist of ['chrome', 'firefox']) {
     assert.equal(f.requests.length, 3);
     f.setAnswer('yes');
     assert.equal(await access.request('shorten', 'isgd', mode), true);
-    assert.deepEqual(f.requests.at(-1).origins, ['https://is.gd/*']);
+    assert.deepEqual(f.requests.at(-1).origins, [dist === 'chrome' ? 'https://is.gd:443/*' : 'https://is.gd/*']);
   });
 
   test(`${dist} partial permission, external revocation and reopened access check return actual browser state`, async () => {
@@ -269,6 +271,7 @@ for (const dist of ['chrome', 'firefox']) {
 }
 
 test('Firefox keeps optional data declarations synchronized with supported flows and legacy consent', async () => {
+  const origin = patternFor('firefox');
   const native = fixture('firefox');
   const { WGAccess: access } = native.boot();
   assert.deepEqual(native.manifest.browser_specific_settings.gecko.data_collection_permissions,

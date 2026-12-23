@@ -27,7 +27,7 @@ globalThis.WGPageAccess = (() => {
     const data = await api.storage.local.get([pagePreference, pageState, 'customUA', 'wgUAEnabled']);
     const configured = Array.isArray(data[pagePreference]) ? data[pagePreference] : [];
     const patterns = [...new Set(configured)].filter(pattern =>
-      webSites.includes(pattern) || (typeof pattern === 'string' && WGAccess.sitePattern(pattern) === pattern)
+      webSites.includes(pattern) || WGAccess.isSiteGrant(pattern)
     );
     const granted = await Promise.all(patterns.map(async pattern => {
       try {

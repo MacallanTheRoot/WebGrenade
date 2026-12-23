@@ -12,15 +12,20 @@ globalThis.WGAccess = (() => {
   const optional = Object.freeze({ history: 'history', notifications: 'notifications' });
 
   function sitePattern(value) {
-    const url = WGUrls.feed(value);
-    // Host patterns cover all ports. The operation still validates and uses the exact URL.
-    return url && !url.hostname.includes('*') ? `${url.protocol}//${url.hostname}/*` : null;
+    // Firefox match patterns cannot include a port. The operation URL always retains it.
+    return WGUrls.sitePattern(value, !firefox);
+  }
+
+  function isSiteGrant(value) {
+    return typeof value === 'string' &&
+      (value === sitePattern(value) || value === WGUrls.sitePattern(value, false));
   }
 
   function requirement(feature, value) {
     if (Object.hasOwn(optional, feature)) return { permissions: [optional[feature]] };
     if (feature === 'allPages' || feature === 'ua') return { origins: [...webSites] };
     if (feature === 'webScope') return webSites.includes(value) ? { origins: [value] } : null;
+    if (feature === 'hostGrant') return isSiteGrant(value) ? { origins: [value] } : null;
     if (feature === 'legacyAll') return { origins: ['<all_urls>'] };
     if (feature === 'data') return firefox && dataTypes.includes(value) ? { data_collection: [value] } : null;
 
@@ -102,7 +107,7 @@ globalThis.WGAccess = (() => {
   // Call directly in the initiating UI handler. Already granted requests resolve without a prompt.
   async function request(feature, value, mode) {
     const rule = requirement(feature, value);
-    if (!rule || feature === 'legacyAll' || feature === 'webScope') return false;
+    if (!rule || ['legacyAll', 'webScope', 'hostGrant'].includes(feature)) return false;
     const { data_collection, ...browserRule } = rule;
     try {
       if (data_collection && firefox) {
@@ -117,7 +122,7 @@ globalThis.WGAccess = (() => {
   }
 
   async function remove(feature, value) {
-    if (!['webScope', 'legacyAll', 'site', 'cookies', 'history', 'notifications', 'data'].includes(feature)) return false;
+    if (!['webScope', 'legacyAll', 'hostGrant', 'site', 'cookies', 'history', 'notifications', 'data'].includes(feature)) return false;
     // Revoking the cookies API is independent of site grants used by other tools.
     const browserRule = feature === 'cookies' ? { permissions: ['cookies'] } : requirement(feature, value);
     if (!browserRule) return false;
@@ -148,5 +153,5 @@ globalThis.WGAccess = (() => {
   }
 
   return Object.freeze({ api, firefox, optional, webSites, contentFiles, dataTypes, pagePreference, pageState,
-    legacyPreference, requirement, sitePattern, contains, request, remove, onChange, dataMode, inject });
+    legacyPreference, requirement, sitePattern, isSiteGrant, contains, request, remove, onChange, dataMode, inject });
 })();

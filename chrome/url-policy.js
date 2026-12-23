@@ -46,6 +46,13 @@ globalThis.WGUrls = (() => {
     return web(value, 4096);
   }
 
+  function sitePattern(value, includePort) {
+    const url = feed(value);
+    if (!url || url.hostname.includes('*')) return null;
+    const port = includePort ? ':' + (url.port || (url.protocol === 'https:' ? '443' : '80')) : '';
+    return `${url.protocol}//${url.hostname}${port}/*`;
+  }
+
   function feedInput(value) {
     // Offer bare hosts (including explicit ports) as HTTPS. HTTP is opt-in.
     if (typeof value !== 'string') return null;
@@ -113,5 +120,5 @@ globalThis.WGUrls = (() => {
   }
 
   return Object.freeze({ maxUrl, web, exact, extracted, feed, feedInput, shortSource, shortened, shortenerOrigins,
-    genius, geniusOrigin, download, thumbnail, rapidConfig, youtubeVideo });
+    genius, geniusOrigin, download, thumbnail, rapidConfig, youtubeVideo, sitePattern });
 })();

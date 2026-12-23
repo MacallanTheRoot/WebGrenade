@@ -102,13 +102,13 @@ async function initializePermissionSettings() {
 
     const supported = typeof api.scripting?.registerContentScripts === 'function';
     const selected = Array.isArray(stored[WGAccess.pagePreference]) ? stored[WGAccess.pagePreference] : [];
-    const scope = origins.map(pattern => pattern === '<all_urls>' || WGAccess.webSites.includes(pattern)
-      ? pattern : WGAccess.sitePattern(pattern)).filter(Boolean);
+    const scope = origins.filter(pattern => pattern === '<all_urls>' ||
+      WGAccess.webSites.includes(pattern) || WGAccess.isSiteGrant(pattern));
     scopeList.replaceChildren();
     for (const pattern of new Set(scope)) {
       const broad = WGAccess.webSites.includes(pattern) || pattern === '<all_urls>';
       const label = broad ? pattern : pattern.slice(0, -2);
-      const feature = pattern === '<all_urls>' ? 'legacyAll' : broad ? 'webScope' : 'site';
+      const feature = pattern === '<all_urls>' ? 'legacyAll' : broad ? 'webScope' : 'hostGrant';
       row(scopeList, label, selected.includes(pattern) ? 'Automatic page tools selected.' : 'Browser site access.',
         true, () => WGAccess.remove(feature, pattern));
     }

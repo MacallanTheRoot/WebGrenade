@@ -710,14 +710,16 @@
     }
 
     const page = WGUrls.feed(window.location.href);
-    const hostPattern = page && `${page.protocol}//${page.hostname}/*`;
+    const chromium = chrome.runtime.getURL('').startsWith('chrome-extension:');
+    const originPattern = WGUrls.sitePattern(window.location.href, chromium);
+    const hostPattern = WGUrls.sitePattern(window.location.href, false);
     const automaticKey = 'wgGrantedPageSites';
     let automatic = false;
     let stateVersion = 0;
 
     function syncAutomatic(settings) {
         const access = settings[automaticKey];
-        const allowed = Boolean(page && (access?.pages?.includes(hostPattern) ||
+        const allowed = Boolean(page && (access?.pages?.includes(originPattern) || access?.pages?.includes(hostPattern) ||
             access?.pages?.includes(`${page.protocol}//*/*`)));
         if (allowed && !automatic) {
             if (settings.darkModeEnabled) handleTabMessage({ action: 'enableDarkMode' });
