@@ -87,7 +87,9 @@ async function initializeNotes(renderPreview) {
   const append = document.getElementById('quick-notes-append-md-btn');
   const clear = document.getElementById('quick-notes-clear-btn');
   const status = document.getElementById('quick-notes-status');
-  const controls = [notes, save, append, clear];
+  const controls = [save, append, clear];
+  // Keep the editor focusable from the command menu while its saved text loads.
+  notes.readOnly = true;
   controls.forEach(control => control.disabled = true);
   let writeTail = Promise.resolve();
   let pending = 0;
@@ -103,6 +105,7 @@ async function initializeNotes(renderPreview) {
     showToast(`Could not load notes: ${error.message}`, 'error');
     return;
   }
+  notes.readOnly = false;
   controls.forEach(control => control.disabled = false);
 
   if (renderPreview) {

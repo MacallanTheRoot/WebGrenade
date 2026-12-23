@@ -86,7 +86,7 @@ async function run(extension, runIndex) {
       assert.equal(await page.locator('.module-content.active').getAttribute('data-module'), route);
       if (focus) await page.locator('#focus-time:not([hidden])').waitFor();
       if (route === 'settings') await page.locator('#permission-ua-state').filter({ hasText: /User-Agent override/ }).waitFor();
-      if (route === 'quicknotes') await page.locator('#quick-notes-textarea:enabled').waitFor();
+      if (route === 'quicknotes') await page.locator('#quick-notes-save-btn:enabled').waitFor();
       if (route === 'media') await page.locator('#volume-heading').waitFor();
       const row = await page.evaluate(async () => {
         await document.fonts.ready;

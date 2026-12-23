@@ -29,7 +29,7 @@ let thumbnailObjectUrl;
 let pendingDiscoveredFeed;
 let setFocusActive;
 let updatePageSwitches;
-let notesStarted = false;
+let notesReady;
 let invalidSavedProvider = false;
 const moduleInitializers = new Map([
   ['media', initializeMediaCenter],
@@ -121,8 +121,11 @@ document.addEventListener('DOMContentLoaded', async () => {
       updatePageSwitches = initializePageSwitches();
     }
     if (['overview', 'utils', WGRoutes.compactHome.id].includes(initialModule)) setFocusActive(true);
-    startNotes(initialModule, full);
-    await initializePermissionSettings(access, initialModule === 'settings');
+    const notes = startNotes(initialModule, full);
+    await Promise.all([
+      initializePermissionSettings(access, initialModule === 'settings'),
+      initialModule === 'quicknotes' ? notes : undefined
+    ]);
 
     WGDashboard.initialize(showModule, stored[WGRoutes.preferenceKey]);
     showModule(initialModule, { initial: true, persist: initialModule !== saved });
@@ -173,9 +176,9 @@ function renderCurrentTab(tab) {
 }
 
 function startNotes(name, full) {
-  if (notesStarted || (name !== 'overview' && name !== 'quicknotes')) return;
-  notesStarted = true;
-  initializeNotes(full ? WGOverview.renderNotes : undefined);
+  if (name !== 'overview' && name !== 'quicknotes') return;
+  notesReady ??= initializeNotes(full ? WGOverview.renderNotes : undefined);
+  return notesReady;
 }
 
 function showToast(message, type = 'info') {
