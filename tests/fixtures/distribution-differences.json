@@ -1,13 +1,13 @@
 {
   "background.js": {
     "reason": "Chromium service worker imports its dependencies. Firefox declares the same order in its manifest.",
-    "chrome": "6127e16fe1ca9b1b05795586318353f41bdcbd4292e6b64f164075a7ced27ecb",
-    "firefox": "aedd499c5e1ca56f8d92f669ca4fc05d1ab676c8c457d44eb111ea256d10cb51"
+    "chrome": "983f547c07a6f6b98261049f98ee5f5da1ad9ec7499d0a061a02052934484bdf",
+    "firefox": "e1d0f942eb2295a3b9284e56618b99a5e0f1c824941518342ad81b1300270a6a"
   },
   "style.css": {
     "reason": "Existing ordering difference for the inline checkbox group and small button styles.",
-    "chrome": "85f10f80d0a8f8cb10fe75789b530501763e547276676162b89e7209ef6feb67",
-    "firefox": "bb86f780f29923aed5c7ccc1d548aac12c413ada48539476353fa93e9a5c997b"
+    "chrome": "f54876a8299d17fc260ffaaf6a2178eed0a176e85e5e3fef08356c16e3dd0184",
+    "firefox": "1d8ead75dba533ea1df7ebe874d67eceecce91ba7ed9abb783ea52db349ced53"
   },
   "popup.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",
@@ -16,8 +16,8 @@
   },
   "popup.html": {
     "reason": "The Chromium build omits the media provider and its saved history.",
-    "chrome": "efc6b66bfb25ce432025393d25066abd899e5b21e6753f5e46e69237aa4c3a32",
-    "firefox": "4f21ef365fbfe64730c1fe5fe53e8517812c3a72b6e76028d1ec4758dff1df7f"
+    "chrome": "06ecd183c529b4a9301ed3e4b3f15550fa39de40c06ec42364090d5a5c2c1b43",
+    "firefox": "8996941f918e5c6db3cdba6e6ff24a07e0824c195d681f23d7790c2062c33165"
   },
   "external-services.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",

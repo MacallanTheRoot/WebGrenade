@@ -168,6 +168,21 @@ html.wg-fullview,
   padding: var(--wg-space-3) var(--wg-space-4);
 }
 
+/* The author's name stays on screen in every module, also beside the narrow navigation. */
+.wg-credit {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 24px;
+  font: 400 var(--wg-type-small)/1.5 var(--wg-mono);
+  color: var(--wg-secondary);
+  text-decoration: none;
+}
+
+.wg-credit:hover { color: var(--wg-text); text-decoration: underline; }
+.wg-popup-footer .wg-credit { flex: none; padding-inline: 8px 12px; font-size: .6875rem; }
+.wg-popup-footer .wg-credit:focus-visible { outline-offset: -3px; }
+.wg-fullview [data-collapsed="true"] .wg-sidebar-controls .wg-credit { writing-mode: vertical-rl; min-inline-size: 24px; justify-content: center; }
+
 #wg-shell-version {
   font: 400 var(--wg-type-small)/1.5 var(--wg-mono);
   color: var(--wg-muted);

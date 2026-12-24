@@ -104,6 +104,43 @@ async function main() {
     await checked(page, 'toggle-volume-booster', false);
     console.log('PASS volume follows the page and Picture-in-Picture reports its result');
 
+    await context.route(/^https:/, route => route.fulfill({ body: '' }));
+    const opened = async action => {
+      const [page] = await Promise.all([context.waitForEvent('page'), action()]);
+      await page.waitForLoadState();
+      const url = page.url();
+      await page.close();
+      return url;
+    };
+    const image = 'https://images.test/a b.png?x=1&y=2';
+    for (const [engine, prefix] of Object.entries({ google: 'https://lens.google.com/uploadbyurl?url=',
+      bing: 'https://www.bing.com/images/searchbyimage?cbir=sbi&imgurl=', yandex: 'https://yandex.com/images/search?rpt=imageview&url=',
+      tineye: 'https://tineye.com/search?url=', sogou: 'https://pic.sogou.com/ris?query=',
+      baidu: 'https://graph.baidu.com/details?isfromtusoupc=1&tn=pc&carousel=0&promotion_name=pc_image_shituindex&image=' })) {
+      const url = await worker.evaluate(([menuItemId, srcUrl]) => new Promise(done => {
+        const { create } = chrome.tabs;
+        chrome.tabs.create = async ({ url }) => { chrome.tabs.create = create; done(url); };
+        chrome.contextMenus.onClicked.dispatch({ menuItemId, srcUrl });
+      }), [engine, image]);
+      assert.ok(url.startsWith(prefix), url);
+      assert.equal(new URL(url).searchParams.get(prefix.match(/(\w+)=$/)[1]), new URL(image).href);
+    }
+    console.log('PASS image search opens each engine with the image address');
+
+    for (const view of ['?view=full&module=cookies', '?view=full&module=settings', '']) {
+      const page = await context.newPage();
+      if (!view) await page.setViewportSize({ width: 380, height: 560 });
+      await page.goto(root + view);
+      await page.locator('#wg-workspace[data-ready]').waitFor();
+      const credit = page.locator('.wg-credit:visible');
+      assert.equal(await credit.innerText(), 'macallantheroot');
+      if (view) await page.locator('#wg-sidebar-toggle').click();
+      assert.equal(await opened(() => credit.click()), 'https://github.com/macallantheroot');
+      await page.close();
+    }
+    await context.unroute(/^https:/);
+    console.log('PASS the author link is visible in every view and opens GitHub');
+
     const jar = await dashboard(`#tab=${tab}`, 'cookies');
     await jar.locator('#add-cookie-btn').click();
     await jar.locator('#edit-cookie-name').fill('kept');
