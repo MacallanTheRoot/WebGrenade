@@ -577,7 +577,7 @@ def exercise(test, origin):
                 test.keys('Escape')
             test.finish_closure(f'permission prompt answered: {action}')
 
-        test.load_tab(fx.ROOT + 'popup.html?view=full&module=settings')
+        # The previous case leaves the Settings dashboard in the selected tab.
         test.evaluate('async route => { await chrome.storage.local.set({lastActiveModule: route}); }', HOME, tab=True)
         test.open(height=600)
         test.capture('allow-all')
