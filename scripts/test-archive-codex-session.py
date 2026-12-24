@@ -178,7 +178,10 @@ class ArchiveTests(unittest.TestCase):
         original = self.archive(uid, source, 'WG-008A')
         for filename in ('DESIGN-REFERENCE-AUDIT.md', 'WG-008B-HANDOFF.md', 'WG-008A-VISUAL-REVIEW.zip'):
             (original.parent / filename).write_text('Synthetic fixture')
-        self.archive(uid, source, 'WG-008A', review=True, closed=True)
+        codex_home = self.work / 'codex'
+        (codex_home / 'thread-writer-locks').mkdir(parents=True)
+        with patch.dict(os.environ, CODEX_HOME=str(codex_home)):
+            self.archive(uid, source, 'WG-008A', review=True, closed=True)
         self.assertEqual(original.read_bytes(), source.read_bytes())
         with zipfile.ZipFile(original.parent / 'WG-008A-REVIEW.zip') as bundle:
             self.assertIsNone(bundle.testzip())
