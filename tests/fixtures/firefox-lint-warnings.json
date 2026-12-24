@@ -1,5 +1,7 @@
 [
   ["KEY_FIREFOX_UNSUPPORTED_BY_MIN_VERSION", "manifest.json", "Manifest key not supported by the specified minimum Firefox version"],
   ["KEY_FIREFOX_ANDROID_UNSUPPORTED_BY_MIN_VERSION", "manifest.json", "Manifest key not supported by the specified minimum Firefox for Android version"],
-  ["UNSAFE_VAR_ASSIGNMENT", "feed-content.js", "Unsafe call to range.createContextualFragment for argument 0"]
+  ["UNSAFE_VAR_ASSIGNMENT", "feed-content.js", "Unsafe call to range.createContextualFragment for argument 0"],
+  ["INCOMPATIBLE_API", "popup.js", "storage.session is not supported in Firefox version 113.0"],
+  ["ANDROID_INCOMPATIBLE_API", "popup.js", "storage.session is not supported in Firefox for Android version 113.0"]
 ]

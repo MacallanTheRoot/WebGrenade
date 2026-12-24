@@ -68,6 +68,8 @@ The unsigned ZIPs use the source map and Git blob bytes from `HEAD` by default. 
 
 Review intentional permission changes in both manifests, `PRIVACY.md`, `tests/fixtures/extension-policy.json` and the relevant behavior tests. The policy records the required and optional permission declarations, browser-specific host syntax, CSP, accessible resources and Firefox data collection declarations. Update the policy together with the relevant implementation and review the user-facing permission change. Add each shared asset once under `src/shared` and declare it in the [source map](../src/build-map.json). Record any intentional difference in `tests/fixtures/distribution-differences.json` with a reason and both file digests. The existing entries cover the service-worker import line, the icon and the CSS rule ordering. The manifest pair has separate policy coverage.
 
+Firefox lint reports `storage.session` for Firefox 113 and 114. The popup checks for it and otherwise keeps lyrics only while it is open.
+
 Firefox lint retains the desktop and Android warnings for the data collection metadata minimum and the warning for detached feed HTML parsing. Retaining Firefox 113 support requires the conditional data-consent path. The detached parser preserves RSS discovery and supplies text and validated URL fields to the popup. Lint reports all three warnings and fails on unexpected warning identities.
 
 ## Manual compatibility checks

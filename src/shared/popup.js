@@ -2328,9 +2328,12 @@ function normalizeLyricsQuery(artist, song) {
 }
 
 // Lyrics stay until the browser closes. Earlier versions kept them in permanent storage.
+// Firefox 113 and 114 have no session storage, so lyrics there last as long as the open popup.
+const lyricsSession = chrome.storage.session;
+
 async function getCachedLyrics() {
   await chrome.storage.local.remove(GENIUS_LYRICS_CACHE_KEY);
-  const stored = await chrome.storage.session?.get(GENIUS_LYRICS_CACHE_KEY) ?? {};
+  const stored = await lyricsSession?.get(GENIUS_LYRICS_CACHE_KEY) ?? {};
   const cache = stored[GENIUS_LYRICS_CACHE_KEY];
   const lyricsText = WGExternal.boundedText(cache?.lyricsText, 64 * 1024);
   return lyricsText ? {
@@ -2342,7 +2345,7 @@ async function getCachedLyrics() {
 }
 
 async function setCachedLyrics(cache) {
-  await chrome.storage.session?.set({ [GENIUS_LYRICS_CACHE_KEY]: cache });
+  await lyricsSession?.set({ [GENIUS_LYRICS_CACHE_KEY]: cache });
 }
 
 function renderLyrics(lyricsText) {
