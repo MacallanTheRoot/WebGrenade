@@ -88,7 +88,7 @@ async function showcase(work) {
     assert.deepEqual(new Set(desktop.loaded), new Set(['WG Inter', 'WG Space Grotesk', 'WG JetBrains Mono']));
     assert.equal(new Set(fontRequests).size, 3);
     assert.ok(fontRequests.every(url => url.startsWith(pathToFileURL(folder).href + '/assets/fonts/')));
-    assert.equal(await page.locator('#icons li').count(), 41);
+    assert.equal(await page.locator('#icons li').count(), 42);
     assert.equal(await page.locator('#icons li use[href="#sliders"]').count(), 1);
     assert.equal(await page.locator('.ruler-sample progress').evaluateAll(nodes => nodes.map(el => el.value).join(',')),
                  '0,0.01,0.25,0.5,0.75,0.99,1');

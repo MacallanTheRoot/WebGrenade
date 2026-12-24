@@ -61,6 +61,7 @@ const moduleInitializers = new Map([
     initializeSettings();
     // wg:end
     initializeUserAgentSettings();
+    initializeShortcuts().catch(() => {});
   }]
 ]);
 
@@ -87,6 +88,11 @@ window.addEventListener('pagehide', () => cancelModuleRequests(state.activeModul
 
 function isFullViewMode() {
   return new URLSearchParams(window.location.search).get('view') === 'full';
+}
+
+// The Firefox sidebar stays open while the user changes tabs.
+function isSidebarView() {
+  return new URLSearchParams(window.location.search).get('view') === 'sidebar';
 }
 
 let dashboardOpening = false;
@@ -128,8 +134,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     invalidSavedProvider = !state.apiConfig && Boolean(stored.apiKey || stored.apiHost);
     // wg:end
     if (!full) {
-      applyPopupHeight(Number.isFinite(stored.dashboardHeight) ? stored.dashboardHeight : POPUP_DEFAULT_HEIGHT);
-      initResizer();
+      document.getElementById('wg-open-dashboard').addEventListener('click', openFullViewDashboard);
+      if (!isSidebarView()) {
+        applyPopupHeight(Number.isFinite(stored.dashboardHeight) ? stored.dashboardHeight : POPUP_DEFAULT_HEIGHT);
+        initResizer();
+        // wg:only firefox
+        initializeSidebarButton();
+        // wg:end
+      }
     }
     const explicit = new URLSearchParams(location.search).get('module');
     const saved = stored[LAST_ACTIVE_MODULE_KEY];
@@ -165,7 +177,19 @@ document.addEventListener('DOMContentLoaded', async () => {
 // Read before routing replaces the URL. Session storage keeps the source across a dashboard reload.
 const dashboardSource = Number(/^#tab=(\d+)$/.exec(location.hash)?.[1] ?? sessionStorage.getItem('wgPageTab') ?? NaN);
 
+// wg:only firefox
+function initializeSidebarButton() {
+  const button = document.getElementById('wg-open-sidebar');
+  button.hidden = !chrome.sidebarAction?.open;
+  button.addEventListener('click', () => {
+    // Opening must start in the click itself.
+    chrome.sidebarAction.open().then(() => window.close(), () => showToast('Could not open the sidebar', 'warning'));
+  });
+}
+// wg:end
+
 async function loadCurrentTab(full) {
+  const follow = isSidebarView();
   let tab;
   if (!full) {
     [tab] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
@@ -174,25 +198,48 @@ async function loadCurrentTab(full) {
     tab = await chrome.tabs.get(dashboardSource).catch(() => undefined);
   }
   renderCurrentTab(tab);
-  if (!Number.isInteger(tab?.id) || tab.url?.startsWith(chrome.runtime.getURL(''))) return;
-  // Keep the original action target. Do not follow changes to which tab is selected.
+  if (!follow && (!Number.isInteger(tab?.id) || tab.url?.startsWith(chrome.runtime.getURL('')))) return;
+  // The popup and dashboard keep their original action target. Only the sidebar follows the selected tab.
+  let reads = 0;
+  const readActive = async () => {
+    const read = ++reads;
+    const [active] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+    if (read !== reads) return;
+    tab = active;
+    showPage(tab);
+  };
+  const showPage = page => {
+    const previous = `${state.currentTab?.id} ${state.currentUrl}`;
+    renderCurrentTab(page);
+    resetLyricsForNewPage();
+    if (state.activeModule === 'lyrics') detectMediaMetadataForLyrics();
+    if (follow && state.activeModule === 'media' && previous !== `${state.currentTab?.id} ${state.currentUrl}`) {
+      cancelModuleRequests('media');
+      // wg:only firefox
+      updateMediaPanel();
+      // wg:end
+      sniffPageVideos();
+    }
+  };
   const onUpdated = (tabId, changes, updated) => {
-    if (tabId !== tab.id) return;
+    if (tabId !== tab?.id) return;
     if (changes.status === 'loading' && !changes.url) {
       renderCurrentTab({ id: tabId });
     } else if (changes.url || changes.title || changes.status === 'complete') {
-      renderCurrentTab(updated);
-      resetLyricsForNewPage();
-      if (state.activeModule === 'lyrics') detectMediaMetadataForLyrics();
+      showPage(updated);
     }
   };
   const onRemoved = tabId => {
-    if (tabId !== tab.id) return;
+    if (tabId !== tab?.id) return;
     renderCurrentTab(undefined);
     resetLyricsForNewPage();
   };
   chrome.tabs.onUpdated.addListener(onUpdated);
   chrome.tabs.onRemoved.addListener(onRemoved);
+  if (follow) {
+    chrome.tabs.onActivated.addListener(readActive);
+    WGAccess.onChange(readActive);
+  }
   window.addEventListener('pagehide', () => {
     chrome.tabs.onUpdated.removeListener(onUpdated);
     chrome.tabs.onRemoved.removeListener(onRemoved);
@@ -214,24 +261,29 @@ function renderCurrentTab(tab) {
   if (state.currentUrl !== previousUrl && state.activeModule === 'cookies') loadCookies();
 }
 
-const pageControls = ['toggle-volume-booster', 'toggle-right-click', 'toggle-page-cleaner', 'pip-mode-btn',
+const pageControls = ['toggle-volume-booster', 'toggle-speed', 'speed-slider', 'toggle-right-click', 'toggle-page-cleaner', 'pip-mode-btn',
   'copy-markdown-btn', 'fill-forms-btn', 'whitelist-site-btn'];
 
 // Page tools stay off when there is no page to act on. Switches show what runs on that page now.
 async function updatePageControls() {
   const url = state.currentUrl;
+  const tabId = state.currentTab?.id;
   const available = isInjectableUrl(url);
   for (const id of pageControls) document.getElementById(id).disabled = !available;
   if (!canStartPiP) document.getElementById('pip-mode-btn').disabled = true;
   for (const note of document.querySelectorAll('[data-page-note]')) note.hidden = available;
   if (!['media', 'utils'].includes(state.activeModule)) return;
   const page = await readPageState();
-  if (state.currentUrl !== url) return;
+  if (state.currentUrl !== url || state.currentTab?.id !== tabId) return;
   document.getElementById('toggle-right-click').checked = page?.rightClick === true;
   document.getElementById('toggle-page-cleaner').checked = page?.cleaner === true;
   document.getElementById('toggle-volume-booster').checked = Number.isFinite(page?.volume);
   if (Number.isFinite(page?.volume)) document.getElementById('volume-boost-slider').value = page.volume;
   showVolumeState();
+  document.getElementById('toggle-speed').checked = Number.isFinite(page?.speed);
+  const speed = page?.speed ?? siteLevels[SPEED_SITES_KEY][currentSite()];
+  if (Number.isFinite(speed)) document.getElementById('speed-slider').value = speed;
+  showSpeedState();
 }
 
 // Reads without adding WebGrenade to a page that does not run it. Null means the page cannot be read.
@@ -260,30 +312,71 @@ function showVolumeState() {
   slider.disabled = document.getElementById('toggle-volume-booster').disabled;
   document.getElementById('volume-boost-value').textContent = slider.value + '%';
   document.getElementById('volume-booster-status').textContent = checked
-    ? `Playing at ${slider.value}% on this page` : volumeSites[volumeSite()] !== undefined
-      ? `Saved for ${volumeSite()}. Turn on to use it.` : 'Move the slider to change this page\'s volume (0–300%)';
+    ? `Playing at ${slider.value}% on this page` : siteLevels[VOLUME_SITES_KEY][currentSite()] !== undefined
+      ? `Saved for ${currentSite()}. Turn on to use it.` : 'Move the slider to change this page\'s volume (0–300%)';
 }
 
-// The level each site last used. Turning the booster off forgets that site.
+// The volume and speed each site last used. Turning a switch off forgets that site.
 const VOLUME_SITES_KEY = 'volumeSites';
-let volumeSites = {};
+const SPEED_SITES_KEY = 'speedSites';
+const siteLevels = { [VOLUME_SITES_KEY]: {}, [SPEED_SITES_KEY]: {} };
 
-function volumeSite() {
+function currentSite() {
   return WGUrls.web(state.currentUrl)?.hostname;
 }
 
-async function rememberVolume(level) {
-  const site = volumeSite();
+async function rememberLevel(key, level) {
+  const site = currentSite();
   if (!site || state.currentTab?.incognito) return;
-  delete volumeSites[site];
-  if (level !== undefined) volumeSites[site] = level;
-  volumeSites = Object.fromEntries(Object.entries(volumeSites).slice(-200));
-  await chrome.storage.local.set({ [VOLUME_SITES_KEY]: volumeSites });
+  // Another WebGrenade view can have saved other sites since this one opened.
+  const sites = { ...(await chrome.storage.local.get(key))[key] };
+  delete sites[site];
+  if (level !== undefined) sites[site] = level;
+  siteLevels[key] = Object.fromEntries(Object.entries(sites).slice(-200));
+  await chrome.storage.local.set({ [key]: siteLevels[key] });
+}
+
+function showSpeedState() {
+  const value = Number(document.getElementById('speed-slider').value);
+  const site = currentSite();
+  document.getElementById('speed-value').textContent = `${value}×`;
+  document.getElementById('speed-status').textContent = document.getElementById('toggle-speed').checked
+    ? `Playing at ${value}× on this page` : siteLevels[SPEED_SITES_KEY][site] !== undefined
+      ? `Saved for ${site}. Turn on to use it.` : 'Move the slider to change the speed (0.25–4×)';
+}
+
+function initializeSpeed() {
+  const toggle = document.getElementById('toggle-speed');
+  const slider = document.getElementById('speed-slider');
+
+  async function apply(enabled) {
+    const rate = Number(slider.value);
+    showSpeedState();
+    const result = await sendMessageToAllFrames(state.currentTab?.id, enabled
+      ? { action: 'setSpeed', rate } : { action: 'resetSpeed' });
+    toggle.checked = result.success ? enabled : !enabled;
+    if (result.success) await rememberLevel(SPEED_SITES_KEY, enabled ? rate : undefined);
+    showSpeedState();
+    return result;
+  }
+  function report({ success, responses }, enabled) {
+    if (!success) showToast('Could not reach this page. Open WebGrenade from the toolbar and retry.', 'warning');
+    else if (!enabled) showToast('Video speed off', 'info');
+    else if (!responses.some(response => response.count > 0)) {
+      showToast('No media on this page yet. The speed applies when it loads.', 'info');
+    } else showToast(`Playing at ${Number(slider.value)}×`, 'success');
+  }
+  toggle.addEventListener('change', async () => {
+    const enabled = toggle.checked;
+    report(await apply(enabled), enabled);
+  });
+  slider.addEventListener('input', showSpeedState);
+  slider.addEventListener('change', async () => report(await apply(true), true));
 }
 
 function startNotes(name, full) {
   if (name !== 'overview' && name !== 'quicknotes') return;
-  notesReady ??= initializeNotes(full ? WGOverview.renderNotes : undefined);
+  notesReady ??= initializeNotes(full ? WGOverview.renderNotes : undefined, full || isSidebarView());
   return notesReady;
 }
 
@@ -437,10 +530,14 @@ function initializeMediaCenter() {
   const boosterToggle = document.getElementById('toggle-volume-booster');
   const boosterSlider = document.getElementById('volume-boost-slider');
 
-  chrome.storage.local.get(['volumeBoosterLevel', 'volumeLevel', VOLUME_SITES_KEY]).then(data => {
-    volumeSites = { ...data[VOLUME_SITES_KEY] };
+  initializeSpeed();
+  chrome.storage.local.get(['volumeBoosterLevel', 'volumeLevel', VOLUME_SITES_KEY, SPEED_SITES_KEY]).then(data => {
+    for (const key of Object.keys(siteLevels)) siteLevels[key] = { ...data[key] };
+    const speed = siteLevels[SPEED_SITES_KEY][currentSite()];
+    if (speed && !document.getElementById('toggle-speed').checked) document.getElementById('speed-slider').value = speed;
+    showSpeedState();
     if (!boosterToggle.checked) {
-      boosterSlider.value = volumeSites[volumeSite()] ?? data.volumeBoosterLevel ?? data.volumeLevel ?? 100;
+      boosterSlider.value = siteLevels[VOLUME_SITES_KEY][currentSite()] ?? data.volumeBoosterLevel ?? data.volumeLevel ?? 100;
     }
     showVolumeState();
   }).catch(() => showToast('Could not read the volume setting', 'error'));
@@ -457,7 +554,7 @@ function initializeMediaCenter() {
       return;
     }
     await chrome.storage.local.set({ volumeBoosterEnabled: enabled });
-    await rememberVolume(enabled ? level : undefined);
+    await rememberLevel(VOLUME_SITES_KEY, enabled ? level : undefined);
     if (!enabled || !showVolumeNotice(result, level)) {
       showToast(`Volume booster ${enabled ? 'on' : 'off'}`, enabled ? 'success' : 'info');
     }
@@ -470,7 +567,7 @@ function initializeMediaCenter() {
     const result = await sendMessageToAllFrames(state.currentTab?.id, { action: 'setVolume', level });
     if (result.success) {
       boosterToggle.checked = true;
-      await rememberVolume(level);
+      await rememberLevel(VOLUME_SITES_KEY, level);
     }
     showVolumeState();
     return result;
@@ -755,6 +852,7 @@ function initializeLinkStation() {
   const clearHistoryBtn = document.getElementById('clear-link-history-btn');
 
   shortenBtn?.addEventListener('click', shortenUrl);
+  document.getElementById('clean-link-btn').addEventListener('click', copyCleanLink);
   apiSelect?.addEventListener('change', resetShortenedUrl);
   document.getElementById('current-url')?.addEventListener('input', resetShortenedUrl);
   copyBtn?.addEventListener('click', () => {
@@ -780,6 +878,22 @@ function initializeLinkStation() {
   });
 
   loadLinkHistory();
+}
+
+async function copyCleanLink() {
+  const input = document.getElementById('current-url');
+  const link = WGUrls.clean(input.value.trim());
+  if (!link) {
+    showToast('Enter an HTTP or HTTPS URL.', 'warning');
+    return;
+  }
+  if (input.value !== link.href) {
+    input.value = link.href;
+    resetShortenedUrl();
+  }
+  if (!await copyToClipboard(link.href)) showToast('Clipboard unavailable.', 'error');
+  else if (!link.removed) showToast('Link copied. It had no tracking parameters.', 'success');
+  else showToast(`Clean link copied. Removed ${link.removed} tracking ${link.removed === 1 ? 'parameter' : 'parameters'}.`, 'success');
 }
 
 async function copyLink(url) {
@@ -2897,7 +3011,6 @@ function initResizer() {
   const handle = document.getElementById('wg-resize-handle');
   if (!handle) return;
 
-  document.getElementById('wg-open-dashboard').addEventListener('click', openFullViewDashboard);
   const saveSize = () => chrome.storage.local.set({ dashboardHeight: Number(handle.getAttribute('aria-valuenow')) })
     .catch(() => showToast('Could not save popup size', 'warning'));
   handle.addEventListener('keydown', event => {

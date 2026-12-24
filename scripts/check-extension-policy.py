@@ -51,6 +51,8 @@ def check_manifest(browser, data, policy):
         'content_security_policy': (data.get('content_security_policy'), policy['csp']),
         'web_accessible_resources': (data.get('web_accessible_resources'), policy['webAccessibleResources']),
         'declarative_net_request': (data.get('declarative_net_request'), policy['declarativeNetRequest']),
+        'commands': (data.get('commands'), policy['commands'][browser]),
+        'sidebar_action': (data.get('sidebar_action'), policy['sidebarAction'] if browser == 'firefox' else None),
         'background': (data.get('background'), policy['background'][browser]),
         'browser_specific_settings': (
             data.get('browser_specific_settings'), policy['firefoxSettings'] if browser == 'firefox' else None

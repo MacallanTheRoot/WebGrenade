@@ -44,6 +44,30 @@ globalThis.WGUrls = (() => {
     }
   }
 
+  // Parameters that only identify a click, a sender or a campaign.
+  const tracking = /^(?:utm_\w+|(?:fb|g|d|ms|y|ys|tw|tt|irc)clid|rb_clickid|gclsrc|gbraid|wbraid|srsltid|igshid|igsh|mc_[ce]id|_hsenc|_hsmi|__hs(?:sc|tc|fp)|hsctatracking|mkt_tok|vero_(?:id|conv)|oly_(?:enc|anon)_id|_openstat|wickedid|ml_subscriber(?:_hash)?|_branch_match_id|guccounter|guce_referrer(?:_sig)?)$/i;
+  const siteTracking = [
+    [/(?:^|\.)(?:youtube\.com|youtu\.be)$/, /^(?:si|pp|feature)$/],
+    [/(?:^|\.)spotify\.com$/, /^si$/],
+    [/(?:^|\.)(?:x|twitter)\.com$/, /^(?:s|t|ref_src|ref_url)$/],
+    [/(?:^|\.)tiktok\.com$/, /^(?:_r|_t|is_from_webapp|sender_device)$/]
+  ];
+
+  // Keeps the remaining query text as written, so signed and unusual links still work.
+  function clean(value) {
+    const url = web(value);
+    if (!url) return null;
+    const site = siteTracking.find(([host]) => host.test(url.hostname))?.[1];
+    const parts = url.search.slice(1).split('&').filter(Boolean);
+    const kept = parts.filter(part => {
+      const name = part.split('=', 1)[0];
+      return !tracking.test(name) && !site?.test(name);
+    });
+    if (kept.length === parts.length) return { href: url.href, removed: 0 };
+    url.search = kept.join('&');
+    return { href: url.href, removed: parts.length - kept.length };
+  }
+
   function feed(value) {
     return web(value, 4096);
   }
@@ -124,7 +148,7 @@ globalThis.WGUrls = (() => {
   // wg:end
 
   return Object.freeze({ maxUrl, web, exact, extracted, feed, feedInput, shortSource, shortened, shortenerOrigins,
-    genius, geniusOrigin, download, sitePattern,
+    genius, geniusOrigin, download, clean, sitePattern,
     // wg:only firefox
     thumbnail, rapidConfig, youtubeVideo,
     // wg:end

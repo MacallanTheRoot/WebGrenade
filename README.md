@@ -1,232 +1,183 @@
 <div align="center">
-  <a href="#en">🇺🇸 English</a> | <a href="#tr">🇹🇷 Türkçe</a>
+
+<img src="src/shared/icons/icon-128.png" alt="" width="96">
+
+# WebGrenade
+
+**Browser tools for links, colors, media, cookies, focus and page display, in one panel.**
+
+[![Version](https://img.shields.io/badge/version-5.0.0-ff6b00)](CHANGELOG.md)
+[![License](https://img.shields.io/badge/license-MIT-ff6b00)](src/shared/LICENSE)
+[![Firefox Add-ons](https://img.shields.io/badge/Firefox-Install-FF7139?logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/firefox/addon/webgrenade/)
+[![Chrome Web Store](https://img.shields.io/badge/Chrome-Install-4285F4?logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/web-grenade/epdkpdpihijpabbjhmfnegfjgaelooeb)
+
+[English](#english) · [Türkçe](#türkçe)
+
+<img src="screenshots/overview.png" alt="WebGrenade dashboard with a running Focus session" width="820">
+
 </div>
 
-<a name="en"></a>
-# 💣 WebGrenade v4.3.1
-### The Unified Power User Utility Suite
+## English
 
-![Version](https://img.shields.io/badge/version-4.3.1-orange?style=for-the-badge&logo=google-chrome)
-![Manifest](https://img.shields.io/badge/manifest-v3-green?style=for-the-badge&logo=webcomponents)
-![License](https://img.shields.io/badge/license-MIT-orange?style=for-the-badge)
-![Browser Support](https://img.shields.io/badge/browsers-chrome%20%7C%20firefox-blueviolet?style=for-the-badge)
-[![Firefox Add-on](https://img.shields.io/badge/Firefox-Get%20Add--on-FF6611?style=for-the-badge&logo=firefox-browser)](https://addons.mozilla.org/en-US/firefox/addon/webgrenade/)
-[![Firefox Add-on](https://img.shields.io/badge/Chrome-Get%20Add--on-FF6611?style=for-the-badge&logo=Chrome-browser)](https://chromewebstore.google.com/detail/web-grenade/epdkpdpihijpabbjhmfnegfjgaelooeb)
+### Install
 
----
+| Browser | How |
+| --- | --- |
+| Firefox | [Mozilla Add-ons](https://addons.mozilla.org/firefox/addon/webgrenade/) |
+| Chrome, Edge, Brave | [Chrome Web Store](https://chromewebstore.google.com/detail/web-grenade/epdkpdpihijpabbjhmfnegfjgaelooeb) |
 
-Welcome to the official repository of **WebGrenade**, a comprehensive browser utility suite designed for web developers, QA testers, and power users. WebGrenade combines local browser tools and optional external services in one dashboard.
+Store reviews can take a few days, so a store can still offer an earlier version than this page describes.
 
-## Development
+### New in 5.0.0
 
-See [Testing WebGrenade](docs/TESTING.md) for local verification, browser regression tests and unsigned development packages.
+- **Firefox sidebar.** Keep WebGrenade open next to the page. It follows the tab you select.
+- **Keyboard shortcuts** for the popup, Focus, Dark Mode, the color picker and the sidebar.
+- **Copy clean link** removes tracking parameters such as `utm_source` and `fbclid`.
+- **Video speed** from 0.25× to 4×, remembered per site.
+- **Ad Blocker** with more than 52,000 hosts from [EasyList](https://easylist.to/).
+- A rebuilt **Volume Booster** that remembers each site.
 
-## 🛠️ What v4.3.1 Includes
+See the [changelog](CHANGELOG.md) for everything else.
 
-WebGrenade provides a wide array of tools to enhance browsing, development, and testing workflows. The current dashboard includes:
+### Tools
 
-### Main Modules
-- **📊 Media Center:** Quick access hub for core browser utilities and media-related tools.
-- **🔗 Link Station:** Shorten URLs with a selected provider and generate or export QR codes offline.
-- **🎨 Color Studio:** Pick colors from any page, copy HEX/RGB values, and manage your palette.
-- **🔐 Security Hub:** Generate strong passwords locally. Generated passwords are not saved.
-- **🍪 Cookie Manager:** View, edit, add, import, export, and delete cookies for the current domain.
-- **📰 RSS Reader:** Subscribe to feeds, refresh items, and manage saved sources.
-- **🛠️ Utilities:** Toggle the advanced page tools below from one grouped section.
-- **⚙️ Settings:** Review permissions, choose a User-Agent profile and, in Firefox, configure the optional media provider.
+| Module | What it does |
+| --- | --- |
+| Media | Volume up to 300%, video speed, video sources found on the page |
+| Lyrics | Lyrics from Genius for the song that is playing |
+| Links | Clean links, short links with is.gd or TinyURL, QR codes made on your device |
+| Color Studio | Pick a color from the page, copy HEX or RGB, keep a palette |
+| Quick Notes | A local notepad that saves as you type |
+| Security Hub | Strong passwords. Generated passwords are not saved |
+| Cookies | View, edit, import, export and delete cookies of a site |
+| Feeds | Read RSS and Atom feeds |
+| Utilities | Focus timer with site blocking, Dark Mode, Popup Blocker, Ad Blocker, Page Cleaner, Right Click Unlocker, Picture-in-Picture, Markdown links, form filler, History Cleaner |
+| Settings | Permissions, shortcuts and User-Agent profiles |
 
-### Utilities Inside the Dashboard
-- **🌙 Dark Mode:** Force a cleaner, high-contrast theme on supported pages.
-- **🛡️ Right Click Unlocker:** Remove common right-click and copy restrictions.
-- **📺 Picture-in-Picture:** Float supported video players above other windows.
-- **📝 Markdown Copier:** Copy the current page title and URL in markdown format.
-- **📒 Quick Notes / Scratchpad:** Keep a local note pad with autosave and markdown append support.
-- **🚫 Popup Blocker:** Block overlays, popups, and aggressive modal interruptions.
-- **🚫 Ad Blocker:** Block requests to more than 52,000 ad hosts from [EasyList](https://easylist.to/), except on trusted sites. Ads that a site serves itself, such as YouTube video ads, are not covered.
-- **🍅 Focus Mode + Site Blocker:** Run a Pomodoro-style timer while blocking selected sites.
-- **🗑️ Page Cleaner:** Hide distracting page chrome such as ads and sidebars.
-- **💣 History Cleaner:** Remove browsing history entries by domain or URL scope.
-- **🪄 Fake Input Filler:** Fill forms with test data for UI and QA workflows.
-
-### Background and Behavior
-- **Manifest V3 architecture:** Separate Chrome and Firefox builds with service-worker style background handling where supported.
-- **Local-first storage:** Preferences, palettes, notes, feeds, and other state live in `chrome.storage.local`.
-- **Cross-module integration:** Quick Notes listens for copied markdown, and Focus Mode keeps site blocking in sync with the timer.
-- **Browser-specific fallbacks:** Color picking, timer behavior, and background execution adapt to Chrome and Firefox differences.
-
----
-
-## 📸 Screenshots
+Limits worth knowing: Ad Blocker does not remove ads inside YouTube videos. Some sites do not let extensions change the volume of their media. Looking up YouTube downloads with your own RapidAPI key is available in Firefox only.
 
 <p align="center">
-  <img src="screenshots/mediacenter.png" alt="WebGrenade Main Dashboard" width="700">
-  <br>
-  <em>The main dashboard providing quick access to all modules.</em>
+  <img src="screenshots/popup.png" alt="Toolbar popup" width="250">
+  <img src="screenshots/links.png" alt="Links module with a QR code" width="560">
 </p>
-
 <p align="center">
-  <img src="screenshots/colorstudio.png" alt="Color Studio Module" width="340">
-  <img src="screenshots/securityhub.png" alt="Security Hub" width="340">
-  <br>
-  <em>Left: Color Studio. Right: Security Hub (Password Generator).</em>
+  <img src="screenshots/utilities.png" alt="Utilities module" width="405">
+  <img src="screenshots/color-studio.png" alt="Color Studio module" width="405">
 </p>
 
----
+### Keyboard shortcuts
 
-## 🦊 Firefox Version
+| Action | Default |
+| --- | --- |
+| Open WebGrenade | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> |
+| Start, pause or resume Focus | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
+| Dark Mode on this page | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> |
+| Pick a color | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> |
+| Firefox sidebar | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> |
 
-The Firefox version of WebGrenade is optimized for the Gecko engine. Due to Firefox's robust support for various browser APIs, this version may sometimes receive experimental feature updates faster.
+Change them under **Settings → Keyboard shortcuts**. A browser leaves a shortcut empty if something else already uses it.
 
-**Installation:**
-- [Install from Mozilla Add-ons Store](https://addons.mozilla.org/en-US/firefox/addon/webgrenade/) (Official Link)
-- *Or install manually via `about:debugging`.*
+### Permissions and privacy
 
----
+WebGrenade has no server and no telemetry. Notes, settings and history stay in your browser profile.
 
-## 🌐 Chrome / Chromium Version (Manifest V3)
+Cookies, history, notifications and site access are optional. WebGrenade asks for them when a tool needs them, or all at once if you select **Allow all permissions** in the popup. Review or revoke them under **Settings → Permissions**.
 
-The Chrome version uses Manifest V3 and an extension service worker.
+Short links, feeds, lyrics, reverse image search and the Firefox media provider contact an outside service when you use them. The [privacy policy](PRIVACY.md) lists who receives what.
 
-**Installation:**
-- [Install from Chrome Web Store](https://chromewebstore.google.com/detail/web-grenade/epdkpdpihijpabbjhmfnegfjgaelooeb) (Official Link)
-- *Note: Due to stricter review processes, updates might take longer to appear in the Chrome Web Store.*
+### Build from source
 
----
+You need Python 3.12 or newer. Node 24 is needed for the checks.
 
-## 🔒 Privacy & Security
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+npm run verify -- --strict
+```
 
-WebGrenade generates QR codes locally and keeps settings, notes and module state in your browser profile.
+Load `dist/chrome` with **Load unpacked** in Chrome, or `dist/firefox/manifest.json` with **Load Temporary Add-on** in Firefox. Edit the files in `src`, not in `dist`. More in [building](docs/DEVELOPMENT.md) and [testing](docs/TESTING.md).
 
-- **Permissions:** Use **Allow all permissions** in the popup to grant every optional permission at once, or **Settings → Permissions** to review or revoke access. Cookie Manager requests cookies and the current site, History Cleaner requests history, and Focus notifications can be enabled separately. Page actions can use temporary toolbar access. Automatic Dark Mode and Popup Blocker can run on selected sites. A custom User-Agent profile requires access to HTTP and HTTPS websites.
-- **Browser data:** History Cleaner searches and deletes matching entries locally. WebGrenade sends no developer telemetry.
-- **External services:** Shortening, feed loading, lyrics, reverse image search and, in Firefox, a configured media provider share the information required for the selected action. See the [Privacy Policy](PRIVACY.md) for recipients and fields.
-- **Open Source:** Our code is transparent and available for review.
+### Contributing
 
----
+Found a bug or missing something? [Open an issue](https://github.com/MacallanTheRoot/webgrenade/issues).
 
-## Local development
-
-Run `npm ci --ignore-scripts --no-audit --no-fund` and `npm run build`. Load `dist/chrome` through Chrome's **Load unpacked** dialog or `dist/firefox/manifest.json` through Firefox's **Load Temporary Add-on** dialog. Edit the authoritative files in `src`, rebuild, reload the extension and run `npm run verify -- --strict`. See [building WebGrenade](docs/DEVELOPMENT.md) and [testing](docs/TESTING.md).
-
-## 🤝 Contributing & Support
-
-WebGrenade is open source. Contributions are welcome! If you find a bug or have a feature request, please [open an issue](https://github.com/MacallanTheRoot/webgrenade/issues).
-
-**Developer:** [MacallanTheRoot](https://github.com/MacallanTheRoot)  
-**License:** MIT
-
-<br><br>
+Made by [MacallanTheRoot](https://github.com/MacallanTheRoot). [MIT license](src/shared/LICENSE). The ad host list comes from EasyList under [CC BY-SA 3.0](src/shared/ad-rules-LICENSE.txt).
 
 ---
 
-<a name="tr"></a>
-# 💣 WebGrenade v4.3.1
-### Birleşik İleri Düzey Kullanıcı Araç Seti
+## Türkçe
 
-![Version](https://img.shields.io/badge/version-4.3.1-orange?style=for-the-badge&logo=google-chrome)
-![Manifest](https://img.shields.io/badge/manifest-v3-green?style=for-the-badge&logo=webcomponents)
-![License](https://img.shields.io/badge/license-MIT-orange?style=for-the-badge)
-![Browser Support](https://img.shields.io/badge/browsers-chrome%20%7C%20firefox-blueviolet?style=for-the-badge)
-[![Firefox Eklentisi](https://img.shields.io/badge/Firefox-Eklentiyi%20Al-FF6611?style=for-the-badge&logo=firefox-browser)](https://addons.mozilla.org/tr/firefox/addon/webgrenade/)
+### Kurulum
 
----
+| Tarayıcı | Nereden |
+| --- | --- |
+| Firefox | [Mozilla Eklentileri](https://addons.mozilla.org/tr/firefox/addon/webgrenade/) |
+| Chrome, Edge, Brave | [Chrome Web Mağazası](https://chromewebstore.google.com/detail/web-grenade/epdkpdpihijpabbjhmfnegfjgaelooeb) |
 
-Web geliştiricileri, QA test uzmanları ve ileri düzey kullanıcılar için tasarlanan kapsamlı tarayıcı araç seti **WebGrenade**'in resmi deposuna hoş geldiniz. WebGrenade, tarayıcıda çalışan araçları ve isteğe bağlı harici hizmetleri tek bir panoda sunar.
+Mağaza incelemesi birkaç gün sürebilir. Bu yüzden mağazada bir süre daha eski sürüm görünebilir.
 
-## Geliştirme
+### 5.0.0 ile gelenler
 
-Yerel doğrulama, tarayıcı testleri ve imzasız geliştirme paketleri için [test kılavuzuna](docs/TESTING.md) bakın.
+- **Firefox kenar çubuğu.** WebGrenade'i sayfanın yanında açık tutun. Seçtiğiniz sekmeyi takip eder.
+- **Klavye kısayolları:** popup, Focus, Dark Mode, renk seçici ve kenar çubuğu için.
+- **Copy clean link**, `utm_source` ve `fbclid` gibi takip parametrelerini bağlantıdan siler.
+- **Video hızı**, 0,25× ile 4× arasında ayarlanır ve her site için hatırlanır.
+- **Reklam engelleyici**, [EasyList](https://easylist.to/) listesinden 52.000'den fazla adresi engeller.
+- **Ses yükseltici** yeniden yazıldı ve her sitenin seviyesini hatırlıyor.
 
-## 🛠️ 4.3.1 Sürümünde Neler Var?
+Diğer değişiklikler [sürüm notlarında](CHANGELOG.md).
 
-WebGrenade, tarama, geliştirme ve test iş akışlarınızı geliştirmek için geniş bir araç yelpazesi sunar. Mevcut pano şu modülleri içerir:
+### Araçlar
 
-### Ana Modüller
-- **📊 Media Center:** Temel tarayıcı araçları ve medya odaklı işlemler için hızlı erişim merkezi.
-- **🔗 Link Station:** Seçilen sağlayıcıyla URL kısaltma, çevrimdışı QR kod üretme ve dışa aktarma.
-- **🎨 Renk Stüdyosu:** Herhangi bir sayfadan renk seçin, HEX/RGB değerlerini kopyalayın ve paletinizi yönetin.
-- **🔐 Güvenlik Merkezi:** Güçlü şifreleri yerelde üretin. Oluşturulan şifreler kaydedilmez.
-- **🍪 Çerez Yöneticisi:** Geçerli domain için çerezleri görüntüleyin, düzenleyin, içe/dışa aktarın ve silin.
-- **📰 RSS Okuyucu:** Feed aboneliklerini yönetin, öğeleri yenileyin ve kayıtlı kaynakları takip edin.
-- **🛠️ Utilities:** Aşağıdaki gelişmiş araçları tek bir bölümden açıp kapatın.
-- **⚙️ Ayarlar:** İzinleri inceleyin, User-Agent profili seçin ve isteğe bağlı medya sağlayıcısını yapılandırın.
+| Modül | Ne yapar |
+| --- | --- |
+| Media | Sesi %300'e kadar yükseltir, video hızını değiştirir, sayfadaki video kaynaklarını bulur |
+| Lyrics | Çalan şarkının sözlerini Genius'tan getirir |
+| Links | Bağlantıyı temizler, is.gd veya TinyURL ile kısaltır, QR kodunu cihazınızda üretir |
+| Color Studio | Sayfadan renk seçer, HEX veya RGB kopyalar, palet tutar |
+| Quick Notes | Yazarken kaydeden yerel not defteri |
+| Security Hub | Güçlü şifre üretir. Üretilen şifreler kaydedilmez |
+| Cookies | Bir sitenin çerezlerini gösterir, düzenler, içe ve dışa aktarır, siler |
+| Feeds | RSS ve Atom beslemelerini okur |
+| Utilities | Site engelleyen Focus sayacı, Dark Mode, Popup Blocker, Ad Blocker, Page Cleaner, Right Click Unlocker, Picture-in-Picture, Markdown bağlantısı, form doldurucu, History Cleaner |
+| Settings | İzinler, kısayollar ve User-Agent profilleri |
 
-### Pano İçindeki Araçlar
-- **🌙 Dark Mode:** Desteklenen sayfalarda daha temiz ve yüksek kontrastlı görünüm sağlayın.
-- **🛡️ Sağ Tık Kilidi Açıcı:** Yaygın sağ tık ve kopyalama kısıtlamalarını kaldırın.
-- **📺 Picture-in-Picture:** Desteklenen video oynatıcıları diğer pencerelerin üstünde yüzdürün.
-- **📝 Markdown Copier:** Geçerli sayfanın başlığını ve URL'sini markdown formatında kopyalayın.
-- **📒 Quick Notes / Scratchpad:** Otomatik kayıt ve markdown ekleme destekli yerel not alanı kullanın.
-- **🚫 Popup Blocker:** Overlay, popup ve agresif modal kesintilerini engelleyin.
-- **🚫 Ad Blocker:** Güvenilen siteler dışında [EasyList](https://easylist.to/)'ten alınan 52.000'den fazla reklam adresine giden istekleri engelleyin. YouTube video reklamları gibi sitenin kendi sunduğu reklamlar kapsam dışıdır.
-- **🍅 Focus Mode + Site Blocker:** Seçilen siteleri engellerken Pomodoro tarzı zamanlayıcı çalıştırın.
-- **🗑️ Page Cleaner:** Reklamlar ve kenar çubukları gibi dikkat dağıtıcı öğeleri gizleyin.
-- **💣 History Cleaner:** Geçmiş kayıtlarını domain veya URL kapsamına göre temizleyin.
-- **🪄 Fake Input Filler:** UI ve QA akışları için test verileriyle formları doldurun.
+Bilmeniz gereken sınırlar: Reklam engelleyici YouTube videolarının içindeki reklamları kaldırmaz. Bazı siteler, eklentilerin ses seviyesini değiştirmesine izin vermez. Kendi RapidAPI anahtarınızla YouTube indirme bağlantısı bulma yalnızca Firefox'ta var.
 
-### Davranış ve Mimari
-- **Manifest V3 mimarisi:** Chrome ve Firefox için ayrı derlemeler ve desteklenen yerlerde service worker tabanlı arka plan işleyişi.
-- **Yerel öncelikli kayıt:** Tercihler, paletler, notlar, feed'ler ve diğer durum bilgileri `chrome.storage.local` içinde tutulur.
-- **Modüller arası entegrasyon:** Quick Notes, kopyalanan markdown içeriğini dinler; Focus Mode zamanlayıcı ile site engellemesini eş zamanlı tutar.
-- **Tarayıcıya özel uyarlamalar:** Renk seçimi, zamanlayıcı davranışı ve arka plan çalışması Chrome ve Firefox farklarına göre uyarlanır.
+### Klavye kısayolları
 
----
+| İşlem | Varsayılan |
+| --- | --- |
+| WebGrenade'i aç | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>O</kbd> |
+| Focus'u başlat, duraklat veya sürdür | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>J</kbd> |
+| Bu sayfada Dark Mode | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> |
+| Renk seç | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>K</kbd> |
+| Firefox kenar çubuğu | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>U</kbd> |
 
-## 📸 Ekran Görüntüleri
+**Settings → Keyboard shortcuts** bölümünden değiştirebilirsiniz. Tuşları başka bir şey kullanıyorsa tarayıcı o kısayolu boş bırakır.
 
-<p align="center">
-  <img src="screenshots/mediacenter.png" alt="WebGrenade Ana Pano" width="700">
-  <br>
-  <em>Tüm modüllere hızlı erişim sağlayan ana pano.</em>
-</p>
+### İzinler ve gizlilik
 
-<p align="center">
-  <img src="screenshots/colorstudio.png" alt="Renk Stüdyosu Modülü" width="340">
-  <img src="screenshots/securityhub.png" alt="Güvenlik Merkezi" width="340">
-  <br>
-  <em>Solda: Renk Stüdyosu. Sağda: Güvenlik Merkezi (Şifre Üretici).</em>
-</p>
+WebGrenade'in sunucusu ve telemetrisi yoktur. Notlar, ayarlar ve geçmiş tarayıcı profilinizde kalır.
 
----
+Çerez, geçmiş, bildirim ve site erişimi isteğe bağlıdır. WebGrenade bunları bir araç gerektirdiğinde ister. Popup'taki **Allow all permissions** ile hepsini bir kerede de verebilirsiniz. **Settings → Permissions** bölümünden inceleyip geri alabilirsiniz.
 
-## 🦊 Firefox Sürümü
+Bağlantı kısaltma, beslemeler, şarkı sözleri, görsel arama ve Firefox'taki medya sağlayıcısı, kullandığınızda dış bir servise bağlanır. Kime ne gönderildiği [gizlilik politikasında](PRIVACY.md) yazıyor.
 
-WebGrenade'in Firefox sürümü Gecko motoru için optimize edilmiştir. Firefox'un çeşitli tarayıcı API'lerine sunduğu esnek destek sayesinde, bu sürüm bazen deneysel özellik güncellemelerini daha hızlı alabilir.
+### Kaynaktan derleme
 
-**Kurulum:**
-- [Mozilla Eklenti Mağazasından Kur](https://addons.mozilla.org/tr/firefox/addon/webgrenade/) (Resmi Bağlantı)
-- *Veya `about:debugging` üzerinden manuel olarak kurun.*
+Python 3.12 veya üstü gerekir. Kontroller için Node 24 de gerekir.
 
----
+```sh
+npm ci --ignore-scripts --no-audit --no-fund
+npm run build
+npm run verify -- --strict
+```
 
-## 🌐 Chrome / Chromium Sürümü (Manifest V3)
+Chrome'da **Load unpacked** ile `dist/chrome` klasörünü, Firefox'ta **Load Temporary Add-on** ile `dist/firefox/manifest.json` dosyasını yükleyin. `dist` yerine `src` altındaki dosyaları düzenleyin. Ayrıntılar [derleme](docs/DEVELOPMENT.md) ve [test](docs/TESTING.md) belgelerinde.
 
-Chrome sürümü, Manifest V3 ve bir eklenti service worker’ı kullanır.
+### Katkı
 
-**Kurulum:**
-- [Chrome Web Mağazasından Kur](https://chromewebstore.google.com/detail/web-grenade/epdkpdpihijpabbjhmfnegfjgaelooeb) (Resmi Bağlantı)
-- *Not: Daha katı inceleme süreçleri nedeniyle, güncellemelerin Chrome Web Mağazasında yayınlanması daha uzun sürebilir.*
+Hata mı buldunuz, bir şey mi eksik? [Issue açın](https://github.com/MacallanTheRoot/webgrenade/issues).
 
----
-
-## 🔒 Gizlilik ve Güvenlik
-
-WebGrenade QR kodlarını yerelde üretir. Ayarlar, notlar ve modül durumu tarayıcı profilinde saklanır.
-
-- **İzinler:** Tüm isteğe bağlı izinleri popup'taki **Allow all permissions** ile bir kerede verebilirsiniz. Erişimi **Settings → Permissions** bölümünden inceleyebilir ve geri alabilirsiniz. Çerez Yöneticisi, çerez ve geçerli site erişimini ister. Geçmiş Temizleyici ve Odak bildirimleri ayrı izinlerle açılır. Araç çubuğu geçici sekme erişimi sağlar. Otomatik karanlık mod ve açılır pencere engelleme seçili sitelerde çalışabilir. Özel User-Agent profili HTTP ve HTTPS sitelerine erişim gerektirir.
-- **Tarayıcı verileri:** Geçmiş Temizleyici eşleşen kayıtları yerelde arar ve siler. WebGrenade geliştiriciye telemetri göndermez.
-- **Harici hizmetler:** Bağlantı kısaltma, besleme yükleme, şarkı sözü, tersine görsel arama ve medya sağlayıcıları, seçilen işlem için gereken bilgileri paylaşır. Alıcılar ve gönderilen alanlar [Gizlilik Politikamızda](PRIVACY.md) açıklanır.
-- **Açık Kaynak:** Kodumuz şeffaftır ve herkesin incelemesine açıktır.
-
----
-
-## Yerel geliştirme
-
-`npm ci --ignore-scripts --no-audit --no-fund` ve `npm run build` komutlarını çalıştırın. Chrome'da `dist/chrome` dizinini, Firefox'ta `dist/firefox/manifest.json` dosyasını yükleyin. Kaynakları `src` altında düzenleyin, yeniden derleyin ve `npm run verify -- --strict` ile doğrulayın. [Derleme ve katkı kılavuzu](docs/DEVELOPMENT.md).
-
-## 🤝 Katkıda Bulunma ve Destek
-
-WebGrenade açık kaynaklı bir projedir. Katkılarınızı bekliyoruz! Bir hata bulursanız veya yeni bir özellik isteğiniz varsa, lütfen [bir issue açın](https://github.com/MacallanTheRoot/webgrenade/issues).
-
-**Geliştirici:** [MacallanTheRoot](https://github.com/MacallanTheRoot)  
-**Lisans:** MIT
+Geliştiren: [MacallanTheRoot](https://github.com/MacallanTheRoot). [MIT lisansı](src/shared/LICENSE). Reklam adresi listesi, EasyList'ten [CC BY-SA 3.0](src/shared/ad-rules-LICENSE.txt) lisansıyla alınmıştır.

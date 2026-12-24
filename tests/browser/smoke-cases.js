@@ -34,7 +34,7 @@ async ({ name, origin }) => {
   'Settings controls did not initialize');
   const cases = {
     async startup() {
-      check(chrome.runtime.getManifest().version === '4.3.1', 'Unexpected installed version');
+      check(chrome.runtime.getManifest().version === '5.0.0', 'Unexpected installed version');
       check(!select('#permission-capabilities li'), 'Hidden Settings inventory initialized on startup');
       const grants = await WGAccess.api.permissions.getAll();
       check(grants.origins.length === 0, 'Unexpected startup host permissions');

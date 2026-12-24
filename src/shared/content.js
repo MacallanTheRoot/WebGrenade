@@ -21,6 +21,8 @@
     let boostedAudio = null;
     const capturedMedia = new WeakSet();
     let volumeBridgeInjected = false;
+    let mediaSpeed = null;
+    let spedMedia = new WeakMap();
     const inputValueSetter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
     const textareaValueSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set;
     const selectValueSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value')?.set;
@@ -118,6 +120,38 @@
         for (const type of ['pointerup', 'keydown']) document.removeEventListener(type, resumeBoostedAudio, true);
         dispatchMasterGain(1.0);
         applyGain();
+        return { success: true };
+    }
+
+    // Each source gets the speed once, so the player's own speed menu keeps working afterwards.
+    function applySpeed(event) {
+        const el = event.target;
+        if (!(el instanceof HTMLMediaElement) || spedMedia.get(el) === el.currentSrc) return;
+        // Players can set their own speed after the metadata loads.
+        if (event.type === 'playing') spedMedia.set(el, el.currentSrc);
+        el.playbackRate = mediaSpeed;
+    }
+
+    function setSpeed(rate) {
+        if (mediaSpeed === null) {
+            for (const type of ['loadedmetadata', 'playing']) document.addEventListener(type, applySpeed, true);
+        }
+        mediaSpeed = rate;
+        spedMedia = new WeakMap();
+        const media = [...document.querySelectorAll('video, audio')];
+        for (const el of media) {
+            el.playbackRate = rate;
+            if (!el.paused) spedMedia.set(el, el.currentSrc);
+        }
+        return { success: true, count: media.length };
+    }
+
+    function resetSpeed() {
+        if (mediaSpeed !== null) {
+            for (const el of document.querySelectorAll('video, audio')) el.playbackRate = 1;
+        }
+        mediaSpeed = null;
+        for (const type of ['loadedmetadata', 'playing']) document.removeEventListener(type, applySpeed, true);
         return { success: true };
     }
 
@@ -422,6 +456,12 @@
             case 'resetVolume':
                 return resetVolume();
 
+            case 'setSpeed':
+                return setSpeed(request.rate);
+
+            case 'resetSpeed':
+                return resetSpeed();
+
             case 'enablePopupBlocker': {
                 if (popupBlockerActive) return { success: true };
                 popupBlockerActive = true;
@@ -647,7 +687,8 @@
     globalThis.wgPageState = () => ({
         darkMode: Boolean(document.getElementById('wg-dark-mode')),
         popupBlocker: Boolean(popupBlockerActive),
-        volume: volumeBoosterEnabled ? Math.round(targetGainValue * 100) : null
+        volume: volumeBoosterEnabled ? Math.round(targetGainValue * 100) : null,
+        speed: mediaSpeed
     });
 
     const page = WGUrls.feed(window.location.href);
@@ -679,10 +720,13 @@
             if (settings.popupBlockerEnabled && !trusted) handleTabMessage({ action: 'enablePopupBlocker' });
             const level = settings.volumeSites?.[topSite()];
             if (Number.isFinite(level) && level >= 0 && level <= 300 && !volumeBoosterEnabled) setVolume(level).catch(() => {});
+            const speed = settings.speedSites?.[topSite()];
+            if (Number.isFinite(speed) && speed >= .25 && speed <= 4 && mediaSpeed === null) setSpeed(speed);
         } else if (!allowed && automatic) {
             handleTabMessage({ action: 'disableDarkMode' });
             handleTabMessage({ action: 'disablePopupBlocker' });
             if (volumeBoosterEnabled) handleTabMessage({ action: 'resetVolume' });
+            handleTabMessage({ action: 'resetSpeed' });
             stopPicker?.();
         }
         automatic = allowed;
@@ -693,7 +737,7 @@
         const version = ++stateVersion;
         try {
             const snapshot = await WGMessages.api.storage.local.get([
-                automaticKey, 'darkModeEnabled', 'popupBlockerEnabled', 'popupWhitelist', 'volumeSites']);
+                automaticKey, 'darkModeEnabled', 'popupBlockerEnabled', 'popupWhitelist', 'volumeSites', 'speedSites']);
             if (version === stateVersion) syncAutomatic(snapshot);
         } catch {
             // The document or extension may have closed.

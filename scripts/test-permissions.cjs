@@ -120,7 +120,7 @@ for (const dist of ['chrome', 'firefox']) {
     }
     const hostKeys = manifest.optional_host_permissions ?? manifest.optional_permissions.filter(key => key.includes('://'));
     assert.deepEqual(hostKeys, copy(access.webSites));
-    assert.equal(manifest.version, '4.3.1');
+    assert.equal(manifest.version, '5.0.0');
     assert.equal(manifest.content_security_policy.extension_pages, "script-src 'self'; object-src 'self'");
   });
 

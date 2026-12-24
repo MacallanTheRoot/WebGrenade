@@ -271,6 +271,71 @@ async function captureTab({ tabId }) {
   }
 }
 
+// Runs in the page after the pick, whose click lets the page write to the clipboard.
+async function announceColor(color) {
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(color);
+    copied = true;
+  } catch {
+    const field = document.createElement('textarea');
+    field.value = color;
+    field.style.cssText = 'position:fixed;opacity:0;';
+    document.documentElement.append(field);
+    field.select();
+    copied = document.execCommand('copy');
+    field.remove();
+  }
+  const note = document.createElement('div');
+  note.setAttribute('role', 'status');
+  note.textContent = copied ? `${color} copied` : `${color} saved in Color Studio`;
+  note.style.cssText = 'position:fixed;bottom:20px;right:20px;z-index:2147483647;background:#0a0a0a;color:#fff;' +
+    `border:1px solid #ff6b00;border-left:24px solid ${color};border-radius:6px;padding:10px 14px;font:14px sans-serif;`;
+  document.documentElement.append(note);
+  setTimeout(() => note.remove(), 3000);
+}
+
+// Each returns the text shown on the toolbar button for a moment.
+const shortcuts = {
+  'toggle-focus': async () => {
+    const { state } = await globalThis.wgFocusCommand('getState');
+    const command = { idle: 'start', running: 'pause', paused: 'resume' }[state.status];
+    const result = await globalThis.wgFocusCommand(command);
+    return result.state.status === 'running' ? 'ON' : 'OFF';
+  },
+  'toggle-dark-mode': async tab => {
+    if (!await WGAccess.inject(tab.id)) return '!';
+    const [{ result: page }] = await api.scripting.executeScript({ target: { tabId: tab.id },
+      func: () => globalThis.wgPageState?.() ?? null });
+    const enabled = page?.darkMode !== true;
+    const action = enabled ? 'enableDarkMode' : 'disableDarkMode';
+    const response = await api.tabs.sendMessage(tab.id, { action }, { frameId: 0 });
+    if (!response?.success) return '!';
+    await api.storage.local.set({ darkModeEnabled: enabled });
+    return enabled ? 'ON' : 'OFF';
+  },
+  'pick-color': async tab => {
+    const result = await captureTab({ tabId: tab.id });
+    if (!result.success) return '!';
+    if (result.color) {
+      await api.scripting.executeScript({ target: { tabId: tab.id }, func: announceColor, args: [result.color] });
+    }
+    return '';
+  }
+};
+
+let badgeTimer;
+async function runShortcut(name, tab) {
+  if (!Object.hasOwn(shortcuts, name)) return;
+  tab ??= (await api.tabs.query({ active: true, lastFocusedWindow: true }))[0];
+  const text = await shortcuts[name](tab).catch(() => '!');
+  if (!text) return;
+  clearTimeout(badgeTimer);
+  await api.action.setBadgeText({ text });
+  badgeTimer = setTimeout(() => api.action.setBadgeText({ text: '' }), 1500);
+}
+api.commands?.onCommand.addListener((name, tab) => { runShortcut(name, tab).catch(() => {}); });
+
 async function searchGenius({ query }, signal) {
   const cleanedQuery = query.trim()
     .replace(/\s*[\[(]\s*(official\s*(music\s*)?video|official\s*audio|audio|lyric[s]?|lyrics video|live|acoustic|visualizer|explicit|clean|hq|hd|4k|slowed|reverb|nightcore|extended|instrumental|karaoke|cover|remix|original\s*mix|feat\.|ft\.|with\s+\w+|bonus\s*track)[\])]?\s*/gi, ' ')

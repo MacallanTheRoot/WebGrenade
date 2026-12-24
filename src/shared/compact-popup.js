@@ -168,7 +168,7 @@ const WGCompact = (() => {
     // Normalize display whitespace and isolate direction from the surrounding UI.
     const title = raw.slice(0, 512).replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim();
     byId('wg-compact-page-title').textContent = url ? title || url.hostname :
-      tab?.url ? 'Tools unavailable on this page' : 'No page access';
+      tab?.url ? 'Tools unavailable on this page' : isSidebarView() ? 'Allow permissions to use page tools' : 'No page access';
     byId('wg-compact-host').textContent = url?.hostname ?? '';
     strip.disabled = !url;
     strip.dataset.contextReady = url ? 'page' : tab?.url ? 'unsupported' : 'missing';
@@ -188,21 +188,24 @@ function initializePageSwitches() {
   let error = '';
   let busy = false;
   let pageUrl;
+  let pageTab;
   const changed = new Set();
 
   // A saved switch does not run on a page without access. Show the page's own state when it is readable.
   async function readPage() {
     const url = state.currentUrl;
+    const tabId = state.currentTab?.id;
     for (const entry of switches) entry.page = undefined;
     const page = await readPageState();
-    if (busy || !page || state.currentUrl !== url) return;
+    if (busy || !page || state.currentUrl !== url || state.currentTab?.id !== tabId) return;
     for (const entry of switches) entry.page = page[entry.state] === true;
     render();
   }
 
   function render() {
-    if (pageUrl !== state.currentUrl) {
+    if (pageUrl !== state.currentUrl || pageTab !== state.currentTab?.id) {
       pageUrl = state.currentUrl;
+      pageTab = state.currentTab?.id;
       error = '';
       readPage();
     }

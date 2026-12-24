@@ -56,6 +56,23 @@ test('URL004 canonicalizes Unicode hosts and preserves encoded path, query and f
   assert.equal(urls.extracted('https:\\fixture.test/path', base), null);
 });
 
+test('URL010 clean links lose only tracking parameters and keep the rest as written', () => {
+  const { urls } = fixture();
+  for (const [input, href, removed] of [
+    ['https://example.test/a?utm_source=x&id=1&fbclid=y#part', 'https://example.test/a?id=1#part', 2],
+    ['https://example.test/?q=a+b&x=%C3%BC&&sig=a%2Fb%3D', 'https://example.test/?q=a+b&x=%C3%BC&&sig=a%2Fb%3D', 0],
+    ['https://example.test/?UTM_Campaign=1&gclid=2&dclid=3', 'https://example.test/', 3],
+    ['https://www.youtube.com/watch?v=abc&si=123&t=10', 'https://www.youtube.com/watch?v=abc&t=10', 1],
+    ['https://youtu.be/abc?si=123', 'https://youtu.be/abc', 1],
+    ['https://x.com/a/status/1?s=20&t=abc', 'https://x.com/a/status/1', 2],
+    ['https://example.test/?s=search&t=1&si=2', 'https://example.test/?s=search&t=1&si=2', 0],
+    ['https://notyoutube.com/?si=1', 'https://notyoutube.com/?si=1', 0]
+  ]) assert.deepEqual({ ...urls.clean(input) }, { href, removed }, input);
+  for (const input of ['', 'text', 'javascript:alert(1)', 'https://user:secret@example.test/?utm_source=1']) {
+    assert.equal(urls.clean(input), null);
+  }
+});
+
 test('URL005 operation-specific size limits apply before and after URL normalization', () => {
   const { urls } = fixture();
   assert.equal(urls.shortSource('https://fixture.test/' + 'a'.repeat(2048)), null);

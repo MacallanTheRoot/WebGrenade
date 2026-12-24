@@ -17,6 +17,11 @@
         <svg class="wg-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#collapse"></use></svg>
       </button>
       <img src="assets/brand/wordmark.svg" width="204" height="31" alt="WebGrenade">
+      <!-- wg:only firefox -->
+      <button type="button" id="wg-open-sidebar" aria-label="Open in the sidebar" title="Open in the sidebar" hidden>
+        <svg class="wg-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#sidebar"></use></svg>
+      </button>
+      <!-- wg:end -->
       <button type="button" id="wg-open-dashboard" aria-label="Open dashboard" title="Open dashboard">
         <svg class="wg-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/icons/line.svg#external"></use></svg>
       </button>
@@ -254,6 +259,23 @@
             style="margin-top: 8px;">
           </div>
 
+          <!-- Video Speed -->
+          <div class="util-card wg-module-section">
+            <div class="util-header">
+              <h2 id="speed-heading" tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#play"></use></svg> Video speed</h2>
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span id="speed-value" class="slider-value-label">1.5×</span>
+                <label class="wg-switch" title="Enable / Disable Video Speed">
+                  <input type="checkbox" role="switch" aria-label="Video speed" id="toggle-speed">
+                  <span class="wg-switch-track" aria-hidden="true"></span>
+                </label>
+              </div>
+            </div>
+            <p id="speed-status">Move the slider to change the speed (0.25–4×)</p>
+            <input type="range" id="speed-slider" class="range-slider" aria-label="Playback speed" aria-describedby="speed-status" min="0.25" max="4" step="0.25" value="1.5"
+            style="margin-top: 8px;">
+          </div>
+
           <!-- wg:only firefox -->
           <div class="download-history wg-module-section">
             <h2 class="section-title">Recent downloads</h2>
@@ -338,6 +360,7 @@
                 <input type="text" id="current-url" class="input-field" placeholder="Paste a URL or QR text" spellcheck="false" autocomplete="off" aria-describedby="shortener-disclosure">
                 <button id="shorten-btn" class="btn btn-secondary">Shorten</button>
               </div>
+              <button type="button" id="clean-link-btn" class="btn btn-secondary btn-block" title="Remove tracking parameters such as utm_source and fbclid" style="margin-top: 8px;">Copy clean link</button>
             </div>
             <div class="form-group" id="shortened-section" style="display: none;">
               <label for="shortened-url">Shortened URL</label>
@@ -796,7 +819,7 @@
           <p id="permission-image-help" hidden>To use reverse image search, enable page content and visited URLs above, then choose a provider from the image’s context menu.</p>
           <div class="wg-settings-site">
             <h3 class="subsection-title">Automatic page tools</h3>
-            <p>Automatic Dark Mode and Popup Blocker need site access across visits. The toolbar action can run supported tools on the current tab. Existing pages may need a reload after a change.</p>
+            <p>Automatic Dark Mode, Popup Blocker, saved volume and saved speed need site access across visits. The toolbar action can run supported tools on the current tab. Existing pages may need a reload after a change.</p>
             <div class="button-group">
               <button type="button" id="permission-current-site" class="btn btn-secondary btn-sm" disabled>Enable automatic tools on the current site</button>
               <button type="button" id="permission-all-pages" class="btn btn-secondary btn-sm" disabled>Enable automatic tools on all HTTP(S) sites</button>
@@ -810,6 +833,13 @@
           </div>
           <p>Required access supports the toolbar action, page tools and frame targeting, local storage, context menus, and the Focus alarm and site blocking.</p>
           <p id="permission-status" role="status" tabindex="-1"></p>
+        </section>
+
+        <section class="settings-section" aria-labelledby="shortcuts-heading">
+          <h2 class="section-title" id="shortcuts-heading" tabindex="-1">Keyboard shortcuts</h2>
+          <ul id="shortcut-list" class="wg-module-list"></ul>
+          <p id="shortcut-help" class="wg-module-caption" hidden>Open about:addons, select the gear menu, then Manage Extension Shortcuts.</p>
+          <button id="edit-shortcuts-btn" type="button" class="btn btn-secondary">Change shortcuts</button>
         </section>
 
         <section class="settings-section" aria-labelledby="wg-browser-preferences">
@@ -882,7 +912,7 @@
         <section class="settings-section" aria-labelledby="wg-settings-about">
           <h2 class="section-title" id="wg-settings-about">About</h2>
           <div class="about-info">
-            <p><strong>WebGrenade</strong> v4.3.1</p>
+            <p><strong>WebGrenade</strong> v5.0.0</p>
 
             <p>Ad Blocker uses rules adapted from <a href="https://easylist.to/" target="_blank" rel="noopener noreferrer"
                 style="color: var(--primary); text-decoration: none;">EasyList</a> (CC BY-SA 3.0).</p>

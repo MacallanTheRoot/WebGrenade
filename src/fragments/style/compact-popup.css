@@ -26,7 +26,18 @@ html:not(.wg-fullview) body {
   html.wg-native-popup body { max-inline-size: none; }
 }
 
-html:not(.wg-fullview) :is(.sidebar, #wg-open-dashboard[hidden], #wg-compact-back[hidden]) {
+.wg-browser-sidebar.wg-browser-sidebar:not(.wg-fullview),
+.wg-browser-sidebar.wg-browser-sidebar:not(.wg-fullview) body {
+  inline-size: 100%;
+  max-inline-size: none;
+  block-size: 100%;
+  /* Viewport units can keep the height from before the sidebar was resized. */
+  max-block-size: none;
+}
+.wg-browser-sidebar .wg-resize-handle { visibility: hidden; }
+.wg-browser-sidebar .toast { min-width: 0; max-width: calc(100vw - 32px); }
+
+html:not(.wg-fullview) :is(.sidebar, #wg-open-dashboard[hidden], #wg-open-sidebar[hidden], #wg-compact-back[hidden]) {
   display: none;
 }
 
@@ -96,12 +107,13 @@ html:not(.wg-fullview) .wg-resize-handle::after { content: none; }
   margin: 0;
 }
 
-.wg-compact-header #wg-open-dashboard { margin-inline: auto 0; }
+.wg-compact-header img { margin-inline-end: auto; }
 .wg-compact-header button:hover,
 .wg-compact-text-action:hover { background: var(--wg-hover); }
 
 html:not(.wg-fullview) .module-content[data-module="compact-home"].active {
   display: grid !important;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 7px;
   padding-block: 0 4px;

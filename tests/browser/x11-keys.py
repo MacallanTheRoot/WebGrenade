@@ -32,12 +32,14 @@ try:
         xtest.XTestFakeButtonEvent(display, 1, True, 0)
         xtest.XTestFakeButtonEvent(display, 1, False, 0)
         keys = keys[3:]
-    for name in keys:
-        code = x11.XKeysymToKeycode(display, x11.XStringToKeysym(name.encode()))
-        if not code:
-            sys.exit(f'Unknown X11 keysym {name}')
-        xtest.XTestFakeKeyEvent(display, code, True, 0)
-        xtest.XTestFakeKeyEvent(display, code, False, 0)
+    for chord in keys:
+        codes = [x11.XKeysymToKeycode(display, x11.XStringToKeysym(name.encode())) for name in chord.split('+')]
+        if not all(codes):
+            sys.exit(f'Unknown X11 keysym {chord}')
+        for code in codes:
+            xtest.XTestFakeKeyEvent(display, code, True, 0)
+        for code in reversed(codes):
+            xtest.XTestFakeKeyEvent(display, code, False, 0)
     x11.XSync(display, False)
 finally:
     x11.XCloseDisplay(display)

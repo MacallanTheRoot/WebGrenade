@@ -1,23 +1,23 @@
 {
   "background.js": {
     "reason": "Chromium service worker imports its dependencies. Firefox declares the same order in its manifest.",
-    "chrome": "b7e250bdfdd42363d31857a6805e11292f532abd809205717ae5231bf796fcc0",
-    "firefox": "5a91f343bc51a56580acbb4309ad774317ae9aaeb230aaf15e6914a5d50b8622"
+    "chrome": "c44e1af80b10bde987971396ad502cf8a98880e94364b0e941668a70de1df97a",
+    "firefox": "ca1bb7b9ad7e18c046587309b1b9df7e8754dc6e834ac22f15d5734e7db8e12c"
   },
   "style.css": {
     "reason": "Existing ordering difference for the inline checkbox group and small button styles.",
-    "chrome": "0e87c89ff403a670827fee10aa0242d782cd0f39c03b9d7074bb8f05ed64df32",
-    "firefox": "a19afec16d4cf1c4cd2c5a1e4f8c8985d2a6f636d45b16569e148f101a91ad25"
+    "chrome": "cc13a14cc10ebe268ead67bbbe6196126df9fbee3208b76417e842bded4e1290",
+    "firefox": "f2829d15c65fc0a3f0ca55773432fbfea3561330294fa39a1aef1a888ab1ca2e"
   },
   "popup.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",
-    "chrome": "93da71ed610fbd588e0ecc8e21db889a3d8e7bada752525dcd605a186d84a85a",
-    "firefox": "a962a69c22385a6f079e9b5174e0629af0b13516b3db1c8893ec6cc3b6052bb1"
+    "chrome": "3c815c19763eb5e59198fc1e46eba60669091017542165585f99e1f3b1d24fa8",
+    "firefox": "811d6eaab0ba4b15ec2f6fd849b9a9667d42741f1b8abbb41b8a9b363c19630b"
   },
   "popup.html": {
     "reason": "The Chromium build omits the media provider and its saved history.",
-    "chrome": "672e2b94e04a1f71e0cadb0fee3db7761040a69517aec5f7694a95328ba353d1",
-    "firefox": "5a30d71e6dd147f6bd01044da9b49b470234a68557968cd314ca8a3bcef544ff"
+    "chrome": "e225804c9516ccb7218adb06d9c9388be8f3d5331459461f6cd0de3eb450aeed",
+    "firefox": "7c2282ec6c061ff24fc387a20c99455092bf8d8a8043e876d45a675624f65b4c"
   },
   "external-services.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",
@@ -26,8 +26,8 @@
   },
   "url-policy.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",
-    "chrome": "01e94fff4efef0ef6433ae69a860ce5574424ea80632644734e224bc65272cd1",
-    "firefox": "015bc2c32b07be309713606d29e18d1111f013a61674b44e19a1a82f3a1f6a29"
+    "chrome": "ac0b597e4ce98fa29af574b00606b51b56fbd27cfeb86f4dc4c2bd13289f6e37",
+    "firefox": "3e0dee8a3909083a2b2ee3ac3a48ca805386f0e14dafa8b5313922d4bd3d11b0"
   },
   "permissions.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",

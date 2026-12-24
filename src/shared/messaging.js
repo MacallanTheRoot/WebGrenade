@@ -80,10 +80,12 @@ globalThis.WGMessages = (() => {
     incrementBlockedCount: [content]
   };
   const toContent = {
-    enableDarkMode: [popup],
-    disableDarkMode: [popup],
+    enableDarkMode: [['popup', 'background']],
+    disableDarkMode: [['popup', 'background']],
     setVolume: [popup, { level: number(0, 500) }],
     resetVolume: [popup, {}, { level: number(0, 500) }],
+    setSpeed: [popup, { rate: number(.25, 4) }],
+    resetSpeed: [popup],
     enablePopupBlocker: [popup],
     disablePopupBlocker: [popup],
     sniffVideos: [popup],

@@ -67,6 +67,28 @@ async function initializeUserAgentSettings() {
   apply.addEventListener('click', () => applyProfile(profile.value, mask.checked));
 }
 
+async function initializeShortcuts() {
+  const edit = document.getElementById('edit-shortcuts-btn');
+  const names = { _execute_action: 'Open WebGrenade', _execute_sidebar_action: 'Open or close the sidebar' };
+  edit.addEventListener('click', async () => {
+    // Older Firefox versions only offer this page through about:addons.
+    if (!WGAccess.firefox) await chrome.tabs.create({ url: 'chrome://extensions/shortcuts' });
+    else if ('openShortcutSettings' in chrome.commands) await chrome.commands.openShortcutSettings();
+    else document.getElementById('shortcut-help').hidden = false;
+  });
+  const commands = await chrome.commands?.getAll() ?? [];
+  document.getElementById('shortcut-list').replaceChildren(...commands.map(({ name, description, shortcut }) => {
+    const row = document.createElement('li');
+    const label = document.createElement('span');
+    label.textContent = names[name] ?? description;
+    const key = document.createElement(shortcut ? 'kbd' : 'span');
+    if (shortcut) key.className = 'wg-keycap';
+    key.textContent = shortcut || 'Not set';
+    row.append(label, key);
+    return row;
+  }));
+}
+
 function initializeMarkdownCopier() {
   document.getElementById('copy-markdown-btn').addEventListener('click', async () => {
     const target = WGUrls.web(state.currentUrl);
@@ -102,7 +124,7 @@ async function loadNotes() {
   return globalThis.navigator?.locks ? navigator.locks.request('wg-notes-upgrade', read) : read();
 }
 
-async function initializeNotes(renderPreview) {
+async function initializeNotes(renderPreview, live = Boolean(renderPreview)) {
   const notes = document.getElementById('quick-notes-textarea');
   const save = document.getElementById('quick-notes-save-btn');
   const append = document.getElementById('quick-notes-append-md-btn');
@@ -130,7 +152,7 @@ async function initializeNotes(renderPreview) {
   }
   controls.forEach(control => control.disabled = false);
 
-  if (renderPreview) {
+  if (live) {
     chrome.storage.onChanged.addListener((changes, area) => {
       if (area !== 'local' || !changes.quickNotes || pending || unsaved) return;
       const value = changes.quickNotes.newValue;

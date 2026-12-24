@@ -1,6 +1,6 @@
 {
   "manifestVersion": 3,
-  "version": "4.3.1",
+  "version": "5.0.0",
   "requiredPermissions": [
     "activeTab", "scripting", "storage", "alarms", "contextMenus",
     "webNavigation", "declarativeNetRequest"
@@ -14,6 +14,67 @@
     {"resources": ["inject.js", "volume-inject.js"], "matches": ["http://*/*", "https://*/*"]}
   ],
   "declarativeNetRequest": {"rule_resources": [{"id": "ads", "enabled": false, "path": "ad-rules.json"}]},
+  "commands": {
+    "chrome": {
+      "_execute_action": {
+        "suggested_key": {
+          "default": "Alt+Shift+O"
+        }
+      },
+      "toggle-focus": {
+        "suggested_key": {
+          "default": "Alt+Shift+J"
+        },
+        "description": "Start, pause or resume the Focus timer"
+      },
+      "toggle-dark-mode": {
+        "suggested_key": {
+          "default": "Alt+Shift+L"
+        },
+        "description": "Turn Dark Mode on or off for this page"
+      },
+      "pick-color": {
+        "suggested_key": {
+          "default": "Alt+Shift+K"
+        },
+        "description": "Pick a color from this page"
+      }
+    },
+    "firefox": {
+      "_execute_action": {
+        "suggested_key": {
+          "default": "Alt+Shift+O"
+        }
+      },
+      "toggle-focus": {
+        "suggested_key": {
+          "default": "Alt+Shift+J"
+        },
+        "description": "Start, pause or resume the Focus timer"
+      },
+      "toggle-dark-mode": {
+        "suggested_key": {
+          "default": "Alt+Shift+L"
+        },
+        "description": "Turn Dark Mode on or off for this page"
+      },
+      "pick-color": {
+        "suggested_key": {
+          "default": "Alt+Shift+K"
+        },
+        "description": "Pick a color from this page"
+      },
+      "_execute_sidebar_action": {
+        "suggested_key": {
+          "default": "Alt+Shift+U"
+        }
+      }
+    }
+  },
+  "sidebarAction": {
+    "default_title": "WebGrenade", "default_panel": "popup.html?view=sidebar",
+    "default_icon": {"16": "icons/icon-16.png", "48": "icons/icon-48.png"}, "open_at_install": false
+  },
   "background": {
     "chrome": {"service_worker": "background.js"},
     "firefox": {"scripts": [

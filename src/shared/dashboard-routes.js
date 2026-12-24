@@ -6,7 +6,7 @@
     { id: 'overview', label: 'Overview', icon: 'overview', keywords: 'home workspace dashboard' },
     { id: 'media', label: 'Media', icon: 'media', keywords: 'video download player', popup: [0, 'Media Center'] },
     { id: 'lyrics', label: 'Lyrics', icon: 'music', keywords: 'genius song artist', popup: [1, 'Genius Lyrics'] },
-    { id: 'link', label: 'Links', icon: 'links', keywords: 'url shortener copy link', popup: [2, 'Link Station'] },
+    { id: 'link', label: 'Links', icon: 'links', keywords: 'url shortener copy clean link tracking utm', popup: [2, 'Link Station'] },
     { id: 'color', label: 'Color Studio', icon: 'picker', keywords: 'colour pick picker eyedropper hex rgb palette' },
     { id: 'quicknotes', label: 'Quick Notes', icon: 'notes', keywords: 'scratchpad markdown notepad', popup: [3, 'Quick Notes'] },
     { id: 'password', label: 'Security Hub', icon: 'password', keywords: 'password generator passphrase security', popup: [4, 'Security Hub'] },
@@ -20,7 +20,9 @@
     { id: 'utils', label: 'Focus Timer', icon: 'focus', target: 'focus-heading', keywords: 'pomodoro work break timer site blocker' },
     { id: 'link', label: 'QR Code', icon: 'qr', target: 'current-url', keywords: 'qrcode quick response barcode' },
     { id: 'media', label: 'Volume Booster', icon: 'volume', target: 'volume-heading', keywords: 'audio sound gain amplify' },
+    { id: 'media', label: 'Video Speed', icon: 'play', target: 'speed-heading', keywords: 'playback rate fast slow tempo' },
     { id: 'settings', label: 'Permissions', icon: 'permissions', target: 'permission-heading', keywords: 'access consent optional privacy site grants' },
+    { id: 'settings', label: 'Keyboard Shortcuts', icon: 'sliders', target: 'shortcuts-heading', keywords: 'keys hotkeys commands' },
     { id: 'utils', label: 'History Cleaner', icon: 'history', target: 'history-cleaner-heading', keywords: 'browsing history clear delete' },
     { id: 'utils', label: 'Fake Input Filler', icon: 'wand', target: 'fake-filler-heading', keywords: 'dummy sample test form fill autofill' }
   ].map(Object.freeze);
@@ -72,6 +74,8 @@
     globalThis.WGRoutes = api;
     if (new URLSearchParams(location.search).get('view') === 'full') {
       document.documentElement.classList.add('wg-fullview');
+    } else if (new URLSearchParams(location.search).get('view') === 'sidebar') {
+      document.documentElement.classList.add('wg-browser-sidebar');
     } else if (globalThis.chrome?.extension?.getViews?.({ type: 'popup' }).includes(window)) {
       document.documentElement.classList.add('wg-native-popup');
     }

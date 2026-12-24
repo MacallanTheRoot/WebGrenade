@@ -1,6 +1,6 @@
 {
   "name": "webgrenade-development",
-  "version": "4.3.1",
+  "version": "5.0.0",
   "private": true,
   "engines": { "node": ">=24 <25" },
   "scripts": {

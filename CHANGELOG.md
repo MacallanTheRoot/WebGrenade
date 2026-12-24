@@ -1,13 +1,17 @@
 # Changelog
 
-## 4.3.1
+## 5.0.0
 
+- Firefox: added a sidebar that stays open and follows the selected tab. Open it from the popup or with Alt+Shift+U.
+- Added keyboard shortcuts for the popup, Focus, Dark Mode and the color picker. Settings lists them and opens the browser page that changes them.
+- Links can copy a clean link without tracking parameters such as utm_source and fbclid.
+- Added Video Speed from 0.25× to 4×. It remembers the speed of each site until you turn it off there.
 - The dashboard keeps working on the page you opened it from. Without a page, page tools are off and say why.
 - Switches show what runs on the current page. Right Click Unlocker can be turned off without a reload.
 - Page Cleaner no longer hides content whose class name only contains "ad-", such as "thread-list".
 - The popup offers to allow all optional permissions at once. The offer stays until you accept it.
 - Lyrics offers the song that is playing now when another song is open, and reads artist and title from YouTube titles.
-- Volume Booster remembers the level of each site until you turn it off there. With automatic page tools it applies on its own.
+- Volume Booster remembers the level of each site until you turn it off there. With automatic page tools, saved volume and speed apply on their own.
 - User-Agent profiles use current browser versions. Sogou image search was removed because it no longer finds similar images.
 - Baidu image search opens results again. The popup and dashboard link to the author's GitHub profile.
 - Feeds show readable text instead of HTML. Lyrics no longer start with Genius page text.

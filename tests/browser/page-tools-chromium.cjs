@@ -137,6 +137,94 @@ async function main() {
     await site.reload();
     console.log('PASS each site keeps its volume until the booster is turned off');
 
+    const speedSites = async () => (await worker.evaluate(() => chrome.storage.local.get('speedSites'))).speedSites;
+    const rates = () => site.evaluate(() => [...document.querySelectorAll('audio')].map(media => media.playbackRate));
+    await checked(page, 'toggle-speed', false);
+    await page.locator('#speed-slider').fill('2');
+    await checked(page, 'toggle-speed', true);
+    await page.getByText('Playing at 2× on this page').waitFor();
+    assert.deepEqual([await rates(), await speedSites()], [[2], { '127.0.0.1': 2 }]);
+    // New media starts at the chosen speed. A speed chosen in the player afterwards stays.
+    assert.deepEqual(await site.evaluate(async () => {
+      // Twenty seconds of silence as a WAV file.
+      const wav = new DataView(new ArrayBuffer(44 + 160_000));
+      const text = (offset, value) => [...value].forEach((letter, index) => wav.setUint8(offset + index, letter.charCodeAt()));
+      text(0, 'RIFF'); wav.setUint32(4, 36 + 160_000, true); text(8, 'WAVEfmt '); wav.setUint32(16, 16, true);
+      wav.setUint16(20, 1, true); wav.setUint16(22, 1, true); wav.setUint32(24, 8000, true); wav.setUint32(28, 8000, true);
+      wav.setUint16(32, 1, true); wav.setUint16(34, 8, true); text(36, 'data'); wav.setUint32(40, 160_000, true);
+      const media = document.createElement('audio');
+      media.muted = true;
+      media.src = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' }));
+      document.body.append(media);
+      const next = type => new Promise(done => media.addEventListener(type, done, { once: true }));
+      const playing = next('playing');
+      await media.play();
+      await playing;
+      const first = media.playbackRate;
+      media.playbackRate = 1.25;
+      media.pause();
+      const again = next('playing');
+      await media.play();
+      await again;
+      const kept = media.playbackRate;
+      media.remove();
+      return [first, kept];
+    }), [2, 1.25]);
+    await site.reload();
+    await page.getByText('Saved for 127.0.0.1. Turn on to use it.').first().waitFor();
+    assert.equal(await page.locator('#speed-slider').inputValue(), '2');
+    await automatic(['http://*/*']);
+    await site.reload();
+    await checked(page, 'toggle-speed', true);
+    await click(page, 'toggle-speed');
+    await page.getByText('Video speed off').waitFor();
+    assert.deepEqual([await rates(), await speedSites()], [[1], {}]);
+    await automatic([]);
+    await site.reload();
+    console.log('PASS video speed applies to new media, stays per site and turns off');
+
+    const links = await dashboard(`#tab=${tab}`, 'link');
+    await links.evaluate(() => { navigator.clipboard.writeText = async text => { window.copied = text; }; });
+    await links.locator('#current-url').fill('https://example.test/a?utm_source=x&id=7&fbclid=y#top');
+    await click(links, 'clean-link-btn');
+    await links.getByText('Clean link copied. Removed 2 tracking parameters.').waitFor();
+    assert.deepEqual([await links.evaluate(() => window.copied), await links.locator('#current-url').inputValue()],
+      ['https://example.test/a?id=7#top', 'https://example.test/a?id=7#top']);
+    await links.locator('#current-url').fill('not a link');
+    await click(links, 'clean-link-btn');
+    await links.getByText('Enter an HTTP or HTTPS URL.').waitFor();
+    await links.close();
+    console.log('PASS clean links lose their tracking parameters before copying');
+
+    const keys = await dashboard(`#tab=${tab}`, 'settings');
+    await keys.locator('#shortcut-list li').nth(3).waitFor();
+    assert.equal(await keys.locator('#shortcut-list kbd').count(), 4);
+    const shortcutsPage = context.waitForEvent('page');
+    await click(keys, 'edit-shortcuts-btn');
+    await (await shortcutsPage).waitForURL('chrome://extensions/shortcuts');
+    await (await shortcutsPage).close();
+    await keys.close();
+    await site.bringToFront();
+    const shortcut = name => worker.evaluate(async name => {
+      const [active] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      chrome.commands.onCommand.dispatch(name, active);
+    }, name);
+    const focusStatus = value => worker.evaluate(async value => {
+      while ((await chrome.storage.local.get('focusTimerState')).focusTimerState?.status !== value) {
+        await new Promise(done => setTimeout(done, 20));
+      }
+    }, value);
+    for (const value of ['running', 'paused', 'running']) {
+      await shortcut('toggle-focus');
+      await focusStatus(value);
+    }
+    await worker.evaluate(() => wgFocusCommand('reset'));
+    await shortcut('toggle-dark-mode');
+    await site.locator('#wg-dark-mode').waitFor({ state: 'attached' });
+    await shortcut('toggle-dark-mode');
+    await site.locator('#wg-dark-mode').waitFor({ state: 'detached' });
+    console.log('PASS shortcuts are listed and run Focus and Dark Mode');
+
     // This copy starts with every permission, so the browser's answer is replaced in the page.
     const home = await context.newPage();
     await home.setViewportSize({ width: 380, height: 560 });

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Web Grenade",
-  "version": "4.3.1",
+  "version": "5.0.0",
   "description": "Browser tools for page display, cookies, Focus, links, local QR codes, feeds, and optional media and image services.",
   "author": "MacallanTheRoot",
   "action": {
@@ -12,6 +12,45 @@
       "48": "icons/icon-48.png",
       "128": "icons/icon-128.png"
     }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+O"
+      }
+    },
+    "toggle-focus": {
+      "suggested_key": {
+        "default": "Alt+Shift+J"
+      },
+      "description": "Start, pause or resume the Focus timer"
+    },
+    "toggle-dark-mode": {
+      "suggested_key": {
+        "default": "Alt+Shift+L"
+      },
+      "description": "Turn Dark Mode on or off for this page"
+    },
+    "pick-color": {
+      "suggested_key": {
+        "default": "Alt+Shift+K"
+      },
+      "description": "Pick a color from this page"
+    },
+    "_execute_sidebar_action": {
+      "suggested_key": {
+        "default": "Alt+Shift+U"
+      }
+    }
+  },
+  "sidebar_action": {
+    "default_title": "WebGrenade",
+    "default_panel": "popup.html?view=sidebar",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "48": "icons/icon-48.png"
+    },
+    "open_at_install": false
   },
   "options_ui": {
     "page": "options.html",

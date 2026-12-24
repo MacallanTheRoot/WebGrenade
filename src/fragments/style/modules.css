@@ -321,6 +321,7 @@
   padding-inline: 0;
   background: transparent;
 }
+.wg-module #shortcut-list li,
 .wg-module .permission-settings .wg-module-list li {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;

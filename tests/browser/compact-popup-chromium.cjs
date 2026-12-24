@@ -363,6 +363,22 @@ async function main() {
       await opened.close();
       await page.waitForFunction(() => !chrome.extension.getViews({ type: 'popup' }).length);
       pass('native toolbar, restricted and authorized context, Unicode literal title, real switches, X11 keyboard and dashboard launch');
+      // Only a real key press gives these shortcuts temporary access to the page.
+      const press = key => execFileSync('python3', ['-B', join(__dirname, 'x11-keys.py'), `Alt_L+Shift_L+${key}`], { timeout: 5000 });
+      await fixture.goto(origin + '/long');
+      await fixture.bringToFront();
+      press('l');
+      await fixture.locator('#wg-dark-mode').waitFor({ state: 'attached' });
+      press('l');
+      await fixture.locator('#wg-dark-mode').waitFor({ state: 'detached' });
+      press('k');
+      await fixture.locator('#wg-eyedropper').waitFor();
+      await fixture.mouse.click(300, 400);
+      await fixture.getByText('#283c46 copied').waitFor();
+      press('o');
+      await page.waitForFunction(() => chrome.extension.getViews({ type: 'popup' }).length === 1);
+      execFileSync('python3', ['-B', join(__dirname, 'x11-keys.py'), 'Escape'], { timeout: 5000 });
+      pass('real key presses run Dark Mode, the color picker and the popup without site access');
       await fixture.close();
     }
 

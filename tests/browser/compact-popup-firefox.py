@@ -160,7 +160,9 @@ class NativePopup:
             self.require_open()
         result = self.driver.execute_async_script(LOOKUP + """
           const [addon, source, inputs, selectedTab, done] = arguments;
-          const browser = selectedTab ? gBrowser.selectedBrowser : popup.browser;
+          const browser = selectedTab === 'sidebar'
+            ? document.getElementById('sidebar').contentDocument.getElementById('webext-panels-browser')
+            : selectedTab ? gBrowser.selectedBrowser : popup.browser;
           const actor = browser.browsingContext.currentWindowGlobal.getActor('MarionetteCommands');
           actor.executeScript(source, inputs, {timeout: 4000, async: true}).then(
             value => done({value}), error => done({error: String(error), stack: error.stack})
@@ -246,7 +248,7 @@ class NativePopup:
             image.save(self.output / f'native-{name}.png')
         return image
 
-    def activate(self, selector, *, tab=False):
+    def activate(self, selector, *, tab=False, closes=False):
         point = self.evaluate("""selector => {
           const node = document.querySelector(selector);
           if (!node || node.disabled || node.getAttribute('aria-disabled') === 'true') return null;
@@ -259,7 +261,7 @@ class NativePopup:
         assert point, f'Native action is unavailable: {selector}'
         self.event('physical click', selector=selector, point=point)
         self.keys(point=point)
-        if not tab:
+        if not tab and not closes:
             self.require_open()
 
     def stored(self, key, expected):
@@ -281,7 +283,7 @@ class NativePopup:
 
     def check_console(self):
         hidden = [item['time'] for item in self.evidence['browser_events']
-                  if item['event'] == 'ViewHiding' and
+                  if item['event'] == 'SidebarHiding' or item['event'] == 'ViewHiding' and
                   (item['target'] or '').startswith('PanelUI-webext-')]
         unexplained = []
         for entry in self.evidence['console_errors']:
@@ -289,7 +291,7 @@ class NativePopup:
                     entry['message'] == 'WebExtension context not found!' and
                     'recvRemoveListener@' in (entry['stack'] or '') and
                     any(0 <= entry['time'] - time <= 500 for time in hidden)):
-                entry['classification'] = 'Gecko listener removal after popup destruction'
+                entry['classification'] = 'Gecko listener removal after popup or sidebar destruction'
             else:
                 unexplained.append(entry)
         assert not unexplained, f'Unclassified popup lifecycle console errors: {unexplained}'
@@ -595,6 +597,128 @@ def exercise(test, origin):
         test.close('the accepted offer stays away after a permission is revoked')
 
     test.case('allow all offer stays after a refusal and ends after acceptance', allow_all)
+
+    def in_sidebar(script, *args):
+        return test.evaluate(script, *args, tab='sidebar')
+
+    def sidebar_shows(expected):
+        def check(_):
+            shown = in_sidebar("""() => document.querySelector('#wg-workspace[data-ready=true]') && [
+              document.querySelector('#wg-compact-context').dataset.contextReady,
+              document.querySelector('#wg-compact-page-title').textContent, document.querySelector('#current-url').value]""")
+            return shown == expected
+        fx.wait(driver, check)
+
+    def select_tab(url):
+        test.chrome("""
+          const url = arguments[1];
+          gBrowser.selectedTab = gBrowser.tabs.find(tab => tab.linkedBrowser.currentURI.spec === url) ??
+            gBrowser.addTrustedTab(url);
+        """, url)
+        fx.wait(driver, lambda _: test.chrome("""
+          const browser = gBrowser.selectedBrowser;
+          return browser.currentURI.spec === arguments[1] && !browser.webProgress.isLoadingDocument;
+        """, url))
+
+    dark = '() => Boolean(document.querySelector("#wg-dark-mode"))'
+
+    def sidebar():
+        assert test.evaluate("""async route => {
+          await chrome.storage.local.remove('wgAllowAllAccepted');
+          await chrome.storage.local.set({lastActiveModule: route, wgAutomaticPageSites: [], darkModeEnabled: false});
+          return chrome.permissions.remove({permissions: ['cookies', 'notifications'], origins: ['http://*/*', 'https://*/*']});
+        }""", HOME, tab=True)
+        test.load_tab(origin + '/page')
+        test.open(height=600)
+        test.activate('#wg-open-sidebar', closes=True)
+        test.finish_closure('the sidebar replaces the popup')
+        fx.wait(driver, lambda _: test.chrome("""
+          const browser = document.getElementById('sidebar').contentDocument?.getElementById('webext-panels-browser');
+          return SidebarController.isOpen && browser?.currentURI.spec.endsWith('?view=sidebar') &&
+            !browser.webProgress.isLoadingDocument;
+        """))
+        test.chrome("""
+          const box = document.getElementById('sidebar-box');
+          new MutationObserver(() => {
+            if (!SidebarController.isOpen) window.__wgNative.events.push({time: Date.now(), event: 'SidebarHiding'});
+          }).observe(box, {attributes: true});
+        """)
+        # The toolbar click gave access to this page only.
+        sidebar_shows(['page', 'Field Manual', origin + '/page'])
+        select_tab(origin + '/long')
+        sidebar_shows(['missing', 'Allow permissions to use page tools', ''])
+        test.activate('#wg-allow-all-btn', tab='sidebar')
+        fx.prompt(driver, 'allow')
+        sidebar_shows(['page', LONG_TITLE.strip(), origin + '/long'])
+        fx.wait(driver, lambda _: in_sidebar('() => document.querySelector("#wg-allow-all").hidden'))
+        fx.wait(driver, lambda _: in_sidebar('() => !document.querySelector("[data-page-switch=darkModeEnabled]").disabled'))
+        test.activate('[data-page-switch=darkModeEnabled]', tab='sidebar')
+        fx.wait(driver, lambda _: test.evaluate(dark, tab=True))
+        ImageGrab.grab(xdisplay=os.environ['DISPLAY']).save(test.output / 'sidebar.png')
+        select_tab(origin + '/page')
+        sidebar_shows(['page', 'Field Manual', origin + '/page'])
+        fx.wait(driver, lambda _: in_sidebar(
+            '() => !document.querySelector("[data-page-switch=darkModeEnabled]").checked') != test.evaluate(dark, tab=True))
+        # The picker needs the all-site access here because the sidebar gives no temporary access.
+        test.activate('[data-popup-target=eyedropper-btn]', tab='sidebar')
+        test.activate('#eyedropper-btn', tab='sidebar')
+        fx.wait(driver, lambda _: test.evaluate('() => Boolean(document.querySelector("#wg-eyedropper"))', tab=True))
+        test.keys(point=test.evaluate('() => [Math.round(mozInnerScreenX + 300), Math.round(mozInnerScreenY + 300)]', tab=True))
+        fx.wait(driver, lambda _: in_sidebar('() => document.querySelector("#color-hex").value') == '#283c46')
+        in_sidebar('async () => { showModule("quicknotes"); await chrome.storage.local.set({quickNotes: "from the popup"}); }')
+        fx.wait(driver, lambda _: in_sidebar('() => document.querySelector("#quick-notes-textarea").value') == 'from the popup')
+        sizes = lambda: in_sidebar("""() => {
+          const wide = [];
+          for (const entry of [WGRoutes.compactHome, WGRoutes.compactTools, ...WGRoutes.compactRoutes]) {
+            showModule(entry.id);
+            const main = document.getElementById('wg-main');
+            const panel = document.querySelector('.module-content.active');
+            const edge = panel.getBoundingClientRect().right - parseFloat(getComputedStyle(panel).paddingInlineEnd);
+            const over = [...panel.children].some(child => child.getBoundingClientRect().right > edge + 1);
+            if (over || main.scrollWidth > main.clientWidth || document.documentElement.scrollWidth > innerWidth) wide.push(entry.id);
+          }
+          showModule('compact-home');
+          return [innerWidth, innerHeight, document.body.offsetWidth, document.body.offsetHeight, wide];
+        }""")
+        # The window can still be resizing after the prompt closes.
+        fx.wait(driver, lambda _: (size := sizes())[0] == size[2] and size[1] == size[3])
+        assert not sizes()[4], sizes()
+
+    test.case('sidebar opens from the popup, follows tabs and asks for access', sidebar)
+
+    def shortcuts():
+        def press(key):
+            test.keys('Alt_L+Shift_L+' + key)
+
+        def focus(expected):
+            fx.wait(driver, lambda _: in_sidebar(
+                'async () => (await chrome.storage.local.get("focusTimerState")).focusTimerState?.status') == expected)
+
+        select_tab(origin + '/long')
+        test.keys(point=test.evaluate('() => [Math.round(mozInnerScreenX + 300), Math.round(mozInnerScreenY + 300)]', tab=True))
+        for expected in ('running', 'paused', 'running'):
+            press('j')
+            focus(expected)
+        fx.wait(driver, lambda _: in_sidebar('() => chrome.action.getBadgeText({})') == '')
+        in_sidebar('() => chrome.runtime.sendMessage({action: "focusTimerCommand", command: "reset"})')
+        before = test.evaluate(dark, tab=True)
+        for expected in (not before, before):
+            press('l')
+            fx.wait(driver, lambda _: test.evaluate(dark, tab=True) == expected)
+        press('k')
+        fx.wait(driver, lambda _: test.evaluate('() => Boolean(document.querySelector("#wg-eyedropper"))', tab=True))
+        test.keys(point=test.evaluate('() => [Math.round(mozInnerScreenX + 300), Math.round(mozInnerScreenY + 300)]', tab=True))
+        fx.wait(driver, lambda _: test.evaluate('() => document.body.parentElement.textContent.includes("#283c46 copied")', tab=True))
+        in_sidebar('() => { showModule("settings"); }')
+        fx.wait(driver, lambda _: in_sidebar('() => document.querySelectorAll("#shortcut-list kbd").length') == 5)
+        press('u')
+        fx.wait(driver, lambda _: not test.chrome('return SidebarController.isOpen'))
+        press('o')
+        fx.wait(driver, lambda _: test.state()['panel'] == 'open')
+        test.view = test.state()['view']
+        test.close('the popup opened from the keyboard')
+
+    test.case('keyboard shortcuts run Focus, Dark Mode, the picker, the sidebar and the popup', shortcuts)
 
 
 def main():

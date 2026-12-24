@@ -1,4 +1,4 @@
-# WebGrenade 4.3.1 dashboard preview
+# WebGrenade 5.0.0 dashboard preview
 
 Extract the ZIP into an empty folder. Open a terminal in that folder and run:
 
