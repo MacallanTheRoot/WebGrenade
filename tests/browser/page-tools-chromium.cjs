@@ -165,6 +165,11 @@ async function main() {
     await home.locator('#wg-allow-all-btn').click();
     await home.getByText('All permissions allowed').waitFor();
     assert.equal(await offer.isVisible(), false);
+    await worker.evaluate(async () => {
+      chrome.permissions.onAdded.dispatch({ permissions: ['cookies'] });
+      while (!(await chrome.storage.local.get('wgAllowAllAccepted')).wgAllowAllAccepted) await new Promise(done => setTimeout(done, 20));
+      while ((await chrome.storage.local.get('wgAllowAllRequested')).wgAllowAllRequested) await new Promise(done => setTimeout(done, 20));
+    });
     assert.deepEqual(await offerState(), { wgAllowAllAccepted: true, wgAutomaticPageSites: ['http://*/*', 'https://*/*'] });
     await home.reload();
     await home.locator('#wg-workspace[data-ready]').waitFor();

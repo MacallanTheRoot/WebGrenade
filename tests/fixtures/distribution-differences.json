@@ -36,7 +36,7 @@
   },
   "permission-settings.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",
-    "chrome": "4a0805b88cfd5c302e7681e30fd44d8b7ec483de494ad685d7651b327e3f4238",
-    "firefox": "94c20d4c4b475a9d03ddecf41d601df0ae6ed64fd9611f65056b186fd3349a16"
+    "chrome": "74651a4a0a08c74ef2fa7998e0d348d21e073ee062d40e091cf18f27f7a0afd7",
+    "firefox": "f34c849cc3fe730ac4b012b5333d72e0923d976be13619b379848cf02237bf76"
   }
 }

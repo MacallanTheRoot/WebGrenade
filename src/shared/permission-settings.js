@@ -30,8 +30,8 @@ async function initializeAllowAll(access) {
     const noted = api.storage.local.set({ [allowAllRequested]: Date.now() });
     const allowed = await requestFeatureAccess('everything');
     await noted;
-    if (allowed) await api.runtime.sendMessage({ action: 'getAccessState' });
-    else await api.storage.local.remove(allowAllRequested);
+    // The background sees the new permissions and saves the acceptance.
+    if (!allowed) await api.storage.local.remove(allowAllRequested);
     await refresh();
     button.disabled = false;
     showToast(allowed ? 'All permissions allowed. Review them in Settings.' : 'Permissions were not changed.',
