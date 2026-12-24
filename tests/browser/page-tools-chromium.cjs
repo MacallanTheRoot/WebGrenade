@@ -104,6 +104,50 @@ async function main() {
     await checked(page, 'toggle-volume-booster', false);
     console.log('PASS volume follows the page and Picture-in-Picture reports its result');
 
+    const volumeSites = async () => (await worker.evaluate(() => chrome.storage.local.get('volumeSites'))).volumeSites;
+    await page.locator('#volume-boost-slider').fill('180');
+    await checked(page, 'toggle-volume-booster', true);
+    assert.deepEqual(await volumeSites(), { '127.0.0.1': 180 });
+    await site.reload();
+    await page.getByText('Saved for 127.0.0.1. Turn on to use it.').waitFor();
+    assert.equal(await page.locator('#volume-boost-slider').inputValue(), '180');
+    const pageVolume = () => worker.evaluate(async tabId => (await chrome.scripting.executeScript({ target: { tabId },
+      func: () => globalThis.wgPageState?.().volume ?? null }))[0].result, tab);
+    const automatic = pages => worker.evaluate(async pages => {
+      await chrome.storage.local.set({ wgAutomaticPageSites: pages });
+      while (Boolean((await chrome.scripting.getRegisteredContentScripts()).length) !== Boolean(pages.length)) {
+        await new Promise(done => setTimeout(done, 20));
+      }
+    }, pages);
+    await automatic(['http://*/*']);
+    await site.reload();
+    await checked(page, 'toggle-volume-booster', true);
+    assert.equal(await pageVolume(), 180);
+    await site.goto(origin.replace('127.0.0.1', 'static.test'));
+    assert.equal(await pageVolume(), null);
+    await site.goto(origin);
+    await checked(page, 'toggle-volume-booster', true);
+    await click(page, 'toggle-volume-booster');
+    await page.getByText('Volume booster off').waitFor();
+    assert.deepEqual(await volumeSites(), {});
+    await site.reload();
+    await checked(page, 'toggle-volume-booster', false);
+    assert.equal(await pageVolume(), null);
+    await automatic([]);
+    await site.reload();
+    console.log('PASS each site keeps its volume until the booster is turned off');
+
+    const agent = () => worker.evaluate(async () => (await chrome.storage.local.get('customUA')).customUA);
+    await worker.evaluate(() => chrome.storage.local.set({ selectedUA: 'chrome-win', customUA: 'Chrome/121.0.0.0', wgUAEnabled: true }));
+    const preferences = await dashboard('', 'settings');
+    await preferences.locator('#ua-switcher:enabled').waitFor();
+    const { version } = (await agent()).match(/Chrome\/(?<version>\d+)/).groups;
+    assert.equal(await preferences.locator('#ua-switcher option:checked').innerText(), `Chrome ${version} (Windows)`);
+    assert.notEqual(version, '121');
+    await preferences.evaluate(() => chrome.runtime.sendMessage({ action: 'setUserAgent', ua: 'default' }));
+    await preferences.close();
+    console.log('PASS a saved User-Agent profile moves to its current version');
+
     await context.route(/^https:/, route => route.fulfill({ body: '' }));
     const opened = async action => {
       const [page] = await Promise.all([context.waitForEvent('page'), action()]);
@@ -115,7 +159,7 @@ async function main() {
     const image = 'https://images.test/a b.png?x=1&y=2';
     for (const [engine, prefix] of Object.entries({ google: 'https://lens.google.com/uploadbyurl?url=',
       bing: 'https://www.bing.com/images/searchbyimage?cbir=sbi&imgurl=', yandex: 'https://yandex.com/images/search?rpt=imageview&url=',
-      tineye: 'https://tineye.com/search?url=', sogou: 'https://pic.sogou.com/ris?query=',
+      tineye: 'https://tineye.com/search?url=',
       baidu: 'https://graph.baidu.com/details?isfromtusoupc=1&tn=pc&carousel=0&promotion_name=pc_image_shituindex&image=' })) {
       const url = await worker.evaluate(([menuItemId, srcUrl]) => new Promise(done => {
         const { create } = chrome.tabs;
@@ -221,6 +265,15 @@ async function main() {
     await lyrics.waitForTimeout(300);
     assert.equal(await lyrics.locator('#lyrics-output').textContent(), 'Synthetic line');
     assert.equal(await saved(), true);
+    const next = lyrics.locator('#lyrics-detected-btn');
+    await lyrics.locator('#lyrics-detected-track', { hasText: 'Page' }).waitFor();
+    assert.equal(await next.isVisible(), true);
+    await lyrics.evaluate(() => {
+      window.fetchLyrics = () => {};
+      document.getElementById('lyrics-detected-btn').click();
+    });
+    assert.equal(await lyrics.locator('#lyrics-song-input').inputValue(), 'Page');
+    assert.equal(await next.isVisible(), false);
     await player.goto(other);
     await empty(lyrics);
     await lyrics.close();

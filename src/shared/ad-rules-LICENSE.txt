@@ -1,0 +1,10 @@
+ad-rules.json is adapted from EasyList by The EasyList authors (https://easylist.to/).
+EasyList version 202612240117, commit 25641138f1d06e1213c4de2c15e52a3e407d573a.
+
+Changes: blocked hosts and their exceptions were converted to the browser's rule format, all other rules
+were left out, and some ad networks were added.
+
+EasyList is licensed under the GNU General Public License version 3 or later, and the Creative Commons
+Attribution-ShareAlike 3.0 Unported license or later. WebGrenade uses it under the Creative Commons license
+(https://creativecommons.org/licenses/by-sa/3.0/), and ad-rules.json is available under that same license.
+The rest of WebGrenade has its own license in LICENSE.

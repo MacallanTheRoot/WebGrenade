@@ -6,8 +6,7 @@ const imageSearch = Object.freeze({
   bing: ['Bing', 'https://www.bing.com/images/searchbyimage?cbir=sbi', 'imgurl'],
   yandex: ['Yandex', 'https://yandex.com/images/search?rpt=imageview', 'url'],
   tineye: ['TinEye', 'https://tineye.com/search', 'url'],
-  baidu: ['Baidu', 'https://graph.baidu.com/details?isfromtusoupc=1&tn=pc&carousel=0&promotion_name=pc_image_shituindex', 'image'],
-  sogou: ['Sogou', 'https://pic.sogou.com/ris', 'query']
+  baidu: ['Baidu', 'https://graph.baidu.com/details?isfromtusoupc=1&tn=pc&carousel=0&promotion_name=pc_image_shituindex', 'image']
 });
 
 chrome.runtime.onInstalled.addListener((details) => {

@@ -1,10 +1,10 @@
 // Restored User-Agent profiles and local scratchpad bindings.
 const UA_PROFILES = {
   'default': '',
-  'chrome-win': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
-  'firefox-mac': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:122.0) Gecko/20100101 Firefox/122.0',
-  'safari-ios': 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1',
-  'edge-win': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36 Edg/121.0.0.0',
+  'chrome-win': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/160.0.0.0 Safari/537.36',
+  'firefox-mac': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:162.0) Gecko/20100101 Firefox/162.0',
+  'safari-ios': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.3 Mobile/15E148 Safari/604.1',
+  'edge-win': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0',
   'ie8-winxp': 'Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 5.1)',
   'ie11-win7': 'Mozilla/5.0 (Windows NT 6.1; Trident/7.0; rv:11.0) like Gecko'
 };
@@ -15,11 +15,15 @@ async function initializeUserAgentSettings() {
   const apply = document.getElementById('apply-user-agent-btn');
   profile.disabled = mask.disabled = apply.disabled = true;
   try {
-    const { selectedUA = 'default', browserMaskEnabled = false } = await chrome.storage.local.get([
-      'selectedUA', 'browserMaskEnabled'
+    const { selectedUA = 'default', browserMaskEnabled = false, customUA } = await chrome.storage.local.get([
+      'selectedUA', 'browserMaskEnabled', 'customUA'
     ]);
     profile.value = Object.hasOwn(UA_PROFILES, selectedUA) ? selectedUA : 'default';
     mask.checked = browserMaskEnabled;
+    // An extension update can bring newer browser versions for the profile in use.
+    if (customUA && profile.value !== 'default' && customUA !== UA_PROFILES[profile.value]) {
+      await chrome.runtime.sendMessage({ action: 'setUserAgent', ua: UA_PROFILES[profile.value] });
+    }
   } catch (error) {
     console.error('Could not load User-Agent settings:', error);
   } finally {

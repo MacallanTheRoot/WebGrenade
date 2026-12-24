@@ -288,7 +288,7 @@ test('URL009 reverse image actions use fixed destinations and disclose only the 
   const destinations = {
     google: ['lens.google.com', 'url'], bing: ['www.bing.com', 'imgurl'],
     yandex: ['yandex.com', 'url'], tineye: ['tineye.com', 'url'],
-    baidu: ['graph.baidu.com', 'image'], sogou: ['pic.sogou.com', 'query']
+    baidu: ['graph.baidu.com', 'image']
   };
   const img = 'https://fixture.test/a%2Fb.png?signature=a%2Bb';
   for (const [id, [host, parameter]] of Object.entries(destinations)) {
@@ -303,5 +303,5 @@ test('URL009 reverse image actions use fixed destinations and disclose only the 
     await clicked({ menuItemId: 'google', srcUrl });
   }
   await clicked({ menuItemId: 'toString', srcUrl: img });
-  assert.equal(tabs.length, 6);
+  assert.equal(tabs.length, Object.keys(destinations).length);
 });

@@ -276,7 +276,8 @@
         <div id="lyrics-meta-bar" class="wg-module-context" style="display:none;">
           <div class="wg-module-actions">
             <span id="lyrics-detected-label">Detected track</span>
-            <span id="lyrics-detected-track"></span>
+            <span id="lyrics-detected-track" dir="auto"></span>
+            <button type="button" id="lyrics-detected-btn" class="btn btn-secondary btn-sm" aria-describedby="lyrics-disclosure" hidden>Get these lyrics</button>
           </div>
         </div>
 
@@ -806,10 +807,10 @@
             <label for="ua-switcher">User-agent profile</label>
             <select id="ua-switcher" class="control-select">
               <option value="default">Default (Browser Native)</option>
-              <option value="chrome-win">Chrome 121 (Windows)</option>
-              <option value="firefox-mac">Firefox 122 (macOS)</option>
-              <option value="safari-ios">Safari 17 (iOS)</option>
-              <option value="edge-win">Edge 121 (Windows)</option>
+              <option value="chrome-win">Chrome 160 (Windows)</option>
+              <option value="firefox-mac">Firefox 162 (macOS)</option>
+              <option value="safari-ios">Safari 27 (iOS)</option>
+              <option value="edge-win">Edge 159 (Windows)</option>
               <option value="ie8-winxp">Internet Explorer 8 (Windows XP)</option>
               <option value="ie11-win7">Internet Explorer 11 (Windows 7)</option>
             </select>
@@ -871,6 +872,8 @@
           <div class="about-info">
             <p><strong>WebGrenade</strong> v4.3.1</p>
 
+            <p>Ad Blocker uses rules adapted from <a href="https://easylist.to/" target="_blank" rel="noopener noreferrer"
+                style="color: var(--primary); text-decoration: none;">EasyList</a> (CC BY-SA 3.0).</p>
             <p>© 2026 <a href="https://github.com/MacallanTheRoot" target="_blank" rel="noopener noreferrer"
                 style="color: var(--primary); text-decoration: none;">MacallanTheRoot</a></p>
           </div>

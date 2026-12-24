@@ -480,7 +480,8 @@
 
                 // 1. Media Session API — the most reliable source (music sites set this)
                 try {
-                    const meta = navigator.mediaSession && navigator.mediaSession.metadata;
+                    // While YouTube plays an advert, the session describes the advert.
+                    const meta = !document.querySelector('.html5-video-player.ad-showing') && navigator.mediaSession?.metadata;
                     if (meta) {
                         artist = meta.artist || '';
                         title = meta.title || '';
@@ -493,7 +494,10 @@
                         'h1.ytd-watch-metadata yt-formatted-string,' +
                         'ytd-watch-flexy h1 .ytd-watch-metadata'
                     );
-                    if (ytEl) title = ytEl.textContent.trim();
+                    if (ytEl) {
+                        title = ytEl.textContent.trim();
+                        artist = document.querySelector('ytd-watch-metadata ytd-channel-name a')?.textContent.trim() || artist;
+                    }
                 }
 
                 // 3. OpenGraph / Twitter card meta tags
@@ -654,6 +658,16 @@
     let automatic = false;
     let stateVersion = 0;
 
+    // Embedded players use the level saved for the site in the address bar.
+    function topSite() {
+        try {
+            return window.top.location.hostname;
+        } catch {
+            const origins = window.location.ancestorOrigins;
+            return origins?.length ? new URL(origins[origins.length - 1]).hostname : '';
+        }
+    }
+
     function syncAutomatic(settings) {
         const access = settings[automaticKey];
         const allowed = Boolean(page && (access?.pages?.includes(originPattern) || access?.pages?.includes(hostPattern) ||
@@ -663,6 +677,8 @@
         if (allowed && !automatic) {
             if (settings.darkModeEnabled) handleTabMessage({ action: 'enableDarkMode' });
             if (settings.popupBlockerEnabled && !trusted) handleTabMessage({ action: 'enablePopupBlocker' });
+            const level = settings.volumeSites?.[topSite()];
+            if (Number.isFinite(level) && level >= 0 && level <= 300 && !volumeBoosterEnabled) setVolume(level).catch(() => {});
         } else if (!allowed && automatic) {
             handleTabMessage({ action: 'disableDarkMode' });
             handleTabMessage({ action: 'disablePopupBlocker' });
@@ -677,7 +693,7 @@
         const version = ++stateVersion;
         try {
             const snapshot = await WGMessages.api.storage.local.get([
-                automaticKey, 'darkModeEnabled', 'popupBlockerEnabled', 'popupWhitelist']);
+                automaticKey, 'darkModeEnabled', 'popupBlockerEnabled', 'popupWhitelist', 'volumeSites']);
             if (version === stateVersion) syncAutomatic(snapshot);
         } catch {
             // The document or extension may have closed.

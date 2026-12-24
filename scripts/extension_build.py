@@ -56,7 +56,7 @@ def runtime_path(name):
                          or path.name.endswith('-OFL.txt')))
     if (DEVELOPMENT_NAMES.intersection(part.lower() for part in path.parts)
             or re.search(r'(^test[-.]|[.-](?:test|spec)\.)', path.name, re.I)
-            or (name != 'LICENSE' and not design_asset and path.suffix not in RUNTIME_TYPES)):
+            or (name not in ('LICENSE', 'ad-rules-LICENSE.txt') and not design_asset and path.suffix not in RUNTIME_TYPES)):
         raise ValueError(f'unexpected runtime destination {name!r}')
 
 

@@ -182,6 +182,7 @@ async function loadCurrentTab(full) {
     } else if (changes.url || changes.title || changes.status === 'complete') {
       renderCurrentTab(updated);
       resetLyricsForNewPage();
+      if (state.activeModule === 'lyrics') detectMediaMetadataForLyrics();
     }
   };
   const onRemoved = tabId => {
@@ -258,7 +259,25 @@ function showVolumeState() {
   slider.disabled = document.getElementById('toggle-volume-booster').disabled;
   document.getElementById('volume-boost-value').textContent = slider.value + '%';
   document.getElementById('volume-booster-status').textContent = checked
-    ? `Playing at ${slider.value}% on this page` : 'Move the slider to change this page\'s volume (0–300%)';
+    ? `Playing at ${slider.value}% on this page` : volumeSites[volumeSite()] !== undefined
+      ? `Saved for ${volumeSite()}. Turn on to use it.` : 'Move the slider to change this page\'s volume (0–300%)';
+}
+
+// The level each site last used. Turning the booster off forgets that site.
+const VOLUME_SITES_KEY = 'volumeSites';
+let volumeSites = {};
+
+function volumeSite() {
+  return WGUrls.web(state.currentUrl)?.hostname;
+}
+
+async function rememberVolume(level) {
+  const site = volumeSite();
+  if (!site || state.currentTab?.incognito) return;
+  delete volumeSites[site];
+  if (level !== undefined) volumeSites[site] = level;
+  volumeSites = Object.fromEntries(Object.entries(volumeSites).slice(-200));
+  await chrome.storage.local.set({ [VOLUME_SITES_KEY]: volumeSites });
 }
 
 function startNotes(name, full) {
@@ -417,8 +436,11 @@ function initializeMediaCenter() {
   const boosterToggle = document.getElementById('toggle-volume-booster');
   const boosterSlider = document.getElementById('volume-boost-slider');
 
-  chrome.storage.local.get(['volumeBoosterLevel', 'volumeLevel']).then(data => {
-    if (!boosterToggle.checked) boosterSlider.value = data.volumeBoosterLevel ?? data.volumeLevel ?? 100;
+  chrome.storage.local.get(['volumeBoosterLevel', 'volumeLevel', VOLUME_SITES_KEY]).then(data => {
+    volumeSites = { ...data[VOLUME_SITES_KEY] };
+    if (!boosterToggle.checked) {
+      boosterSlider.value = volumeSites[volumeSite()] ?? data.volumeBoosterLevel ?? data.volumeLevel ?? 100;
+    }
     showVolumeState();
   }).catch(() => showToast('Could not read the volume setting', 'error'));
 
@@ -434,6 +456,7 @@ function initializeMediaCenter() {
       return;
     }
     await chrome.storage.local.set({ volumeBoosterEnabled: enabled });
+    await rememberVolume(enabled ? level : undefined);
     if (!enabled || !showVolumeNotice(result, level)) {
       showToast(`Volume booster ${enabled ? 'on' : 'off'}`, enabled ? 'success' : 'info');
     }
@@ -444,7 +467,10 @@ function initializeMediaCenter() {
     const level = Number(boosterSlider.value);
     await chrome.storage.local.set({ volumeBoosterLevel: level });
     const result = await sendMessageToAllFrames(state.currentTab?.id, { action: 'setVolume', level });
-    if (result.success) boosterToggle.checked = true;
+    if (result.success) {
+      boosterToggle.checked = true;
+      await rememberVolume(level);
+    }
     showVolumeState();
     return result;
   };
@@ -1990,27 +2016,52 @@ function displayRSSItems(items) {
  * Auto-detects current tab media metadata (artist + title) by messaging content.js.
  * Populates the manual input fields for convenience.
  */
+// YouTube titles usually hold both names, and channel names carry extra words.
+function readTrack({ artist, title }) {
+  let names = [artist, title].map(value => WGExternal.boundedText(value, 240));
+  if (/(^|\.)youtube\.com$/.test(WGUrls.web(state.currentUrl)?.hostname)) {
+    const split = /^(.+?)\s+[-–—]\s+(.+)$/.exec(names[1]);
+    if (split) names = split.slice(1);
+    names[0] = names[0].replace(/\s*(?:- Topic|VEVO|Official(?: Channel)?)$/i, '');
+    names[1] = names[1].replace(/\s*[([][^)\]]*\b(?:official|video|audio|lyrics?|remaster(?:ed)?|visuali[sz]er|hd|4k)\b[^)\]]*[)\]]/gi, '');
+  }
+  const [artistName, song] = names.map(value => value.trim());
+  return { artist: artistName, song };
+}
+
+let detectedTrack = '';
+
 async function detectMediaMetadataForLyrics() {
   if (!isInjectableUrl(state.currentUrl)) return;
   try {
     const response = await sendToPage(state.currentTab?.id, { action: 'getMediaMeta' });
-    if (!response || state.activeModule !== 'lyrics') return;
+    await lyricsRestored;
+    if (typeof response?.title !== 'string' || state.activeModule !== 'lyrics') return;
+    const { artist, song } = readTrack(response);
+    if (!song) return;
 
     const artistInput = document.getElementById('lyrics-artist-input');
     const songInput = document.getElementById('lyrics-song-input');
     const metaBar = document.getElementById('lyrics-meta-bar');
     const trackLabel = document.getElementById('lyrics-detected-track');
 
-    if (typeof response.title === 'string' && !artistInput.value && !songInput.value) {
-      artistInput.value = WGExternal.boundedText(response.artist, 240);
-      songInput.value = WGExternal.boundedText(response.title, 240);
+    // Follow the page until the user types a song or opens lyrics.
+    const shown = normalizeLyricsQuery(artistInput.value, songInput.value);
+    if (!shown || (!latestLyrics && shown === detectedTrack)) {
+      artistInput.value = artist;
+      songInput.value = song;
     }
-
-    if (response.title && metaBar && trackLabel) {
-      const display = [response.artist, response.title].map(value => WGExternal.boundedText(value, 240)).filter(Boolean).join(' — ');
-      trackLabel.textContent = display;
-      metaBar.style.display = '';
-    }
+    detectedTrack = normalizeLyricsQuery(artist, song);
+    trackLabel.textContent = [artist, song].filter(Boolean).join(' — ');
+    metaBar.style.display = '';
+    const button = document.getElementById('lyrics-detected-btn');
+    button.hidden = normalizeLyricsQuery(artistInput.value, songInput.value) === detectedTrack;
+    button.onclick = () => {
+      artistInput.value = artist;
+      songInput.value = song;
+      button.hidden = true;
+      fetchLyrics();
+    };
   } catch (_) {
     // Content script not reachable (e.g., chrome:// page) — silently skip
   }
@@ -2028,7 +2079,7 @@ function initializeGeniusLyrics() {
   document.getElementById('lyrics-artist-input')?.addEventListener('input', cancelSearch);
   document.getElementById('lyrics-song-input')?.addEventListener('input', cancelSearch);
   lyricsPage = currentLyricsPage();
-  restoreCachedLyrics();
+  lyricsRestored = restoreCachedLyrics();
 
   copyLyricsBtn?.addEventListener('click', async () => {
     const pre = document.getElementById('lyrics-output');
@@ -2046,6 +2097,7 @@ function initializeGeniusLyrics() {
 }
 
 let latestLyrics;
+let lyricsRestored;
 let lyricsPage;
 
 // Lyrics belong to one site in one tab.
@@ -2059,6 +2111,7 @@ function resetLyricsForNewPage() {
   lyricsRequest.cancel();
   cancelBackgroundRequest('lyrics');
   latestLyrics = null;
+  detectedTrack = '';
   lyricsSession?.remove(GENIUS_LYRICS_CACHE_KEY).catch(() => {});
   for (const id of ['lyrics-artist-input', 'lyrics-song-input']) document.getElementById(id).value = '';
   for (const id of ['lyrics-output', 'lyrics-status', 'lyrics-detected-track']) document.getElementById(id).textContent = '';

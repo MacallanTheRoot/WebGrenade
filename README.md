@@ -42,7 +42,7 @@ WebGrenade provides a wide array of tools to enhance browsing, development, and 
 - **📝 Markdown Copier:** Copy the current page title and URL in markdown format.
 - **📒 Quick Notes / Scratchpad:** Keep a local note pad with autosave and markdown append support.
 - **🚫 Popup Blocker:** Block overlays, popups, and aggressive modal interruptions.
-- **🚫 Ad Blocker:** Block requests to common ad networks, except on trusted sites. Ads that a site serves itself, such as YouTube video ads, are not covered.
+- **🚫 Ad Blocker:** Block requests to more than 52,000 ad hosts from [EasyList](https://easylist.to/), except on trusted sites. Ads that a site serves itself, such as YouTube video ads, are not covered.
 - **🍅 Focus Mode + Site Blocker:** Run a Pomodoro-style timer while blocking selected sites.
 - **🗑️ Page Cleaner:** Hide distracting page chrome such as ads and sidebars.
 - **💣 History Cleaner:** Remove browsing history entries by domain or URL scope.
@@ -158,7 +158,7 @@ WebGrenade, tarama, geliştirme ve test iş akışlarınızı geliştirmek için
 - **📝 Markdown Copier:** Geçerli sayfanın başlığını ve URL'sini markdown formatında kopyalayın.
 - **📒 Quick Notes / Scratchpad:** Otomatik kayıt ve markdown ekleme destekli yerel not alanı kullanın.
 - **🚫 Popup Blocker:** Overlay, popup ve agresif modal kesintilerini engelleyin.
-- **🚫 Ad Blocker:** Güvenilen siteler dışında yaygın reklam ağlarına giden istekleri engelleyin. YouTube video reklamları gibi sitenin kendi sunduğu reklamlar kapsam dışıdır.
+- **🚫 Ad Blocker:** Güvenilen siteler dışında [EasyList](https://easylist.to/)'ten alınan 52.000'den fazla reklam adresine giden istekleri engelleyin. YouTube video reklamları gibi sitenin kendi sunduğu reklamlar kapsam dışıdır.
 - **🍅 Focus Mode + Site Blocker:** Seçilen siteleri engellerken Pomodoro tarzı zamanlayıcı çalıştırın.
 - **🗑️ Page Cleaner:** Reklamlar ve kenar çubukları gibi dikkat dağıtıcı öğeleri gizleyin.
 - **💣 History Cleaner:** Geçmiş kayıtlarını domain veya URL kapsamına göre temizleyin.

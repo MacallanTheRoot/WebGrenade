@@ -5,10 +5,13 @@
 - The dashboard keeps working on the page you opened it from. Without a page, page tools are off and say why.
 - Switches show what runs on the current page. Right Click Unlocker can be turned off without a reload.
 - Page Cleaner no longer hides content whose class name only contains "ad-", such as "thread-list".
+- Lyrics offers the song that is playing now when another song is open, and reads artist and title from YouTube titles.
+- Volume Booster remembers the level of each site until you turn it off there. With automatic page tools it applies on its own.
+- User-Agent profiles use current browser versions. Sogou image search was removed because it no longer finds similar images.
 - Baidu image search opens results again. The popup and dashboard link to the author's GitHub profile.
 - Feeds show readable text instead of HTML. Lyrics no longer start with Genius page text.
 - The volume booster no longer mutes a video after it was hidden, moved or switched off. Media the browser does not let extensions read keeps its own sound.
-- Added an Ad Blocker switch in Utilities. It blocks common ad networks on every site except trusted ones. YouTube video ads are not covered.
+- Added an Ad Blocker switch in Utilities. It blocks more than 52,000 ad hosts from EasyList on every site except trusted ones. YouTube video ads are not covered.
 - Trusted sites now also stay free of automatic popup blocking after a reload.
 - Lyrics reset when you close their site, open Lyrics on another site or close the browser. They were kept permanently before.
 - The Popup Blocker counter and Picture-in-Picture report their real state.

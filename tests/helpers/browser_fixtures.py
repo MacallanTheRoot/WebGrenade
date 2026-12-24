@@ -71,7 +71,7 @@ class Fixture(QuietHandler):
             if not self.server.stopping.wait(timeout=2):
                 self.respond(200, 'text/plain', b'delayed')
         elif route == '/observe':
-            ua = any(name == '/page' and 'Firefox/122.0' in agent for name, agent, *_ in self.server.observed)
+            ua = any(name == '/page' and 'Firefox/162.0' in agent for name, agent, *_ in self.server.observed)
             self.respond(200, 'text/plain', b'yes' if ua else b'no')
         else:
             self.respond(404, 'text/plain', b'unknown fixture')
