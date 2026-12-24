@@ -118,7 +118,9 @@ async ({ name, origin }) => {
       for (const module of ['media', 'cookies', 'rss', 'settings']) await route(module);
       await waitForSettings();
       check(select('#ua-switcher').value === 'default', 'Default UA preference changed');
-      check(select('#provider-preset').value !== '', 'Options provider preset was not initialized');
+      // Only the Firefox build has a media provider.
+      const preset = select('#provider-preset');
+      check(location.protocol === 'moz-extension:' ? preset?.value : !preset, 'Media provider settings differ from this build');
     },
     async options() {
       check(location.search.includes('module=settings'), 'Options route did not redirect');

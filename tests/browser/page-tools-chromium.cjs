@@ -104,6 +104,18 @@ async function main() {
     await checked(page, 'toggle-volume-booster', false);
     console.log('PASS volume follows the page and Picture-in-Picture reports its result');
 
+    const jar = await dashboard(`#tab=${tab}`, 'cookies');
+    await jar.locator('#add-cookie-btn').click();
+    await jar.locator('#edit-cookie-name').fill('kept');
+    await jar.locator('#edit-cookie-value').fill('one;two');
+    await jar.locator('#save-cookie-btn').click();
+    await jar.getByText('Cookies cannot contain semicolons').waitFor();
+    await jar.locator('#edit-cookie-value').fill('one');
+    await jar.locator('#save-cookie-btn').click();
+    await jar.locator('.cookie-item', { hasText: 'kept' }).waitFor();
+    assert.match(await site.evaluate(() => document.cookie), /kept=one/);
+    console.log('PASS an invalid cookie value is explained and a valid one is saved');
+
     const detached = await dashboard('', 'utils');
     for (const id of ['toggle-right-click', 'toggle-page-cleaner', 'copy-markdown-btn', 'fill-forms-btn', 'whitelist-site-btn', 'pip-mode-btn']) {
       assert.equal(await detached.locator('#' + id).isDisabled(), true, id);

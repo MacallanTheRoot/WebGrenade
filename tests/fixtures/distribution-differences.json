@@ -11,8 +11,8 @@
   },
   "popup.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",
-    "chrome": "4cb60d71762a2c02f0584f927d5ea1ea6fb0f3be855d3eb0eb39965ec9c299f9",
-    "firefox": "3ebb84f3f53795bdff05e196de029f53e12369d8018645132e1d2d5f1caff6c5"
+    "chrome": "000ef5f6dd2d12e3c4e815e32718cd386e80cddef08c7ff13422528d3424983d",
+    "firefox": "223f1667c6c62dd7d335e9376b49bf0f3a60b43a5508a746bc84cdb59c78695c"
   },
   "popup.html": {
     "reason": "The Chromium build omits the media provider and its saved history.",

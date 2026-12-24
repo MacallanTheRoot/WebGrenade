@@ -1682,6 +1682,11 @@ async function saveCookie() {
     url: state.currentUrl
   };
 
+  if (/[;\x00-\x1f\x7f]/.test(cookieData.name + cookieData.value) || cookieData.name.includes('=')) {
+    showToast('Cookies cannot contain semicolons or line breaks, and names cannot contain =.', 'warning');
+    return;
+  }
+
   const isSession = document.getElementById('edit-cookie-session').checked;
   if (!isSession) {
     const expiryInput = document.getElementById('edit-cookie-expiry');

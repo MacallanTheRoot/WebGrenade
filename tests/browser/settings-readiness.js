@@ -9,7 +9,7 @@ async (timeout = 5000) => {
     providerHost: '#api-host-input',
   };
   // Only the Firefox build has a media provider.
-  if (!document.getElementById('wg-media-provider')) {
+  if (location.protocol === 'chrome-extension:') {
     delete selectors.provider;
     delete selectors.providerHost;
   }
