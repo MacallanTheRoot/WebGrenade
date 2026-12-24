@@ -94,13 +94,17 @@ async function run() {
       await page.screenshot({ path: join(output, name + '.png') });
     };
     await storage({ quickNotes: note, colorHistory: ['#ffffff', '#111519', '#ff761b', '#376878'] });
-    await worker.evaluate(cache => chrome.storage.session.set({ geniusLyricsCache: cache }), {
+    const song = {
       cacheId: 'synthetic', artist: 'Map Room', song: 'Night station', savedAt: Date.now(),
-      lyricsText: 'The rail is quiet at the turn.\nBlue windows hold the morning.\n\nWe carry one light home.' });
+      lyricsText: 'The rail is quiet at the turn.\nBlue windows hold the morning.\n\nWe carry one light home.' };
 
     // Ordinary route entries, with representative mixed-direction text, saved swatches and cached lyrics.
     for (const [mode, viewports] of Object.entries(sizes)) {
       for (const route of compactRoutes) {
+        await worker.evaluate(async ([cache, compact]) => {
+          const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+          await chrome.storage.session.set({ geniusLyricsCache: { ...cache, page: `${compact ? tab.id : ''} ` } });
+        }, [song, mode === 'compact']);
         await open(route.id, mode);
         if (route.id === 'settings') await locator('#permission-capabilities button').first().waitFor();
         if (route.id === 'color') await locator('.color-history-item').first().waitFor();

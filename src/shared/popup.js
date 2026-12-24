@@ -181,9 +181,14 @@ async function loadCurrentTab(full) {
       renderCurrentTab({ id: tabId });
     } else if (changes.url || changes.title || changes.status === 'complete') {
       renderCurrentTab(updated);
+      resetLyricsForNewPage();
     }
   };
-  const onRemoved = tabId => { if (tabId === tab.id) renderCurrentTab(undefined); };
+  const onRemoved = tabId => {
+    if (tabId !== tab.id) return;
+    renderCurrentTab(undefined);
+    resetLyricsForNewPage();
+  };
   chrome.tabs.onUpdated.addListener(onUpdated);
   chrome.tabs.onRemoved.addListener(onRemoved);
   window.addEventListener('pagehide', () => {
@@ -2022,6 +2027,7 @@ function initializeGeniusLyrics() {
   };
   document.getElementById('lyrics-artist-input')?.addEventListener('input', cancelSearch);
   document.getElementById('lyrics-song-input')?.addEventListener('input', cancelSearch);
+  lyricsPage = currentLyricsPage();
   restoreCachedLyrics();
 
   copyLyricsBtn?.addEventListener('click', async () => {
@@ -2040,6 +2046,24 @@ function initializeGeniusLyrics() {
 }
 
 let latestLyrics;
+let lyricsPage;
+
+// Lyrics belong to one site in one tab.
+function currentLyricsPage() {
+  return `${state.currentTab?.id ?? ''} ${WGUrls.web(state.currentUrl)?.hostname ?? ''}`;
+}
+
+function resetLyricsForNewPage() {
+  if (lyricsPage === undefined || lyricsPage === currentLyricsPage()) return;
+  lyricsPage = currentLyricsPage();
+  lyricsRequest.cancel();
+  cancelBackgroundRequest('lyrics');
+  latestLyrics = null;
+  lyricsSession?.remove(GENIUS_LYRICS_CACHE_KEY).catch(() => {});
+  for (const id of ['lyrics-artist-input', 'lyrics-song-input']) document.getElementById(id).value = '';
+  for (const id of ['lyrics-output', 'lyrics-status', 'lyrics-detected-track']) document.getElementById(id).textContent = '';
+  for (const id of ['lyrics-output-wrapper', 'lyrics-meta-bar']) document.getElementById(id).style.display = 'none';
+}
 
 async function fetchLyrics() {
   const signal = lyricsRequest.start();
@@ -2087,7 +2111,7 @@ async function fetchLyrics() {
 
     renderLyrics(lyricsText);
     status.textContent = '';
-    latestLyrics = { cacheId, artist, song, lyricsText, savedAt: Date.now() };
+    latestLyrics = { cacheId, artist, song, lyricsText, page: lyricsPage, savedAt: Date.now() };
     await setCachedLyrics(latestLyrics);
   } catch (error) {
     if (!signal.aborted) status.textContent = WGExternal.message(error);
@@ -2359,7 +2383,7 @@ function normalizeLyricsQuery(artist, song) {
     .trim();
 }
 
-// Lyrics stay until the browser closes. Earlier versions kept them in permanent storage.
+// Lyrics stay until their site or the browser closes. Earlier versions kept them in permanent storage.
 // Firefox 113 and 114 have no session storage, so lyrics there last as long as the open popup.
 const lyricsSession = chrome.storage.session;
 
@@ -2367,6 +2391,10 @@ async function getCachedLyrics() {
   await chrome.storage.local.remove(GENIUS_LYRICS_CACHE_KEY);
   const stored = await lyricsSession?.get(GENIUS_LYRICS_CACHE_KEY) ?? {};
   const cache = stored[GENIUS_LYRICS_CACHE_KEY];
+  if (cache && cache.page !== lyricsPage) {
+    await lyricsSession.remove(GENIUS_LYRICS_CACHE_KEY);
+    return null;
+  }
   const lyricsText = WGExternal.boundedText(cache?.lyricsText, 64 * 1024);
   return lyricsText ? {
     cacheId: WGExternal.boundedText(cache.cacheId, 500),

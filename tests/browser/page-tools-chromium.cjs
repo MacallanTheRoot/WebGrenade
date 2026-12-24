@@ -162,11 +162,52 @@ async function main() {
     console.log('PASS Ad Blocker stops ad networks and respects trusted sites');
 
     const song = { cacheId: 'artist song', artist: 'Artist', song: 'Song', lyricsText: 'Synthetic line' };
-    await worker.evaluate(cache => Promise.all([chrome.storage.local.set({ geniusLyricsCache: { ...cache, lyricsText: 'Old copy' } }),
-      chrome.storage.session.set({ geniusLyricsCache: cache })]), song);
-    const lyrics = await dashboard('', 'lyrics');
+    const other = origin.replace('127.0.0.1', 'static.test');
+    const save = page => worker.evaluate(cache => chrome.storage.session.set({ geniusLyricsCache: cache }), { ...song, page });
+    const saved = () => worker.evaluate(async () => 'geniusLyricsCache' in await chrome.storage.session.get());
+    const player = await context.newPage();
+    await player.goto(origin + '/song');
+    const playerTab = await worker.evaluate(async url => (await chrome.tabs.query({})).find(tab => tab.url === url).id, origin + '/song');
+    const lyricsOn = id => dashboard(`#tab=${id}`, 'lyrics');
+    const empty = async page => {
+      await page.waitForFunction(() => !document.getElementById('lyrics-output').textContent &&
+        document.getElementById('lyrics-song-input').value !== 'Song');
+      assert.equal(await page.locator('#lyrics-output-wrapper').isVisible(), false);
+      assert.equal(await saved(), false);
+    };
+    await worker.evaluate(cache => chrome.storage.local.set({ geniusLyricsCache: cache }), { ...song, lyricsText: 'Old copy' });
+    await save(`${playerTab} 127.0.0.1`);
+    let lyrics = await lyricsOn(playerTab);
     await lyrics.getByText('Synthetic line').waitFor();
     assert.deepEqual(await worker.evaluate(() => chrome.storage.local.get('geniusLyricsCache')), {});
+    await player.goto(origin + '/next');
+    await lyrics.waitForTimeout(300);
+    assert.equal(await lyrics.locator('#lyrics-output').textContent(), 'Synthetic line');
+    assert.equal(await saved(), true);
+    await player.goto(other);
+    await empty(lyrics);
+    await lyrics.close();
+    await save(`${playerTab} 127.0.0.1`);
+    lyrics = await lyricsOn(playerTab);
+    await lyrics.waitForTimeout(300);
+    await empty(lyrics);
+    await lyrics.close();
+    await save(`${playerTab} static.test`);
+    lyrics = await lyricsOn(tab);
+    await lyrics.waitForTimeout(300);
+    await empty(lyrics);
+    await lyrics.close();
+    await save(`${playerTab} static.test`);
+    lyrics = await lyricsOn(playerTab);
+    await lyrics.getByText('Synthetic line').waitFor();
+    await player.close();
+    await empty(lyrics);
+    await lyrics.close();
+    console.log('PASS lyrics stay on their site and reset on another site, another tab or a closed tab');
+
+    await save(' ');
+    lyrics = await dashboard('', 'lyrics');
+    await lyrics.getByText('Synthetic line').waitFor();
     await context.close();
     worker = await launch();
     await settled([true, false]);

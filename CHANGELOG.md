@@ -9,7 +9,7 @@
 - The volume booster no longer mutes a video after it was hidden, moved or switched off. Media the browser does not let extensions read keeps its own sound.
 - Added an Ad Blocker switch in Utilities. It blocks common ad networks on every site except trusted ones. YouTube video ads are not covered.
 - Trusted sites now also stay free of automatic popup blocking after a reload.
-- Lyrics are kept until the browser closes instead of permanently.
+- Lyrics reset when you close their site, open Lyrics on another site or close the browser. They were kept permanently before.
 - The Popup Blocker counter and Picture-in-Picture report their real state.
 - Chrome: removed the RapidAPI media provider and its download history. The saved API key and history are deleted from extension storage. Firefox keeps them.
 - Clearer messages for shortened links, trusted sites, cookies, invalid cookie values and User-Agent profiles.
