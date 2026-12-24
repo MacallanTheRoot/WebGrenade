@@ -33,7 +33,7 @@ WebGrenade provides a wide array of tools to enhance browsing, development, and 
 - **🍪 Cookie Manager:** View, edit, add, import, export, and delete cookies for the current domain.
 - **📰 RSS Reader:** Subscribe to feeds, refresh items, and manage saved sources.
 - **🛠️ Utilities:** Toggle the advanced page tools below from one grouped section.
-- **⚙️ Settings:** Review permissions, choose a User-Agent profile and configure the optional media provider.
+- **⚙️ Settings:** Review permissions, choose a User-Agent profile and, in Firefox, configure the optional media provider.
 
 ### Utilities Inside the Dashboard
 - **🌙 Dark Mode:** Force a cleaner, high-contrast theme on supported pages.
@@ -99,7 +99,7 @@ WebGrenade generates QR codes locally and keeps settings, notes and module state
 
 - **Permissions:** Use **Settings → Permissions** to review or revoke access. Cookie Manager requests cookies and the current site, History Cleaner requests history, and Focus notifications can be enabled separately. Page actions can use temporary toolbar access. Automatic Dark Mode and Popup Blocker can run on selected sites. A custom User-Agent profile requires access to HTTP and HTTPS websites.
 - **Browser data:** History Cleaner searches and deletes matching entries locally. WebGrenade sends no developer telemetry.
-- **External services:** Shortening, feed loading, lyrics, reverse image search and configured media providers share the information required for the selected action. See the [Privacy Policy](PRIVACY.md) for recipients and fields.
+- **External services:** Shortening, feed loading, lyrics, reverse image search and, in Firefox, a configured media provider share the information required for the selected action. See the [Privacy Policy](PRIVACY.md) for recipients and fields.
 - **Open Source:** Our code is transparent and available for review.
 
 ---

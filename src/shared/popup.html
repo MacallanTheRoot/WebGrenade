@@ -179,6 +179,7 @@
           <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#media"></use></svg> Media</h1>
 
         </div>
+        <!-- wg:only firefox -->
         <section class="wg-module-section wg-media-source" aria-labelledby="wg-media-source-heading">
           <h2 class="section-title" id="wg-media-source-heading">Video on this page</h2>
           <div class="status-message" id="media-status" role="status"></div>
@@ -217,6 +218,10 @@
           </div>
 
         </section>
+        <!-- wg:end -->
+        <!-- wg:only chrome -->
+        <p class="wg-module-caption" data-page-note hidden>Open WebGrenade from the toolbar on the page you want to change.</p>
+        <!-- wg:end -->
         <div class="wg-media-controls">
           <!-- Volume Booster -->
           <div class="util-card wg-module-section">
@@ -236,12 +241,14 @@
             style="margin-top: 8px;">
           </div>
 
+          <!-- wg:only firefox -->
           <div class="download-history wg-module-section">
             <h2 class="section-title">Recent downloads</h2>
             <div id="download-history-list" class="history-list">
               <div class="empty-state">No downloads yet</div>
             </div>
           </div>
+          <!-- wg:end -->
 
         </div>
         <!-- Native HTML5 video -->
@@ -752,14 +759,21 @@
       <div class="module-content wg-module" data-module="settings">
         <div class="module-header">
           <h1 tabindex="-1"><svg class="wg-icon" aria-hidden="true" focusable="false" viewBox="0 0 24 24"><use href="assets/icons/line.svg#settings"></use></svg> Settings</h1>
+          <!-- wg:only firefox -->
           <p class="module-subtitle">Permissions, site access and provider configuration</p>
+          <!-- wg:end -->
+          <!-- wg:only chrome -->
+          <p class="module-subtitle">Permissions and site access</p>
+          <!-- wg:end -->
         </div>
 
         <section class="settings-section permission-settings" id="permission-settings" aria-labelledby="permission-heading">
           <h2 class="section-title" id="permission-heading" tabindex="-1">Permissions</h2>
           <div class="util-card" id="permission-legacy" hidden>
             <h3 class="subsection-title">External data sharing</h3>
+            <!-- wg:only firefox -->
             <p>Optional services can receive visited page or feed URLs, an image URL or video ID, song search terms, and the key you enter for your RapidAPI provider. Disabling sharing keeps the local tools available and pauses external lookups.</p>
+            <!-- wg:end -->
             <p id="permission-legacy-status"></p>
             <button type="button" id="permission-legacy-allow" class="btn btn-secondary btn-sm">Allow external data sharing</button>
             <button type="button" id="permission-legacy-deny" class="btn btn-secondary btn-sm">Keep external data sharing off</button>
@@ -812,6 +826,7 @@
           <button id="apply-user-agent-btn" type="button" class="btn btn-secondary">Apply user-agent profile</button>
         </section>
 
+        <!-- wg:only firefox -->
         <section class="settings-section" aria-labelledby="wg-media-provider">
           <h2 class="section-title" id="wg-media-provider" tabindex="-1">Media provider</h2>
           <p class="module-subtitle">Saved on this device. Load video info sends the key and video ID to the saved RapidAPI host.</p>
@@ -848,6 +863,7 @@
             <button id="save-settings-btn" class="btn btn-primary">Save configuration</button></div>
           <div class="settings-status" id="settings-status" role="status"></div>
         </section>
+        <!-- wg:end -->
 
         <section class="settings-section" aria-labelledby="wg-settings-about">
           <h2 class="section-title" id="wg-settings-about">About</h2>

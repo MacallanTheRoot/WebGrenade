@@ -4,34 +4,6 @@
  */
 
 /* ===========================
-   File Size Estimation
-   =========================== */
-
-/**
- * Estimate file size based on format and quality
- * Note: These are approximate values for typical YouTube videos
- * @param {string} format - 'mp4' or 'mp3'
- * @param {string} quality - '1080p', '720p', '360p'
- * @returns {string} - Human-readable size estimate
- */
-function estimateFileSize(format, quality) {
-  const sizeTable = {
-    mp4: {
-      '1080p': '~150 MB',
-      '720p': '~80 MB',
-      '360p': '~40 MB'
-    },
-    mp3: {
-      '1080p': '~8 MB',  // Audio quality doesn't depend on video quality
-      '720p': '~8 MB',
-      '360p': '~8 MB'
-    }
-  };
-  
-  return sizeTable[format]?.[quality] || '~Unknown';
-}
-
-/* ===========================
    Clipboard Operations
    =========================== */
 
@@ -311,7 +283,6 @@ function debugLog(message, data = null) {
 // Export for potential module usage (future-proofing)
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
-    estimateFileSize,
     copyToClipboard,
     showToast,
     showStatus,

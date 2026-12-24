@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Web Grenade",
   "version": "4.3.1",
-  "description": "Browser tools for page display, cookies, Focus, links, local QR codes, feeds, and optional media and image services.",
+  "description": "Browser tools for page display, cookies, Focus, links, local QR codes, feeds, lyrics and image search.",
   "author": "MacallanTheRoot",
   "action": {
     "default_popup": "popup.html",

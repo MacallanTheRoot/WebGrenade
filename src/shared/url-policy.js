@@ -6,7 +6,9 @@ globalThis.WGUrls = (() => {
   const absolute = /^https?:\/\/([^/?#]+)/i;
   const geniusOrigin = 'https://genius.com';
   const shortenerOrigins = Object.freeze({ isgd: 'https://is.gd', tinyurl: 'https://tinyurl.com' });
+  // wg:only firefox
   const mp3Host = 'youtube-mp36.p.rapidapi.com';
+  // wg:end
 
   function web(value, limit = maxUrl) {
     if (typeof value !== 'string' || value.length > limit || value.trim() !== value ||
@@ -81,6 +83,7 @@ globalThis.WGUrls = (() => {
     return web(value);
   }
 
+  // wg:only firefox
   function thumbnail(value) {
     const url = web(value, 4096);
     return url?.protocol === 'https:' ? url : null;
@@ -118,7 +121,12 @@ globalThis.WGUrls = (() => {
     }
     return /^[a-z\d_-]{11}$/i.test(id ?? '') ? id : null;
   }
+  // wg:end
 
   return Object.freeze({ maxUrl, web, exact, extracted, feed, feedInput, shortSource, shortened, shortenerOrigins,
-    genius, geniusOrigin, download, thumbnail, rapidConfig, youtubeVideo, sitePattern });
+    genius, geniusOrigin, download, sitePattern,
+    // wg:only firefox
+    thumbnail, rapidConfig, youtubeVideo,
+    // wg:end
+  });
 })();

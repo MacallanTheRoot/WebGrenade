@@ -49,6 +49,7 @@ globalThis.WGAccess = (() => {
         target = new URL(WGUrls.geniusOrigin);
         data = ['websiteContent', 'searchTerms'];
         break;
+      // wg:only firefox
       case 'media': {
         const config = WGUrls.rapidConfig(value);
         if (!config) return null;
@@ -60,6 +61,7 @@ globalThis.WGAccess = (() => {
         target = WGUrls.thumbnail(value);
         data = ['websiteContent'];
         break;
+      // wg:end
       case 'imageSearch':
         return { data_collection: ['websiteContent', 'browsingActivity'] };
       default:

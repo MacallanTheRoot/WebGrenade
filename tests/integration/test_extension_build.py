@@ -61,6 +61,20 @@ class ExtensionBuildTests(unittest.TestCase):
         self.assertTrue((self.dist / 'chrome/chromium-only.js').is_file())
         self.assertFalse((self.dist / 'firefox/chromium-only.js').exists())
 
+    def test_browser_marker_selects_one_target(self):
+        path = self.root / 'src/shared/content.js'
+        path.write_bytes(path.read_bytes() + b'// wg:only firefox\nconst geckoFixture = 1;\n// wg:end\n')
+        self.cli('build')
+        self.assertNotIn(b'geckoFixture', (self.dist / 'chrome/content.js').read_bytes())
+        self.assertIn(b'geckoFixture', (self.dist / 'firefox/content.js').read_bytes())
+        for browser in BROWSERS:
+            self.assertNotIn(b'wg:', (self.dist / browser / 'content.js').read_bytes())
+
+    def test_unbalanced_browser_marker(self):
+        path = self.root / 'src/shared/content.js'
+        path.write_bytes(path.read_bytes() + b'// wg:only firefox\n')
+        self.cli('build', error='unbalanced browser marker')
+
     def test_missing_shared_file_keeps_previous_generated_output(self):
         self.cli('build')
         before = disk_files(self.dist / 'chrome')

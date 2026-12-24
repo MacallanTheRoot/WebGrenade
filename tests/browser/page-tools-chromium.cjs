@@ -71,7 +71,7 @@ async function main() {
     const page = await dashboard(`#tab=${tab}`, 'utils');
     for (const id of ['toggle-dark-mode', 'toggle-popup-killer', 'toggle-right-click', 'toggle-page-cleaner']) await checked(page, id, false);
     assert.equal(await page.locator('#blocked-count-badge').textContent(), '7');
-    assert.equal(await page.locator('[data-page-note]').isVisible(), false);
+    assert.equal(await page.locator('.module-content.active [data-page-note]').isVisible(), false);
     console.log('PASS switches show what runs on the source page');
 
     await click(page, 'toggle-dark-mode');
@@ -108,7 +108,7 @@ async function main() {
     for (const id of ['toggle-right-click', 'toggle-page-cleaner', 'copy-markdown-btn', 'fill-forms-btn', 'whitelist-site-btn', 'pip-mode-btn']) {
       assert.equal(await detached.locator('#' + id).isDisabled(), true, id);
     }
-    assert.equal(await detached.locator('[data-page-note]').isVisible(), true);
+    assert.equal(await detached.locator('.module-content.active [data-page-note]').isVisible(), true);
     console.log('PASS page tools without a page are off and say why');
 
     const reader = await dashboard('', 'rss');

@@ -75,8 +75,23 @@ def scenarios(fx, visual, driver, output, edition, index, size):
         driver.switch_to.window(later)
         fx.load(driver, explicit)
 
+    def provider():
+        fx.click(driver, '#toggle-advanced-btn')
+        fx.click(driver, '#save-settings-btn')
+        fx.wait(driver, lambda d: 'Enter a RapidAPI key' in d.find_element('id', 'settings-status').text)
+        for name, value in (('api-key-input', 'fixture-key-not-sent'), ('endpoint-path', '/v2/video/details'),
+                            ('api-host-input', 'youtube-media-downloader.p.rapidapi.com')):
+            driver.find_element('id', name).send_keys(value)
+        fx.click(driver, '#save-settings-btn')
+        fx.wait(driver, lambda d: 'configuration saved' in d.find_element('id', 'settings-status').text)
+        driver.refresh()
+        key = fx.wait(driver, lambda d: d.find_element('css selector', '#wg-workspace[data-ready="true"] #api-key-input'))
+        assert key.get_attribute('type') == 'password'
+        fx.wait(driver, lambda _: key.get_attribute('value') == 'fixture-key-not-sent')
+
     paths = (
-        (('fresh-settings', full_link), ('reopened-restored', reopen), ('native-options', options)),
+        (('fresh-settings', full_link), ('reopened-restored', reopen), ('native-options', options),
+         ('provider-validation-and-reload', provider)),
         (('media-to-settings', lambda: sidebar('media')), ('utilities-to-settings', lambda: sidebar('utils')),
          ('reopened-restored', reopen)),
         (('fresh-settings', full_link), ('native-options', options), ('background-recreated', recreate_background)),

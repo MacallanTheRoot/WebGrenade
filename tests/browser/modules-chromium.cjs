@@ -120,20 +120,8 @@ async function run() {
     await page.emulateMedia({ forcedColors: 'active' });
     await capture('settings-permissions-320-forced-colors');
     await page.emulateMedia({ forcedColors: 'none' });
-    await locator('#toggle-advanced-btn').click();
-    assert.equal(await locator('#toggle-advanced-btn').getAttribute('aria-expanded'), 'true');
-    await locator('#save-settings-btn').click();
-    await page.getByRole('status').filter({ hasText: 'Enter a RapidAPI key' }).waitFor();
-    await capture('settings-validation-error');
-    await locator('#api-key-input').fill('fixture-key-not-sent');
-    await locator('#api-host-input').fill('youtube-media-downloader.p.rapidapi.com');
-    await locator('#endpoint-path').fill('/v2/video/details');
-    await locator('#save-settings-btn').click();
-    await locator('#settings-status').filter({ hasText: 'configuration saved' }).waitFor();
-    await open('settings', 'dashboard');
-    assert.equal(await locator('#api-key-input').getAttribute('type'), 'password');
-    await page.waitForFunction(() => document.querySelector('#api-key-input').value.length > 0);
-    console.log('PASS permission buttons, keyboard focus, forced colors, advanced disclosure, validation and masked reload');
+    assert.equal(await locator('#wg-media-provider, #load-media-btn, #download-btn, #download-history-list').count(), 0);
+    console.log('PASS permission buttons, keyboard focus, forced colors and no media provider in this build');
 
     await page.setViewportSize({ width: 380, height: 560 });
     await open('link', 'compact');

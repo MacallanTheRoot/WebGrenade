@@ -11,6 +11,7 @@
 - Trusted sites now also stay free of automatic popup blocking after a reload.
 - Lyrics are kept until the browser closes instead of permanently.
 - The Popup Blocker counter and Picture-in-Picture report their real state.
+- Chrome: removed the RapidAPI media provider and its download history. The saved API key and history are deleted from extension storage. Firefox keeps them.
 - Clearer messages for shortened links, trusted sites, cookies and User-Agent profiles.
 
 ## 4.3.0

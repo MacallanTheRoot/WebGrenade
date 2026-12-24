@@ -29,6 +29,8 @@ function loadBackground(browser, context, load = name => loadShared(name, contex
   if (browser === 'firefox') {
     manifest(browser).background.scripts.forEach(load);
   } else {
+    // The Chromium worker clears data of the media provider it no longer has.
+    context.chrome.storage.local.remove ??= async () => {};
     context.importScripts = (...names) => names.forEach(load);
     runFile(join(root, 'browsers/chrome/background-imports.js'), context);
     load('background.js');

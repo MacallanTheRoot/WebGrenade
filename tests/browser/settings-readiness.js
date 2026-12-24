@@ -8,6 +8,11 @@ async (timeout = 5000) => {
     provider: '#provider-preset',
     providerHost: '#api-host-input',
   };
+  // Only the Firefox build has a media provider.
+  if (!document.getElementById('wg-media-provider')) {
+    delete selectors.provider;
+    delete selectors.providerHost;
+  }
   const frame = () => new Promise(requestAnimationFrame);
 
   function snapshot() {

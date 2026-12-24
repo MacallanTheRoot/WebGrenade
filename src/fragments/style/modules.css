@@ -154,6 +154,7 @@
   margin-block-end: var(--wg-module-gap);
 }
 .wg-module .wg-media-controls > * { margin: 0; }
+.wg-module .wg-media-controls > :only-child { grid-column: 1 / -1; }
 .wg-module .wg-media-controls .util-card {
   background: none;
   padding-inline: 0;
@@ -168,7 +169,7 @@
 .wg-module #load-media-btn:hover { background: var(--wg-accent-hover); }
 
 /* Lyrics keeps the result in the main reading flow. */
-.wg-module[data-module="lyrics"] > :is(.wg-module-fields, .wg-module-caption, .status-message, .wg-module-context) { margin-block-end: var(--wg-space-3); }
+.wg-module:is([data-module="lyrics"], [data-module="media"]) > :is(.wg-module-fields, .wg-module-caption, .status-message, .wg-module-context) { margin-block-end: var(--wg-space-3); }
 .wg-module .wg-module-context { color: var(--wg-secondary); }
 .wg-module #lyrics-detected-track { color: var(--wg-text); }
 .wg-module .wg-lyrics-reading { margin-block-start: var(--wg-module-gap); }

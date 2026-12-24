@@ -4,7 +4,7 @@
 
   const routes = [
     { id: 'overview', label: 'Overview', icon: 'overview', keywords: 'home workspace dashboard' },
-    { id: 'media', label: 'Media', icon: 'media', keywords: 'video download youtube player', popup: [0, 'Media Center'] },
+    { id: 'media', label: 'Media', icon: 'media', keywords: 'video download player', popup: [0, 'Media Center'] },
     { id: 'lyrics', label: 'Lyrics', icon: 'music', keywords: 'genius song artist', popup: [1, 'Genius Lyrics'] },
     { id: 'link', label: 'Links', icon: 'links', keywords: 'url shortener copy link', popup: [2, 'Link Station'] },
     { id: 'color', label: 'Color Studio', icon: 'picker', keywords: 'colour pick picker eyedropper hex rgb palette' },

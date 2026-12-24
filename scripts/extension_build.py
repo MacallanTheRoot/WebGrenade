@@ -15,6 +15,7 @@ import tempfile
 
 REPO = Path(__file__).resolve().parent.parent
 BROWSERS = ('chrome', 'firefox')
+MARKER = re.compile(rb'^\s*(?://|<!--)\s*wg:(?:only (chrome|firefox)|end)\s*(?:-->)?\s*$')
 MAP = 'build-map.json'
 OWNER = '.webgrenade-build'
 RUNTIME_MTIME = 315532800  # 1980-01-01 UTC
@@ -164,11 +165,29 @@ def source_mapping(sources):
     return mappings
 
 
+def select_browser(name, data, browser):
+    """Keep the blocks marked for this browser and drop the marker lines."""
+    if not name.endswith(('.js', '.html')):
+        return data
+    kept, target = [], None
+    for line in data.splitlines(keepends=True):
+        if marker := MARKER.match(line):
+            opening = marker[1].decode() if marker[1] else None
+            if bool(opening) == bool(target):
+                raise ValueError(f'{browser}/{name}: unbalanced browser marker')
+            target = opening
+        elif target in (None, browser):
+            kept.append(line)
+    if target:
+        raise ValueError(f'{browser}/{name}: unbalanced browser marker')
+    return b''.join(kept)
+
+
 def assemble(sources, browsers=BROWSERS):
     mappings = source_mapping(sources)
     output = {}
     for browser in checked_targets(browsers):
-        files = {name: b''.join(sources[part] for part in parts)
+        files = {name: select_browser(name, b''.join(sources[part] for part in parts), browser)
                  for name, parts in sorted(mappings[browser].items())}
         if (b'MIT License' not in files['LICENSE']
                 or b'MIT license' not in files['vendor/qrcode-generator.js']):

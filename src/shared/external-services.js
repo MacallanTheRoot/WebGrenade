@@ -148,6 +148,7 @@ globalThis.WGExternal = (() => {
     return result.href;
   }
 
+  // wg:only firefox
   async function media(config, videoId, signal, access) {
     const provider = WGUrls.rapidConfig(config);
     if (!provider || typeof videoId !== 'string' || !/^[a-z\d_-]{11}$/i.test(videoId)) {
@@ -178,10 +179,16 @@ globalThis.WGExternal = (() => {
     return { title: boundedText(response.title, 240) || 'Untitled video',
       thumbnail: WGUrls.thumbnail(response.thumbnail)?.href, formats: video, audioFormats: audio };
   }
+  // wg:end
 
   function boundedText(value, limit) {
     return typeof value === 'string' ? value.slice(0, limit) : '';
   }
 
-  return Object.freeze({ request, shorten, media, requestSlot, boundedText, message, ServiceError });
+  return Object.freeze({
+    request, shorten, requestSlot, boundedText, message, ServiceError,
+    // wg:only firefox
+    media,
+    // wg:end
+  });
 })();

@@ -13,24 +13,34 @@ const state = {
   currentUrl: '',
   currentTab: null,
   activeModule: null,
+  // wg:only firefox
   videoData: null,
   apiConfig: null
+  // wg:end
 };
 
 const GENIUS_LYRICS_CACHE_KEY = 'geniusLyricsCache';
 const LAST_ACTIVE_MODULE_KEY = 'lastActiveModule';
+// wg:only firefox
 const PROVIDER_KEYS = ['apiKey', 'apiHost', 'endpoint', 'method'];
+// wg:end
 const shortenRequest = WGExternal.requestSlot();
+// wg:only firefox
 const mediaRequest = WGExternal.requestSlot();
 const thumbnailRequest = WGExternal.requestSlot();
+// wg:end
 const rssRequest = WGExternal.requestSlot();
 const lyricsRequest = WGExternal.requestSlot();
+// wg:only firefox
 let thumbnailObjectUrl;
+// wg:end
 let pendingDiscoveredFeed;
 let setFocusActive;
 let updatePageSwitches;
 let notesReady;
+// wg:only firefox
 let invalidSavedProvider = false;
+// wg:end
 const moduleInitializers = new Map([
   ['media', initializeMediaCenter],
   ['link', initializeLinkStation],
@@ -47,7 +57,9 @@ const moduleInitializers = new Map([
     initializeMarkdownCopier();
   }],
   ['settings', () => {
+    // wg:only firefox
     initializeSettings();
+    // wg:end
     initializeUserAgentSettings();
   }]
 ]);
@@ -59,10 +71,12 @@ function cancelBackgroundRequest(group) {
 function cancelModuleRequests(module) {
   if (module === 'link') shortenRequest.cancel();
   if (module === 'cookies') cookieRead++;
+  // wg:only firefox
   if (module === 'media') {
     mediaRequest.cancel();
     clearThumbnail();
   }
+  // wg:end
   if (module === 'rss' || module === 'lyrics') {
     (module === 'rss' ? rssRequest : lyricsRequest).cancel();
     cancelBackgroundRequest(module);
@@ -99,15 +113,20 @@ async function openFullViewDashboard() {
 document.addEventListener('DOMContentLoaded', async () => {
   try {
     const full = isFullViewMode();
-    const keys = [LAST_ACTIVE_MODULE_KEY, full ? WGRoutes.preferenceKey : 'dashboardHeight', ...PROVIDER_KEYS];
+    const keys = [LAST_ACTIVE_MODULE_KEY, full ? WGRoutes.preferenceKey : 'dashboardHeight'];
+    // wg:only firefox
+    keys.push(...PROVIDER_KEYS);
+    // wg:end
     // Reconcile browser access while reading state that does not depend on its outcome.
     const access = checkPermissionAccess();
     const [stored] = await Promise.all([
       chrome.storage.local.get(keys),
       loadCurrentTab(full)
     ]);
+    // wg:only firefox
     state.apiConfig = WGUrls.rapidConfig(stored);
     invalidSavedProvider = !state.apiConfig && Boolean(stored.apiKey || stored.apiHost);
+    // wg:end
     if (!full) {
       applyPopupHeight(Number.isFinite(stored.dashboardHeight) ? stored.dashboardHeight : POPUP_DEFAULT_HEIGHT);
       initResizer();
@@ -328,7 +347,9 @@ function showModule(name, { persist = true, initial = false } = {}) {
       break;
     case 'media':
       updatePageControls();
+      // wg:only firefox
       updateMediaPanel();
+      // wg:end
       sniffPageVideos();
       break;
     case 'link':
@@ -373,6 +394,7 @@ async function sendToPage(tabId, message, frameId = 0) {
 // ============================================================================
 
 function initializeMediaCenter() {
+  // wg:only firefox
   document.getElementById('wg-media-provider-settings').addEventListener('click', () =>
     WGDashboard.navigate('settings', 'wg-media-provider'));
   const downloadBtn = document.getElementById('download-btn');
@@ -386,6 +408,7 @@ function initializeMediaCenter() {
   formatSelect?.addEventListener('change', () => {
     qualitySelect.disabled = formatSelect.value === 'mp3';
   });
+  // wg:end
   const boosterToggle = document.getElementById('toggle-volume-booster');
   const boosterSlider = document.getElementById('volume-boost-slider');
 
@@ -425,8 +448,10 @@ function initializeMediaCenter() {
     showVolumeNotice(await applyLevel(), Number(boosterSlider.value));
   });
 
+  // wg:only firefox
   // Load download history
   loadDownloadHistory();
+  // wg:end
 }
 
 // v3.2: HTML5 Video Sniffer — ask content script for native <video> sources
@@ -516,6 +541,7 @@ async function sniffPageVideos() {
   else showStatus('wg-page-media-status', 'No downloadable video sources found.', 'info');
 }
 
+// wg:only firefox
 function clearThumbnail() {
   thumbnailRequest.cancel();
   const image = document.getElementById('video-thumbnail');
@@ -683,6 +709,7 @@ async function addToDownloadHistory(item) {
   downloadHistory.push(item);
   await chrome.storage.local.set({ downloadHistory });
 }
+// wg:end
 
 // ============================================================================
 // MODULE 2: LINK STATION
@@ -2490,6 +2517,7 @@ function initializeHistoryCleaner() {
   });
 }
 
+// wg:only firefox
 function initializeSettings() {
   const presetSelect = document.getElementById('provider-preset');
   const saveBtn = document.getElementById('save-settings-btn');
@@ -2570,6 +2598,7 @@ async function saveSettings() {
     showStatus('settings-status', 'Could not save the provider configuration.', 'error');
   }
 }
+// wg:end
 
 function hexToRgb(hex) {
   const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);

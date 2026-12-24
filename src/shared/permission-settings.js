@@ -37,7 +37,9 @@ async function initializePermissionSettings(access, initiallyVisible) {
     'Visited page or feed URLs',
     'Page content such as image URLs, titles and video IDs',
     'Lyrics search terms',
+    // wg:only firefox
     'The RapidAPI key you enter'
+    // wg:end
   ];
 
   function row(list, label, description, granted, act) {
