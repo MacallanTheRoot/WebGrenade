@@ -137,6 +137,43 @@ async function main() {
     await site.reload();
     console.log('PASS each site keeps its volume until the booster is turned off');
 
+    // This copy starts with every permission, so the browser's answer is replaced in the page.
+    const home = await context.newPage();
+    await home.setViewportSize({ width: 380, height: 560 });
+    await home.addInitScript(() => {
+      window.everything = false;
+      chrome.permissions.contains = async () => window.everything;
+      chrome.permissions.request = async rule => { window.asked = rule; return window.everything = window.answer; };
+    });
+    await worker.evaluate(() => chrome.storage.local.set({ lastActiveModule: 'compact-home' }));
+    await home.goto(root);
+    const offer = home.locator('#wg-allow-all');
+    await offer.waitFor();
+    assert.deepEqual(await home.evaluate(() => {
+      const main = document.getElementById('wg-main');
+      return main.scrollHeight - main.clientHeight;
+    }), 0);
+    await home.locator('#wg-allow-all-btn').click();
+    await home.getByText('Permissions were not changed.').waitFor();
+    assert.equal(await offer.isVisible(), true);
+    assert.deepEqual(await home.evaluate(() => window.asked),
+      { permissions: ['cookies', 'history', 'notifications'], origins: ['http://*/*', 'https://*/*'] });
+    const offerState = () => worker.evaluate(() => chrome.storage.local.get(
+      ['wgAllowAllRequested', 'wgAllowAllAccepted', 'wgAutomaticPageSites']));
+    assert.deepEqual(await offerState(), { wgAutomaticPageSites: [] });
+    await home.evaluate(() => { window.answer = true; });
+    await home.locator('#wg-allow-all-btn').click();
+    await home.getByText('All permissions allowed').waitFor();
+    assert.equal(await offer.isVisible(), false);
+    assert.deepEqual(await offerState(), { wgAllowAllAccepted: true, wgAutomaticPageSites: ['http://*/*', 'https://*/*'] });
+    await home.reload();
+    await home.locator('#wg-workspace[data-ready]').waitFor();
+    await home.waitForTimeout(200);
+    assert.equal(await offer.isVisible(), false);
+    await home.close();
+    await automatic([]);
+    console.log('PASS the allow all offer fits, stays after a refusal and ends after acceptance');
+
     const agent = () => worker.evaluate(async () => (await chrome.storage.local.get('customUA')).customUA);
     await worker.evaluate(() => chrome.storage.local.set({ selectedUA: 'chrome-win', customUA: 'Chrome/121.0.0.0', wgUAEnabled: true }));
     const preferences = await dashboard('', 'settings');

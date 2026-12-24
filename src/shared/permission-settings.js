@@ -15,6 +15,34 @@ async function checkPermissionAccess() {
   }
 }
 
+// Offered on the popup's home view until the user accepts it once.
+async function initializeAllowAll(access) {
+  const card = document.getElementById('wg-allow-all');
+  const button = document.getElementById('wg-allow-all-btn');
+  const { api, allowAllRequested, allowAllAccepted } = WGAccess;
+  const refresh = async () => {
+    const saved = await api.storage.local.get(allowAllAccepted);
+    card.hidden = saved[allowAllAccepted] === true || await WGAccess.contains('everything');
+  };
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    // The request must start in the click itself, so this write is not awaited first.
+    const noted = api.storage.local.set({ [allowAllRequested]: Date.now() });
+    const allowed = await requestFeatureAccess('everything');
+    await noted;
+    if (allowed) await api.runtime.sendMessage({ action: 'getAccessState' });
+    else await api.storage.local.remove(allowAllRequested);
+    await refresh();
+    button.disabled = false;
+    showToast(allowed ? 'All permissions allowed. Review them in Settings.' : 'Permissions were not changed.',
+      allowed ? 'success' : 'info');
+  });
+  const stop = WGAccess.onChange(() => refresh().catch(() => {}));
+  window.addEventListener('pagehide', stop, { once: true });
+  await access;
+  await refresh();
+}
+
 async function initializePermissionSettings(access, initiallyVisible) {
   const panel = document.getElementById('permission-settings');
   const capabilityList = document.getElementById('permission-capabilities');

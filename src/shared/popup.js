@@ -138,6 +138,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     // Keep restored Media's existing head start without initializing unrelated popup tools.
     if (!full && initialModule === 'media') initializeModuleOnce(initialModule);
     setFocusActive = initializeFocusTimer(full, !full);
+    if (!full) initializeAllowAll(access).catch(() => {});
     if (!full && initialModule === WGRoutes.compactHome.id) {
       updatePageSwitches = initializePageSwitches();
     }

@@ -24,8 +24,15 @@ globalThis.WGPageAccess = (() => {
 
   async function reconcile(applyUA) {
     await removeInheritedAccess();
-    const data = await api.storage.local.get([pagePreference, pageState, 'customUA', 'wgUAEnabled']);
-    const configured = Array.isArray(data[pagePreference]) ? data[pagePreference] : [];
+    const { allowAllRequested, allowAllAccepted } = WGAccess;
+    const data = await api.storage.local.get([pagePreference, pageState, 'customUA', 'wgUAEnabled', allowAllRequested]);
+    let configured = Array.isArray(data[pagePreference]) ? data[pagePreference] : [];
+    // The popup can close while the browser asks, so a recent "Allow all" is completed here.
+    if (Date.now() - data[allowAllRequested] < 5 * 60_000 && await WGAccess.contains('everything')) {
+      configured = [...new Set([...configured, ...webSites])];
+      await api.storage.local.set({ [pagePreference]: configured, [allowAllAccepted]: true });
+      await api.storage.local.remove(allowAllRequested);
+    }
     const patterns = [...new Set(configured)].filter(pattern =>
       webSites.includes(pattern) || WGAccess.isSiteGrant(pattern)
     );

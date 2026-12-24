@@ -104,6 +104,18 @@
             <button type="button" class="wg-compact-text-action" data-popup-route="compact-tools">All tools</button>
             <button type="button" class="wg-compact-text-action" data-popup-route="settings">Settings</button>
           </nav>
+          <section class="wg-allow-all" id="wg-allow-all" aria-labelledby="wg-allow-all-title" hidden>
+            <div>
+              <h2 id="wg-allow-all-title">Allow all permissions</h2>
+              <!-- wg:only chrome -->
+              <p id="wg-allow-all-detail">All sites, cookies, history and notifications. Page tools you turn on then work on every site.</p>
+              <!-- wg:end -->
+              <!-- wg:only firefox -->
+              <p id="wg-allow-all-detail">All sites, cookies, history, notifications and data sent to services you use. Page tools you turn on then work on every site.</p>
+              <!-- wg:end -->
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="wg-allow-all-btn" aria-describedby="wg-allow-all-detail">Allow</button>
+          </section>
         </section>
 
         <section class="module-content wg-compact-only" data-module="compact-tools">

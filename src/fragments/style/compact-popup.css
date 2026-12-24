@@ -378,6 +378,27 @@ html:not(.wg-fullview) .module-content[data-module="compact-home"].active {
   border-block-start: 1px solid var(--wg-line);
 }
 
+/* Kept in the first view: the quick tools become single rows while this offer is shown. */
+.wg-allow-all {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 4px 0;
+  border-block-start: 1px solid var(--wg-line);
+}
+.wg-allow-all[hidden] { display: none; }
+.wg-allow-all > div { flex: 1; min-inline-size: 0; }
+.wg-allow-all h2 { margin: 0; font: 600 var(--wg-type-small)/1.4 var(--wg-sans); }
+.wg-allow-all p { margin: 0; font-size: .6875rem; line-height: 1.35; color: var(--wg-secondary); }
+.wg-allow-all .btn { flex: none; min-block-size: 36px; }
+.module-content[data-module="compact-home"]:has(> .wg-allow-all:not([hidden])) {
+  & .wg-compact-favorites { gap: 6px; }
+  & .wg-compact-favorites button { grid-template-columns: auto 1fr; justify-items: start; align-items: center; min-block-size: 44px; gap: 8px; }
+  & .wg-compact-favorites .wg-icon { inline-size: 20px; block-size: 20px; }
+  & .wg-compact-switches label { min-block-size: 34px; }
+}
+html:not(.wg-fullview) .module-content[data-module="compact-home"].active:has(> .wg-allow-all:not([hidden])) { gap: 6px; }
+
 #wg-compact-directory {
   display: grid;
   gap: 4px;

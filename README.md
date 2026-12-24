@@ -97,7 +97,7 @@ The Chrome version uses Manifest V3 and an extension service worker.
 
 WebGrenade generates QR codes locally and keeps settings, notes and module state in your browser profile.
 
-- **Permissions:** Use **Settings → Permissions** to review or revoke access. Cookie Manager requests cookies and the current site, History Cleaner requests history, and Focus notifications can be enabled separately. Page actions can use temporary toolbar access. Automatic Dark Mode and Popup Blocker can run on selected sites. A custom User-Agent profile requires access to HTTP and HTTPS websites.
+- **Permissions:** Use **Allow all permissions** in the popup to grant every optional permission at once, or **Settings → Permissions** to review or revoke access. Cookie Manager requests cookies and the current site, History Cleaner requests history, and Focus notifications can be enabled separately. Page actions can use temporary toolbar access. Automatic Dark Mode and Popup Blocker can run on selected sites. A custom User-Agent profile requires access to HTTP and HTTPS websites.
 - **Browser data:** History Cleaner searches and deletes matching entries locally. WebGrenade sends no developer telemetry.
 - **External services:** Shortening, feed loading, lyrics, reverse image search and, in Firefox, a configured media provider share the information required for the selected action. See the [Privacy Policy](PRIVACY.md) for recipients and fields.
 - **Open Source:** Our code is transparent and available for review.
@@ -213,7 +213,7 @@ Chrome sürümü, Manifest V3 ve bir eklenti service worker’ı kullanır.
 
 WebGrenade QR kodlarını yerelde üretir. Ayarlar, notlar ve modül durumu tarayıcı profilinde saklanır.
 
-- **İzinler:** Erişimi **Settings → Permissions** bölümünden inceleyebilir ve geri alabilirsiniz. Çerez Yöneticisi, çerez ve geçerli site erişimini ister. Geçmiş Temizleyici ve Odak bildirimleri ayrı izinlerle açılır. Araç çubuğu geçici sekme erişimi sağlar. Otomatik karanlık mod ve açılır pencere engelleme seçili sitelerde çalışabilir. Özel User-Agent profili HTTP ve HTTPS sitelerine erişim gerektirir.
+- **İzinler:** Tüm isteğe bağlı izinleri popup'taki **Allow all permissions** ile bir kerede verebilirsiniz. Erişimi **Settings → Permissions** bölümünden inceleyebilir ve geri alabilirsiniz. Çerez Yöneticisi, çerez ve geçerli site erişimini ister. Geçmiş Temizleyici ve Odak bildirimleri ayrı izinlerle açılır. Araç çubuğu geçici sekme erişimi sağlar. Otomatik karanlık mod ve açılır pencere engelleme seçili sitelerde çalışabilir. Özel User-Agent profili HTTP ve HTTPS sitelerine erişim gerektirir.
 - **Tarayıcı verileri:** Geçmiş Temizleyici eşleşen kayıtları yerelde arar ve siler. WebGrenade geliştiriciye telemetri göndermez.
 - **Harici hizmetler:** Bağlantı kısaltma, besleme yükleme, şarkı sözü, tersine görsel arama ve medya sağlayıcıları, seçilen işlem için gereken bilgileri paylaşır. Alıcılar ve gönderilen alanlar [Gizlilik Politikamızda](PRIVACY.md) açıklanır.
 - **Açık Kaynak:** Kodumuz şeffaftır ve herkesin incelemesine açıktır.

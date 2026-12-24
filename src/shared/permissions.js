@@ -7,6 +7,8 @@ globalThis.WGAccess = (() => {
   const pagePreference = 'wgAutomaticPageSites';
   const pageState = 'wgGrantedPageSites';
   const legacyPreference = 'wgLegacyDataConsent';
+  const allowAllRequested = 'wgAllowAllRequested';
+  const allowAllAccepted = 'wgAllowAllAccepted';
   const contentFiles = Object.freeze(['url-policy.js', 'messaging.js', 'content.js']);
   const dataTypes = Object.freeze(['browsingActivity', 'websiteContent', 'searchTerms', 'authenticationInfo']);
   const optional = Object.freeze({ history: 'history', notifications: 'notifications' });
@@ -24,6 +26,9 @@ globalThis.WGAccess = (() => {
   function requirement(feature, value) {
     if (Object.hasOwn(optional, feature)) return { permissions: [optional[feature]] };
     if (feature === 'allPages' || feature === 'ua') return { origins: [...webSites] };
+    if (feature === 'everything') {
+      return { permissions: ['cookies', ...Object.values(optional)], origins: [...webSites], data_collection: [...dataTypes] };
+    }
     if (feature === 'webScope') return webSites.includes(value) ? { origins: [value] } : null;
     if (feature === 'hostGrant') return isSiteGrant(value) ? { origins: [value] } : null;
     if (feature === 'legacyAll') return { origins: ['<all_urls>'] };
@@ -97,7 +102,8 @@ globalThis.WGAccess = (() => {
         if (mode === 'unavailable') return false;
         if (mode === 'legacy') {
           const state = await api.storage.local.get(legacyPreference);
-          if (state[legacyPreference] !== true) return false;
+          // Older Firefox versions ask for external data sharing separately, in Settings.
+          if (state[legacyPreference] !== true && feature !== 'everything') return false;
         } else {
           browserRule.data_collection = data_collection;
         }
@@ -116,7 +122,7 @@ globalThis.WGAccess = (() => {
     try {
       if (data_collection && firefox) {
         if (mode === 'native') browserRule.data_collection = data_collection;
-        else if (mode !== 'legacy-allowed') return false;
+        else if (mode !== 'legacy-allowed' && feature !== 'everything') return false;
       }
       if (Object.keys(browserRule).length && !await permissions.request(browserRule)) return false;
       return await contains(feature, value);
@@ -157,5 +163,5 @@ globalThis.WGAccess = (() => {
   }
 
   return Object.freeze({ api, firefox, optional, webSites, contentFiles, dataTypes, pagePreference, pageState,
-    legacyPreference, requirement, sitePattern, isSiteGrant, contains, request, remove, onChange, dataMode, inject });
+    legacyPreference, allowAllRequested, allowAllAccepted, requirement, sitePattern, isSiteGrant, contains, request, remove, onChange, dataMode, inject });
 })();

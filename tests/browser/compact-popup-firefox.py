@@ -553,6 +553,49 @@ def exercise(test, origin):
 
     test.case('native permission prompt, Settings refresh and revocation', permission)
 
+    def allow_all():
+        offered = '() => !document.querySelector("#wg-allow-all").hidden'
+        saved = """async () => {
+          const {wgAutomaticPageSites = [], wgAllowAllAccepted = false} = await chrome.storage.local.get();
+          const granted = await chrome.permissions.contains({permissions: ['cookies', 'history', 'notifications'],
+            origins: ['http://*/*', 'https://*/*']});
+          return [granted, wgAllowAllAccepted, wgAutomaticPageSites.length];
+        }"""
+
+        def answer(action):
+            fx.wait(driver, lambda _: test.evaluate(offered))
+            point = test.evaluate("""() => {
+              const r = document.querySelector('#wg-allow-all-btn').getBoundingClientRect();
+              return [Math.round(mozInnerScreenX + r.x + r.width / 2), Math.round(mozInnerScreenY + r.y + r.height / 2)];
+            }""")
+            test.event('physical click', selector='#wg-allow-all-btn', point=point)
+            test.keys(point=point)
+            # The browser prompt can take the popup's place.
+            fx.prompt(driver, action)
+            fx.wait(driver, lambda _: test.chrome('return PopupNotifications.panel.state') == 'closed')
+            if test.state()['panel'] == 'open':
+                test.keys('Escape')
+            test.finish_closure(f'permission prompt answered: {action}')
+
+        test.load_tab(fx.ROOT + 'popup.html?view=full&module=settings')
+        test.evaluate('async route => { await chrome.storage.local.set({lastActiveModule: route}); }', HOME, tab=True)
+        test.open(height=600)
+        test.capture('allow-all')
+        answer('deny')
+        assert test.evaluate(saved, tab=True) == [False, False, 0]
+        test.open(height=600)
+        answer('allow')
+        fx.wait(driver, lambda _: test.evaluate(saved, tab=True) == [True, True, 2])
+        test.open(height=600)
+        assert not test.evaluate(offered)
+        test.close('the accepted offer is gone')
+        assert test.evaluate('() => chrome.permissions.remove({permissions: ["history"]})', tab=True)
+        test.open(height=600)
+        assert not test.evaluate(offered)
+        test.close('the accepted offer stays away after a permission is revoked')
+
+    test.case('allow all offer stays after a refusal and ends after acceptance', allow_all)
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)

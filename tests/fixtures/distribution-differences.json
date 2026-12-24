@@ -6,18 +6,18 @@
   },
   "style.css": {
     "reason": "Existing ordering difference for the inline checkbox group and small button styles.",
-    "chrome": "d36ce63aafccb5bc03f9368ae955235426a8b7cbd5f2c6917e8fda35f2629567",
-    "firefox": "b0922d41ef33786fcf1d8025c472de0962d640c289844f763bb9a3fac21d94f3"
+    "chrome": "0e87c89ff403a670827fee10aa0242d782cd0f39c03b9d7074bb8f05ed64df32",
+    "firefox": "a19afec16d4cf1c4cd2c5a1e4f8c8985d2a6f636d45b16569e148f101a91ad25"
   },
   "popup.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",
-    "chrome": "e75b45e340025116e2f91bf60a9e62c6dff91da1b011d269df23b5d671429d83",
-    "firefox": "9005f0cf3bc9efa7428236dcb927d35e723ff1207bb79ef9d7cf88806d33a49b"
+    "chrome": "93da71ed610fbd588e0ecc8e21db889a3d8e7bada752525dcd605a186d84a85a",
+    "firefox": "a962a69c22385a6f079e9b5174e0629af0b13516b3db1c8893ec6cc3b6052bb1"
   },
   "popup.html": {
     "reason": "The Chromium build omits the media provider and its saved history.",
-    "chrome": "4c95f1ebc3fcb07d5cd32db3e56db5aeb9ea7269cdff390c63202652c02d38f9",
-    "firefox": "8400b82b910e0264eacec92a3837c2a329a8f0888a2217f9a88f7fb3818833fc"
+    "chrome": "672e2b94e04a1f71e0cadb0fee3db7761040a69517aec5f7694a95328ba353d1",
+    "firefox": "5a30d71e6dd147f6bd01044da9b49b470234a68557968cd314ca8a3bcef544ff"
   },
   "external-services.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",
@@ -31,12 +31,12 @@
   },
   "permissions.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",
-    "chrome": "7028fb69e5a51eaca2bb444cbe0fc6a9c157899629880f484144c6635e4e525a",
-    "firefox": "1ba7caeb130082fcef8550c8ceb32759b2b6a242ee81a95a48b442179cfaac59"
+    "chrome": "9f722e586b786fa6ca0292766eb386456acfd769a6746d2a0ea92a2d17565d50",
+    "firefox": "e9fc542834895f7e35ad3194129eeb0e6bf2d2d54aa179f9baec3af7d44c9719"
   },
   "permission-settings.js": {
     "reason": "The Chromium build omits the media provider and its saved history.",
-    "chrome": "828f117b73444becb499e0c26f5d45ea8e21c153268dc95b36522fdbed521d48",
-    "firefox": "c77d7bec45b6dce701a6190a589eb7860533b893297ed62f102fe5de32f4b527"
+    "chrome": "4a0805b88cfd5c302e7681e30fd44d8b7ec483de494ad685d7651b327e3f4238",
+    "firefox": "94c20d4c4b475a9d03ddecf41d601df0ae6ed64fd9611f65056b186fd3349a16"
   }
 }

@@ -5,6 +5,7 @@
 - The dashboard keeps working on the page you opened it from. Without a page, page tools are off and say why.
 - Switches show what runs on the current page. Right Click Unlocker can be turned off without a reload.
 - Page Cleaner no longer hides content whose class name only contains "ad-", such as "thread-list".
+- The popup offers to allow all optional permissions at once. The offer stays until you accept it.
 - Lyrics offers the song that is playing now when another song is open, and reads artist and title from YouTube titles.
 - Volume Booster remembers the level of each site until you turn it off there. With automatic page tools it applies on its own.
 - User-Agent profiles use current browser versions. Sogou image search was removed because it no longer finds similar images.
